@@ -10,6 +10,7 @@ export interface CSVResultRow {
 export interface DetailedResultItem {
   questionId: number;
   selectedAlternativeId?: number;
+  selectedAlternativeLetter?: string;
   correctAlternativeId?: number;
   isCorrect: boolean;
 }
@@ -25,14 +26,18 @@ export const buildCSVResultRows = (
   return questions.map((q, idx) => {
     const detail = detailedResults?.find((d) => d.questionId === q.id);
     const userSelectedId = answers ? answers[q.id] : detail?.selectedAlternativeId;
+    const selectedAlt = q.alternatives.find(
+      (a) => (userSelectedId && a.id === userSelectedId) ||
+             (detail?.selectedAlternativeLetter && a.identifier.toUpperCase() === detail.selectedAlternativeLetter.toUpperCase())
+    );
+    const effectiveUserSelectedId = selectedAlt ? selectedAlt.id : userSelectedId;
     const fallbackCorrectAlt = q.alternatives.find((a) => a.isCorrect);
     const correctAltId = detail?.correctAlternativeId ?? fallbackCorrectAlt?.id;
 
     const isCorrect = detail?.isCorrect !== undefined
       ? detail.isCorrect
-      : Boolean(userSelectedId && correctAltId && userSelectedId === correctAltId);
+      : Boolean(effectiveUserSelectedId && correctAltId && effectiveUserSelectedId === correctAltId);
 
-    const selectedAlt = q.alternatives.find((a) => a.id === userSelectedId);
     const correctAlt = q.alternatives.find((a) => a.id === correctAltId);
 
     const questaoStr = q.identifier ? `${idx + 1} (${q.identifier})` : String(idx + 1);
@@ -40,7 +45,7 @@ export const buildCSVResultRows = (
     let acertoStr = 'NÃO';
     if (isCorrect) {
       acertoStr = 'SIM';
-    } else if (!userSelectedId) {
+    } else if (!effectiveUserSelectedId && !detail?.selectedAlternativeLetter) {
       acertoStr = 'NÃO (Não respondida)';
     }
 

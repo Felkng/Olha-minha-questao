@@ -276,12 +276,19 @@ export const TestAttemptReviewPage: React.FC = () => {
       {evaluation.questions.map((q, idx) => {
         const detail = attempt.detailedResults.find((d) => d.questionId === q.id);
         const userSelectedId = detail?.selectedAlternativeId;
+        const selectedAlt = q.alternatives.find(
+          (a) => (userSelectedId && a.id === userSelectedId) ||
+                 (detail?.selectedAlternativeLetter && a.identifier.toUpperCase() === detail.selectedAlternativeLetter.toUpperCase())
+        );
+        const effectiveUserSelectedId = selectedAlt ? selectedAlt.id : userSelectedId;
+        const hasUserSelection = Boolean(effectiveUserSelectedId || detail?.selectedAlternativeLetter);
+
         const isAnnulled = Boolean(q.alternatives && q.alternatives.length > 0 && q.alternatives.every((a) => a.isCorrect));
         const fallbackCorrectAlt = q.alternatives.find((a) => a.isCorrect);
         const correctAltId = detail?.correctAlternativeId ?? fallbackCorrectAlt?.id;
         const isCorrect = isAnnulled || (detail?.isCorrect !== undefined
           ? detail.isCorrect
-          : Boolean(userSelectedId && correctAltId && userSelectedId === correctAltId));
+          : Boolean(effectiveUserSelectedId && correctAltId && effectiveUserSelectedId === correctAltId));
 
         return (
           <Paper
@@ -314,7 +321,7 @@ export const TestAttemptReviewPage: React.FC = () => {
               ) : (
                 <Chip
                   icon={isCorrect ? <CheckCircleOutlineIcon /> : <HighlightOffIcon />}
-                  label={isCorrect ? 'Acertou' : userSelectedId ? 'Errou' : 'Não Respondida'}
+                  label={isCorrect ? 'Acertou' : hasUserSelection ? 'Errou' : 'Não Respondida'}
                   variant="outlined"
                   color={isCorrect ? 'success' : 'error'}
                 />
@@ -372,7 +379,8 @@ export const TestAttemptReviewPage: React.FC = () => {
 
             <Stack spacing={1}>
               {q.alternatives.map((alt) => {
-                const isUserSelection = userSelectedId === alt.id;
+                const isUserSelection = (effectiveUserSelectedId && effectiveUserSelectedId === alt.id) ||
+                  Boolean(detail?.selectedAlternativeLetter && alt.identifier.toUpperCase() === detail.selectedAlternativeLetter.toUpperCase());
                 const isCorrectAlt = isAnnulled ? false : (correctAltId ? correctAltId === alt.id : alt.isCorrect);
 
                 let bgColor = 'transparent';

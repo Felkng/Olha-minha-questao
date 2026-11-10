@@ -39,6 +39,9 @@ public class QuestionAttempt {
     @JoinColumn(name = "selected_alternative_id")
     private Alternative selectedAlternative;
 
+    @Column(name = "selected_alternative_letter", length = 10)
+    private String selectedAlternativeLetter;
+
     @Column(name = "is_correct", nullable = false)
     private Boolean isCorrect;
 

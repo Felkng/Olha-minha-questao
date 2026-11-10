@@ -43,6 +43,9 @@ public class QuestionSessionItem {
     @JoinColumn(name = "selected_alternative_id")
     private Alternative selectedAlternative;
 
+    @Column(name = "selected_alternative_letter", length = 10)
+    private String selectedAlternativeLetter;
+
     @Column(name = "status", nullable = false, length = 20)
     private String status;
 

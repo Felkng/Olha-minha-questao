@@ -11,6 +11,7 @@ import lombok.NoArgsConstructor;
 @Builder
 public class QuestionAttemptRequestDTO {
     private Long selectedAlternativeId;
+    private String selectedAlternativeLetter;
     private Boolean isFirstAttempt;
     private Integer timeSpentSeconds;
     private String sessionId;

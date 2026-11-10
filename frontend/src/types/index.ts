@@ -471,6 +471,7 @@ export interface TestSubmissionResponse {
   detailedResults: {
     questionId: number;
     selectedAlternativeId?: number;
+    selectedAlternativeLetter?: string;
     correctAlternativeId?: number;
     isCorrect: boolean;
     difficultyLevel: DifficultyLevel;
@@ -520,6 +521,7 @@ export interface TestAttemptDetail {
   detailedResults: {
     questionId: number;
     selectedAlternativeId?: number;
+    selectedAlternativeLetter?: string;
     correctAlternativeId?: number;
     isCorrect: boolean;
     difficultyLevel: DifficultyLevel;

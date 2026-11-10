@@ -25,6 +25,7 @@ public class TestSubmissionRequestDTO {
     public static class QuestionAnswerDTO {
         private Long questionId;
         private Long selectedAlternativeId;
+        private String selectedAlternativeLetter;
         private Integer timeSpentSeconds;
     }
 }

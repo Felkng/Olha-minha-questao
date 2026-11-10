@@ -48,6 +48,15 @@ class QuestionServiceTest {
     private AlternativeRepository alternativeRepository;
 
     @Autowired
+    private StatisticsService statisticsService;
+
+    @Autowired
+    private github.felkng.olha_minha_questao.domain.repository.QuestionAttemptRepository questionAttemptRepository;
+
+    @Autowired
+    private github.felkng.olha_minha_questao.domain.repository.TestAttemptRepository testAttemptRepository;
+
+    @Autowired
     private EntityManager entityManager;
 
     @Test
@@ -356,5 +365,115 @@ class QuestionServiceTest {
         );
         assertThat(standalonePage.getContent()).extracting(QuestionResponseDTO::getId)
                 .containsExactly(qStandalone.getId());
+    }
+
+    @Test
+    @DisplayName("Ao corrigir o gabarito de uma questão, alternativas do usuário em tentativas de simulado continuam persistidas e resultado é recalculado")
+    void testUpdateQuestionGabaritoPreservesUserAlternativesAndRecalculatesTestAttempts() {
+        OriginResponseDTO origin = originService.create(OriginRequestDTO.builder().name("GABARITO_TEST_ORIGIN").build());
+        AreaResponseDTO area = areaService.create(AreaRequestDTO.builder().name("GABARITO_TEST_AREA").build());
+        TestResponseDTO test = testService.create(TestRequestDTO.builder()
+                .name("Simulado Gabarito Teste")
+                .year(2025)
+                .originId(origin.getId())
+                .areaId(area.getId())
+                .build());
+
+        QuestionResponseDTO q1 = questionService.create(QuestionRequestDTO.builder()
+                .enunciado("Questão 1: Gabarito inicial errado como B")
+                .identifier("1")
+                .year(2025)
+                .originId(origin.getId())
+                .areaId(area.getId())
+                .testId(test.getId())
+                .alternatives(List.of(
+                        AlternativeRequestDTO.builder().identifier("A").text("Alternativa A (verdadeira correta)").isCorrect(false).build(),
+                        AlternativeRequestDTO.builder().identifier("B").text("Alternativa B (gabarito errado)").isCorrect(true).build(),
+                        AlternativeRequestDTO.builder().identifier("C").text("Alternativa C").isCorrect(false).build()
+                ))
+                .build());
+
+        entityManager.flush();
+
+        Long altAId = q1.getAlternatives().stream().filter(a -> "A".equals(a.getIdentifier())).findFirst().get().getId();
+        Long altBId = q1.getAlternatives().stream().filter(a -> "B".equals(a.getIdentifier())).findFirst().get().getId();
+        Long altCId = q1.getAlternatives().stream().filter(a -> "C".equals(a.getIdentifier())).findFirst().get().getId();
+
+        // Usuário faz o simulado e marca 'A'
+        String sessionId = "session-test-gabarito-fix-123";
+        github.felkng.olha_minha_questao.dto.test.TestSubmissionRequestDTO submitDto =
+                github.felkng.olha_minha_questao.dto.test.TestSubmissionRequestDTO.builder()
+                        .sessionId(sessionId)
+                        .timeSpentSeconds(60)
+                        .answers(List.of(
+                                github.felkng.olha_minha_questao.dto.test.TestSubmissionRequestDTO.QuestionAnswerDTO.builder()
+                                        .questionId(q1.getId())
+                                        .selectedAlternativeId(altAId)
+                                        .selectedAlternativeLetter("A")
+                                        .timeSpentSeconds(30)
+                                        .build()
+                        ))
+                        .build();
+
+        var submitResp = statisticsService.submitTestAttempt(test.getId(), submitDto);
+        entityManager.flush();
+
+        // Como o gabarito oficial estava 'B', o usuário errou inicialmente:
+        assertThat(submitResp.getCorrectAnswers()).isEqualTo(0);
+        assertThat(submitResp.getScorePercentage()).isEqualTo(0.0);
+
+        var attemptInDb = testAttemptRepository.findByTestId(test.getId()).get(0);
+        assertThat(attemptInDb.getCorrectAnswers()).isEqualTo(0);
+
+        // Agora o usuário ou professor descobre o erro e vai corrigir o gabarito: B era errado, o correto é A!
+        QuestionRequestDTO fixGabaritoRequest = QuestionRequestDTO.builder()
+                .enunciado("Questão 1: Gabarito inicial errado como B")
+                .identifier("1")
+                .year(2025)
+                .originId(origin.getId())
+                .areaId(area.getId())
+                .testId(test.getId())
+                .alternatives(List.of(
+                        AlternativeRequestDTO.builder().id(altAId).identifier("A").text("Alternativa A (verdadeira correta)").isCorrect(true).build(),
+                        AlternativeRequestDTO.builder().id(altBId).identifier("B").text("Alternativa B (gabarito errado)").isCorrect(false).build(),
+                        AlternativeRequestDTO.builder().id(altCId).identifier("C").text("Alternativa C").isCorrect(false).build()
+                ))
+                .build();
+
+        QuestionResponseDTO updatedQ = questionService.update(q1.getId(), fixGabaritoRequest);
+        entityManager.flush();
+
+        // 1. As alternativas NÃO devem ter tido seus IDs trocados ou deletados
+        Long newAltAId = updatedQ.getAlternatives().stream().filter(a -> "A".equals(a.getIdentifier())).findFirst().get().getId();
+        Long newAltBId = updatedQ.getAlternatives().stream().filter(a -> "B".equals(a.getIdentifier())).findFirst().get().getId();
+        assertThat(newAltAId).isEqualTo(altAId);
+        assertThat(newAltBId).isEqualTo(altBId);
+
+        // 2. O gabarito oficial da questão agora é 'A'
+        assertThat(updatedQ.getCorrectAlternativeIdentifier()).isEqualTo("A");
+
+        // 3. A tentativa do usuário na questão NÃO ficou null ("Não respondida") e foi recalculada para isCorrect = true!
+        var questionAttempts = questionAttemptRepository.findByQuestionId(q1.getId());
+        assertThat(questionAttempts).hasSize(1);
+        var qa = questionAttempts.get(0);
+        assertThat(qa.getSelectedAlternative()).isNotNull();
+        assertThat(qa.getSelectedAlternative().getId()).isEqualTo(altAId);
+        assertThat(qa.getSelectedAlternativeLetter()).isEqualTo("A");
+        assertThat(qa.getIsCorrect()).isTrue();
+
+        // 4. O TestAttempt e o TestStatistic foram recalculados com 1 acerto (100%)
+        entityManager.refresh(attemptInDb);
+        assertThat(attemptInDb.getCorrectAnswers()).isEqualTo(1);
+        assertThat(attemptInDb.getScorePercentage()).isEqualTo(100.0);
+
+        // 5. O detalhe do resultado do simulado (getTestAttemptDetail) reflete a alternativa marcada pelo usuário e o acerto
+        var detail = statisticsService.getTestAttemptDetail(attemptInDb.getId());
+        assertThat(detail.getCorrectAnswers()).isEqualTo(1);
+        assertThat(detail.getScorePercentage()).isEqualTo(100.0);
+        assertThat(detail.getDetailedResults()).hasSize(1);
+        var qResult = detail.getDetailedResults().get(0);
+        assertThat(qResult.getSelectedAlternativeId()).isEqualTo(altAId);
+        assertThat(qResult.getSelectedAlternativeLetter()).isEqualTo("A");
+        assertThat(qResult.getIsCorrect()).isTrue();
     }
 }

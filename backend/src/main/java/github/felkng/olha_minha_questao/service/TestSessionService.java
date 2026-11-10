@@ -252,10 +252,12 @@ public class TestSessionService {
                 }
             }
 
+            String selLetter = selectedAlt != null ? selectedAlt.getIdentifier() : null;
             TestSessionItem item = TestSessionItem.builder()
                     .session(session)
                     .question(question)
                     .selectedAlternative(selectedAlt)
+                    .selectedAlternativeLetter(selLetter)
                     .timeSpentSeconds(itemDTO.getTimeSpentSeconds() != null ? itemDTO.getTimeSpentSeconds() : 0)
                     .build();
 

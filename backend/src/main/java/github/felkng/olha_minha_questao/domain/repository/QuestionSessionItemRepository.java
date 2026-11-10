@@ -9,4 +9,5 @@ import java.util.List;
 @Repository
 public interface QuestionSessionItemRepository extends JpaRepository<QuestionSessionItem, Long> {
     List<QuestionSessionItem> findBySessionIdOrderByIdAsc(Long sessionId);
+    List<QuestionSessionItem> findByQuestionId(Long questionId);
 }

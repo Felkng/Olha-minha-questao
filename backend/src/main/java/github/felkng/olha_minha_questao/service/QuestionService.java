@@ -33,7 +33,18 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import github.felkng.olha_minha_questao.domain.entity.QuestionAttempt;
+import github.felkng.olha_minha_questao.domain.entity.QuestionSession;
+import github.felkng.olha_minha_questao.domain.entity.QuestionSessionItem;
+import github.felkng.olha_minha_questao.domain.entity.TestAttempt;
+import github.felkng.olha_minha_questao.domain.entity.TestQuestion;
+import github.felkng.olha_minha_questao.domain.entity.TestStatistic;
+import github.felkng.olha_minha_questao.dto.alternative.AlternativeRequestDTO;
 
 @Service
 @RequiredArgsConstructor
@@ -50,6 +61,13 @@ public class QuestionService {
     private final github.felkng.olha_minha_questao.domain.repository.ImageRepository imageRepository;
     private final QuestionMapper questionMapper;
     private final AlternativeMapper alternativeMapper;
+    private final github.felkng.olha_minha_questao.domain.repository.QuestionAttemptRepository questionAttemptRepository;
+    private final github.felkng.olha_minha_questao.domain.repository.QuestionStatisticRepository questionStatisticRepository;
+    private final github.felkng.olha_minha_questao.domain.repository.TestAttemptRepository testAttemptRepository;
+    private final github.felkng.olha_minha_questao.domain.repository.TestStatisticRepository testStatisticRepository;
+    private final github.felkng.olha_minha_questao.domain.repository.TestQuestionRepository testQuestionRepository;
+    private final github.felkng.olha_minha_questao.domain.repository.QuestionSessionItemRepository questionSessionItemRepository;
+    private final github.felkng.olha_minha_questao.domain.repository.QuestionSessionRepository questionSessionRepository;
 
     @Transactional(readOnly = true)
     public Page<QuestionResponseDTO> findAll(Long originId, Long areaId, Long testId, Integer year, Pageable pageable) {
@@ -443,13 +461,7 @@ public class QuestionService {
         }
 
         if (dto.getAlternatives() != null) {
-            question.setCorrectAlternative(null);
-            question.getAlternatives().clear();
-            for (var altDto : dto.getAlternatives()) {
-                Alternative alt = alternativeMapper.toEntity(altDto);
-                alt.setQuestion(question);
-                question.getAlternatives().add(alt);
-            }
+            updateAlternativesInPlace(question, dto.getAlternatives(), dto.getCorrectAlternativeId());
         }
 
         if (dto.getImages() != null) {
@@ -458,29 +470,259 @@ public class QuestionService {
 
         Question updated = questionRepository.save(question);
 
-        // Atualiza a alternativa correta
-        boolean isAllCorrect = updated.getAlternatives() != null && updated.getAlternatives().size() >= 2
-                && updated.getAlternatives().stream().allMatch(a -> Boolean.TRUE.equals(a.getIsCorrect()));
+        if (dto.getAlternatives() != null) {
+            recalculateAttemptsAndStatisticsForQuestion(updated);
+        }
+
+        return questionMapper.toDTO(updated);
+    }
+
+    private void updateAlternativesInPlace(Question question, List<AlternativeRequestDTO> incomingAlts, Long correctAlternativeId) {
+        if (question.getAlternatives() == null) {
+            question.setAlternatives(new ArrayList<>());
+        }
+
+        List<Alternative> currentAlts = question.getAlternatives();
+        Map<Long, Alternative> existingById = new HashMap<>();
+        Map<String, Alternative> existingByIdentifier = new HashMap<>();
+
+        for (Alternative existing : currentAlts) {
+            if (existing.getId() != null) {
+                existingById.put(existing.getId(), existing);
+            }
+            if (existing.getIdentifier() != null) {
+                existingByIdentifier.put(existing.getIdentifier().trim().toUpperCase(), existing);
+            }
+        }
+
+        List<Alternative> retainedAlts = new ArrayList<>();
+        Set<Alternative> matchedExisting = new HashSet<>();
+
+        for (AlternativeRequestDTO altDto : incomingAlts) {
+            Alternative matched = null;
+            if (altDto.getId() != null && existingById.containsKey(altDto.getId())) {
+                matched = existingById.get(altDto.getId());
+            } else if (altDto.getIdentifier() != null) {
+                String idenKey = altDto.getIdentifier().trim().toUpperCase();
+                Alternative candidate = existingByIdentifier.get(idenKey);
+                if (candidate != null && !matchedExisting.contains(candidate)) {
+                    matched = candidate;
+                }
+            }
+
+            if (matched != null) {
+                alternativeMapper.updateEntityFromDTO(altDto, matched);
+                matched.setIsCorrect(Boolean.TRUE.equals(altDto.getIsCorrect()));
+                retainedAlts.add(matched);
+                matchedExisting.add(matched);
+            } else {
+                Alternative newAlt = alternativeMapper.toEntity(altDto);
+                newAlt.setQuestion(question);
+                newAlt.setIsCorrect(Boolean.TRUE.equals(altDto.getIsCorrect()));
+                retainedAlts.add(newAlt);
+            }
+        }
+
+        if (question.getCorrectAlternative() != null && !retainedAlts.contains(question.getCorrectAlternative())) {
+            question.setCorrectAlternative(null);
+        }
+
+        currentAlts.retainAll(retainedAlts);
+
+        for (Alternative alt : retainedAlts) {
+            if (!currentAlts.contains(alt)) {
+                currentAlts.add(alt);
+            }
+        }
+
+        boolean isAllCorrect = currentAlts.size() >= 2 && currentAlts.stream().allMatch(a -> Boolean.TRUE.equals(a.getIsCorrect()));
 
         Alternative correct = null;
         if (!isAllCorrect) {
-            if (dto.getCorrectAlternativeId() != null) {
-                correct = updated.getAlternatives().stream()
-                        .filter(a -> dto.getCorrectAlternativeId().equals(a.getId()))
+            if (correctAlternativeId != null) {
+                correct = currentAlts.stream()
+                        .filter(a -> correctAlternativeId.equals(a.getId()))
                         .findFirst()
                         .orElse(null);
             }
             if (correct == null) {
-                correct = updated.getAlternatives().stream()
+                correct = currentAlts.stream()
                         .filter(a -> Boolean.TRUE.equals(a.getIsCorrect()))
                         .findFirst()
                         .orElse(null);
             }
         }
-        updated.setCorrectAlternative(correct);
-        updated = questionRepository.save(updated);
+        question.setCorrectAlternative(correct);
+    }
 
-        return questionMapper.toDTO(updated);
+    @Transactional
+    public void recalculateAttemptsAndStatisticsForQuestion(Question question) {
+        if (question == null || question.getId() == null) {
+            return;
+        }
+
+        boolean isQuestionAnnulled = question.getAlternatives() != null && !question.getAlternatives().isEmpty()
+                && question.getAlternatives().stream().allMatch(a -> Boolean.TRUE.equals(a.getIsCorrect()));
+
+        List<QuestionAttempt> attempts = questionAttemptRepository.findByQuestionId(question.getId());
+        Set<String> affectedSessionIds = new HashSet<>();
+
+        for (QuestionAttempt qa : attempts) {
+            Alternative sel = qa.getSelectedAlternative();
+            if (sel == null && qa.getSelectedAlternativeLetter() != null && question.getAlternatives() != null) {
+                sel = question.getAlternatives().stream()
+                        .filter(a -> qa.getSelectedAlternativeLetter().trim().equalsIgnoreCase(a.getIdentifier()))
+                        .findFirst()
+                        .orElse(null);
+                if (sel != null) {
+                    qa.setSelectedAlternative(sel);
+                }
+            } else if (sel != null && qa.getSelectedAlternativeLetter() == null) {
+                qa.setSelectedAlternativeLetter(sel.getIdentifier());
+            }
+
+            boolean isCorrect;
+            if (isQuestionAnnulled) {
+                isCorrect = true;
+            } else if (sel != null) {
+                isCorrect = Boolean.TRUE.equals(sel.getIsCorrect())
+                        || (question.getCorrectAlternative() != null && sel.getId().equals(question.getCorrectAlternative().getId()));
+            } else {
+                isCorrect = false;
+            }
+
+            qa.setIsCorrect(isCorrect);
+            if (qa.getSessionId() != null && !qa.getSessionId().isBlank()) {
+                affectedSessionIds.add(qa.getSessionId());
+            }
+        }
+        questionAttemptRepository.saveAll(attempts);
+
+        // Recalculate QuestionStatistic
+        QuestionStatistic stat = question.getStatistic();
+        if (stat == null) {
+            stat = questionStatisticRepository.findById(question.getId()).orElse(null);
+        }
+        if (stat != null) {
+            long totalAttempts = attempts.size();
+            List<QuestionAttempt> firstAttempts = attempts.stream()
+                    .filter(a -> Boolean.TRUE.equals(a.getIsFirstAttempt()))
+                    .toList();
+            long firstAttemptsCount = firstAttempts.size();
+            long firstAttemptCorrect = firstAttempts.stream()
+                    .filter(a -> Boolean.TRUE.equals(a.getIsCorrect()))
+                    .count();
+            double accuracy = firstAttemptsCount > 0 ? (firstAttemptCorrect * 100.0) / firstAttemptsCount : 0.0;
+            accuracy = Math.round(accuracy * 100.0) / 100.0;
+
+            stat.setTotalAttempts(totalAttempts);
+            stat.setFirstAttempts(firstAttemptsCount);
+            stat.setFirstAttemptCorrect(firstAttemptCorrect);
+            stat.setFirstAttemptAccuracy(accuracy);
+            stat.setDifficultyLevel(DifficultyLevel.fromAccuracy(accuracy));
+            questionStatisticRepository.save(stat);
+        }
+
+        // Identify all affected tests
+        Set<Long> affectedTestIds = new HashSet<>();
+        if (question.getTest() != null && question.getTest().getId() != null) {
+            affectedTestIds.add(question.getTest().getId());
+        }
+        affectedTestIds.addAll(testQuestionRepository.findTestIdsByQuestionId(question.getId()));
+
+        for (Long testId : affectedTestIds) {
+            List<Question> allTestQuestions = questionRepository.findAllQuestionsByTestId(testId);
+            List<TestAttempt> testAttempts = testAttemptRepository.findByTestId(testId);
+
+            for (TestAttempt ta : testAttempts) {
+                if (ta.getSessionId() != null && !ta.getSessionId().isBlank()) {
+                    List<QuestionAttempt> sessionQAs = questionAttemptRepository.findBySessionId(ta.getSessionId());
+                    Map<Long, QuestionAttempt> qasByQuestionId = new HashMap<>();
+                    for (QuestionAttempt sqa : sessionQAs) {
+                        if (sqa.getQuestion() != null) {
+                            qasByQuestionId.put(sqa.getQuestion().getId(), sqa);
+                        }
+                    }
+
+                    int correctCount = 0;
+                    for (Question tq : allTestQuestions) {
+                        QuestionAttempt tqa = qasByQuestionId.get(tq.getId());
+                        boolean isQAnn = tq.getAlternatives() != null && !tq.getAlternatives().isEmpty()
+                                && tq.getAlternatives().stream().allMatch(a -> Boolean.TRUE.equals(a.getIsCorrect()));
+                        if (tqa != null && Boolean.TRUE.equals(tqa.getIsCorrect())) {
+                            correctCount++;
+                        } else if (tqa == null && isQAnn) {
+                            correctCount++;
+                        }
+                    }
+
+                    ta.setCorrectAnswers(correctCount);
+                    int total = !allTestQuestions.isEmpty() ? allTestQuestions.size() : (ta.getTotalQuestions() != null ? ta.getTotalQuestions() : 0);
+                    ta.setTotalQuestions(total);
+                    double score = total > 0 ? (correctCount * 100.0) / total : 0.0;
+                    score = Math.round(score * 100.0) / 100.0;
+                    ta.setScorePercentage(score);
+                    testAttemptRepository.save(ta);
+                }
+            }
+
+            TestStatistic testStat = testStatisticRepository.findById(testId).orElse(null);
+            if (testStat != null) {
+                List<TestAttempt> updatedAttempts = testAttemptRepository.findByTestId(testId);
+                long totalAtts = updatedAttempts.size();
+                double avgScore = updatedAttempts.stream()
+                        .mapToDouble(TestAttempt::getScorePercentage)
+                        .average()
+                        .orElse(0.0);
+                avgScore = Math.round(avgScore * 100.0) / 100.0;
+                testStat.setTotalAttempts(totalAtts);
+                testStat.setAverageScore(avgScore);
+                testStat.setDifficultyLevel(DifficultyLevel.fromAccuracy(avgScore));
+                testStatisticRepository.save(testStat);
+            }
+        }
+
+        // Update QuestionSessionItems if any
+        List<QuestionSessionItem> sessionItems = questionSessionItemRepository.findByQuestionId(question.getId());
+        Set<QuestionSession> affectedQuestionSessions = new HashSet<>();
+        for (QuestionSessionItem item : sessionItems) {
+            Alternative sel = item.getSelectedAlternative();
+            if (sel == null && item.getSelectedAlternativeLetter() != null && question.getAlternatives() != null) {
+                sel = question.getAlternatives().stream()
+                        .filter(a -> item.getSelectedAlternativeLetter().trim().equalsIgnoreCase(a.getIdentifier()))
+                        .findFirst()
+                        .orElse(null);
+                if (sel != null) {
+                    item.setSelectedAlternative(sel);
+                }
+            } else if (sel != null && item.getSelectedAlternativeLetter() == null) {
+                item.setSelectedAlternativeLetter(sel.getIdentifier());
+            }
+
+            if (sel != null) {
+                boolean isRight = isQuestionAnnulled
+                        || (question.getCorrectAlternative() != null && sel.getId().equals(question.getCorrectAlternative().getId()))
+                        || Boolean.TRUE.equals(sel.getIsCorrect());
+                item.setStatus(isRight ? "CORRECT" : "WRONG");
+            } else {
+                item.setStatus("SKIPPED");
+            }
+            questionSessionItemRepository.save(item);
+            if (item.getSession() != null) {
+                affectedQuestionSessions.add(item.getSession());
+            }
+        }
+
+        for (QuestionSession qs : affectedQuestionSessions) {
+            List<QuestionSessionItem> qItems = questionSessionItemRepository.findBySessionIdOrderByIdAsc(qs.getId());
+            int correctCount = (int) qItems.stream().filter(i -> "CORRECT".equals(i.getStatus())).count();
+            int wrongCount = (int) qItems.stream().filter(i -> "WRONG".equals(i.getStatus())).count();
+            int skippedCount = (int) qItems.stream().filter(i -> "SKIPPED".equals(i.getStatus())).count();
+            qs.setCorrectCount(correctCount);
+            qs.setWrongCount(wrongCount);
+            qs.setSkippedCount(skippedCount);
+            questionSessionRepository.save(qs);
+        }
     }
 
     private void processQuestionImages(Question question, List<String> imageInputs) {

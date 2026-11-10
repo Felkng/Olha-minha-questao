@@ -50,6 +50,7 @@ public class StatisticsService {
     private final FlashcardRepository flashcardRepository;
     private final github.felkng.olha_minha_questao.domain.repository.FlashcardSessionRepository flashcardSessionRepository;
     private final github.felkng.olha_minha_questao.domain.repository.TestSessionRepository testSessionRepository;
+    private final github.felkng.olha_minha_questao.domain.repository.AlternativeRepository alternativeRepository;
 
     @Transactional
     public QuestionAttemptResponseDTO registerQuestionAttempt(Long questionId, QuestionAttemptRequestDTO dto) {
@@ -64,18 +65,35 @@ public class StatisticsService {
         boolean isAllCorrect = question.getAlternatives() != null && !question.getAlternatives().isEmpty()
                 && question.getAlternatives().stream().allMatch(a -> Boolean.TRUE.equals(a.getIsCorrect()));
 
+        Alternative selectedAlt = null;
+        if (dto.getSelectedAlternativeId() != null) {
+            if (question.getAlternatives() != null) {
+                selectedAlt = question.getAlternatives().stream()
+                        .filter(a -> a.getId().equals(dto.getSelectedAlternativeId()))
+                        .findFirst()
+                        .orElse(null);
+            }
+            if (selectedAlt == null) {
+                selectedAlt = alternativeRepository.findById(dto.getSelectedAlternativeId()).orElse(null);
+            }
+        }
+        if (selectedAlt == null && dto.getSelectedAlternativeLetter() != null && question.getAlternatives() != null) {
+            selectedAlt = question.getAlternatives().stream()
+                    .filter(a -> dto.getSelectedAlternativeLetter().trim().equalsIgnoreCase(a.getIdentifier()))
+                    .findFirst()
+                    .orElse(null);
+        }
+
+        String selectedAltLetter = selectedAlt != null ? selectedAlt.getIdentifier() : dto.getSelectedAlternativeLetter();
+
         boolean isCorrect = false;
         if (isAllCorrect) {
             isCorrect = true;
-        } else if (dto.getSelectedAlternativeId() != null) {
+        } else if (selectedAlt != null) {
             if (question.getCorrectAlternative() != null && question.getCorrectAlternative().getId() != null) {
-                isCorrect = question.getCorrectAlternative().getId().equals(dto.getSelectedAlternativeId());
-            } else if (question.getAlternatives() != null) {
-                isCorrect = question.getAlternatives().stream()
-                        .filter(a -> a.getId().equals(dto.getSelectedAlternativeId()))
-                        .map(a -> Boolean.TRUE.equals(a.getIsCorrect()))
-                        .findFirst()
-                        .orElse(false);
+                isCorrect = question.getCorrectAlternative().getId().equals(selectedAlt.getId());
+            } else {
+                isCorrect = Boolean.TRUE.equals(selectedAlt.getIsCorrect());
             }
         }
 
@@ -97,10 +115,8 @@ public class StatisticsService {
         QuestionAttempt attempt = QuestionAttempt.builder()
                 .question(question)
                 .user(user)
-                .selectedAlternative(dto.getSelectedAlternativeId() != null ?
-                        question.getAlternatives().stream()
-                                .filter(a -> a.getId().equals(dto.getSelectedAlternativeId()))
-                                .findFirst().orElse(null) : null)
+                .selectedAlternative(selectedAlt)
+                .selectedAlternativeLetter(selectedAltLetter)
                 .isCorrect(isCorrect)
                 .isFirstAttempt(isFirstAttempt)
                 .timeSpentSeconds(dto.getTimeSpentSeconds())
@@ -168,11 +184,13 @@ public class StatisticsService {
 
         // Mapeia respostas enviadas pelo usuário
         java.util.Map<Long, Long> answersMap = new java.util.HashMap<>();
+        java.util.Map<Long, String> answersLetterMap = new java.util.HashMap<>();
         java.util.Map<Long, Integer> timeSpentMap = new java.util.HashMap<>();
         if (dto.getAnswers() != null) {
             for (TestSubmissionRequestDTO.QuestionAnswerDTO answer : dto.getAnswers()) {
                 if (answer.getQuestionId() != null) {
                     answersMap.put(answer.getQuestionId(), answer.getSelectedAlternativeId());
+                    answersLetterMap.put(answer.getQuestionId(), answer.getSelectedAlternativeLetter());
                     timeSpentMap.put(answer.getQuestionId(), answer.getTimeSpentSeconds());
                 }
             }
@@ -190,13 +208,15 @@ public class StatisticsService {
 
         for (Question question : questionsToProcess) {
             Long selectedAltId = answersMap.get(question.getId());
+            String selectedAltLetter = answersLetterMap.get(question.getId());
             Integer qTimeSpent = timeSpentMap.getOrDefault(question.getId(), 0);
             boolean isQuestionAnnulled = question.getAlternatives() != null && !question.getAlternatives().isEmpty()
                     && question.getAlternatives().stream().allMatch(a -> Boolean.TRUE.equals(a.getIsCorrect()));
 
-            if (selectedAltId != null) {
+            if (selectedAltId != null || selectedAltLetter != null) {
                 QuestionAttemptRequestDTO attemptRequest = QuestionAttemptRequestDTO.builder()
                         .selectedAlternativeId(selectedAltId)
+                        .selectedAlternativeLetter(selectedAltLetter)
                         .timeSpentSeconds(qTimeSpent)
                         .sessionId(dto.getSessionId())
                         .userId(userId)
@@ -208,9 +228,31 @@ public class StatisticsService {
                     correctCount++;
                 }
 
+                Long resolvedAltId = selectedAltId;
+                String resolvedAltLetter = selectedAltLetter;
+
+                if (resolvedAltId == null && resolvedAltLetter != null && question.getAlternatives() != null) {
+                    final String lookupLetter = resolvedAltLetter.trim();
+                    resolvedAltId = question.getAlternatives().stream()
+                            .filter(a -> lookupLetter.equalsIgnoreCase(a.getIdentifier()))
+                            .map(Alternative::getId)
+                            .findFirst()
+                            .orElse(null);
+                }
+
+                if (resolvedAltLetter == null && resolvedAltId != null && question.getAlternatives() != null) {
+                    final Long lookupId = resolvedAltId;
+                    resolvedAltLetter = question.getAlternatives().stream()
+                            .filter(a -> lookupId.equals(a.getId()))
+                            .map(Alternative::getIdentifier)
+                            .findFirst()
+                            .orElse(null);
+                }
+
                 detailedResults.add(TestSubmissionResponseDTO.QuestionResultDTO.builder()
                         .questionId(question.getId())
-                        .selectedAlternativeId(selectedAltId)
+                        .selectedAlternativeId(resolvedAltId)
+                        .selectedAlternativeLetter(resolvedAltLetter)
                         .correctAlternativeId(attemptResponse.getCorrectAlternativeId())
                         .isCorrect(attemptResponse.getIsCorrect())
                         .difficultyLevel(attemptResponse.getDifficultyLevel())
@@ -392,7 +434,7 @@ public class StatisticsService {
         return attempts.stream().map(this::toSummaryDTO).toList();
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public github.felkng.olha_minha_questao.dto.test.TestAttemptDetailDTO getTestAttemptDetail(Long attemptId) {
         TestAttempt attempt = testAttemptRepository.findById(attemptId)
                 .orElseThrow(() -> new ResourceNotFoundException("Tentativa de simulado não encontrada com o id: " + attemptId));
@@ -412,11 +454,47 @@ public class StatisticsService {
         }
 
         List<TestSubmissionResponseDTO.QuestionResultDTO> detailedResults = new ArrayList<>();
+        int recalculatedCorrectCount = 0;
+
         for (Question q : questions) {
             QuestionAttempt qa = qaMap.get(q.getId());
 
-            Long selectedAltId = qa != null && qa.getSelectedAlternative() != null ? qa.getSelectedAlternative().getId() : null;
-            boolean isCorrect = qa != null && Boolean.TRUE.equals(qa.getIsCorrect());
+            Alternative selectedAlt = qa != null ? qa.getSelectedAlternative() : null;
+            if (selectedAlt == null && qa != null && qa.getSelectedAlternativeLetter() != null && q.getAlternatives() != null) {
+                selectedAlt = q.getAlternatives().stream()
+                        .filter(a -> qa.getSelectedAlternativeLetter().trim().equalsIgnoreCase(a.getIdentifier()))
+                        .findFirst()
+                        .orElse(null);
+                if (selectedAlt != null) {
+                    qa.setSelectedAlternative(selectedAlt);
+                    questionAttemptRepository.save(qa);
+                }
+            } else if (selectedAlt != null && qa != null && qa.getSelectedAlternativeLetter() == null) {
+                qa.setSelectedAlternativeLetter(selectedAlt.getIdentifier());
+                questionAttemptRepository.save(qa);
+            }
+
+            Long selectedAltId = selectedAlt != null ? selectedAlt.getId() : null;
+            String selectedAltLetter = selectedAlt != null ? selectedAlt.getIdentifier() : (qa != null ? qa.getSelectedAlternativeLetter() : null);
+
+            boolean isQuestionAnnulled = q.getAlternatives() != null && !q.getAlternatives().isEmpty()
+                    && q.getAlternatives().stream().allMatch(a -> Boolean.TRUE.equals(a.getIsCorrect()));
+
+            boolean isCorrect;
+            if (isQuestionAnnulled) {
+                isCorrect = true;
+            } else if (selectedAlt != null) {
+                isCorrect = Boolean.TRUE.equals(selectedAlt.getIsCorrect())
+                        || (q.getCorrectAlternative() != null && selectedAlt.getId().equals(q.getCorrectAlternative().getId()));
+            } else if (qa != null) {
+                isCorrect = Boolean.TRUE.equals(qa.getIsCorrect());
+            } else {
+                isCorrect = false;
+            }
+
+            if (isCorrect) {
+                recalculatedCorrectCount++;
+            }
 
             Long correctAltId = null;
             if (q.getCorrectAlternative() != null && q.getCorrectAlternative().getId() != null) {
@@ -434,10 +512,24 @@ public class StatisticsService {
             detailedResults.add(TestSubmissionResponseDTO.QuestionResultDTO.builder()
                     .questionId(q.getId())
                     .selectedAlternativeId(selectedAltId)
+                    .selectedAlternativeLetter(selectedAltLetter)
                     .correctAlternativeId(correctAltId)
                     .isCorrect(isCorrect)
                     .difficultyLevel(diffLevel)
                     .build());
+        }
+
+        int totalQuestions = !questions.isEmpty() ? questions.size() : (attempt.getTotalQuestions() != null ? attempt.getTotalQuestions() : 0);
+        double recalculatedScorePercentage = totalQuestions > 0 ? (recalculatedCorrectCount * 100.0) / totalQuestions : 0.0;
+        recalculatedScorePercentage = Math.round(recalculatedScorePercentage * 100.0) / 100.0;
+
+        if (attempt.getCorrectAnswers() == null || attempt.getCorrectAnswers() != recalculatedCorrectCount
+                || attempt.getScorePercentage() == null || !attempt.getScorePercentage().equals(recalculatedScorePercentage)
+                || attempt.getTotalQuestions() == null || !attempt.getTotalQuestions().equals(totalQuestions)) {
+            attempt.setCorrectAnswers(recalculatedCorrectCount);
+            attempt.setScorePercentage(recalculatedScorePercentage);
+            attempt.setTotalQuestions(totalQuestions);
+            testAttemptRepository.save(attempt);
         }
 
         return github.felkng.olha_minha_questao.dto.test.TestAttemptDetailDTO.builder()

@@ -16,6 +16,8 @@ import lombok.Setter;
 @Builder
 public class AlternativeRequestDTO {
 
+    private Long id;
+
     @NotBlank(message = "O identificador da alternativa é obrigatório (ex: A, B, C...)")
     @Size(max = 10, message = "O identificador deve ter no máximo 10 caracteres")
     private String identifier;

@@ -28,6 +28,7 @@ public class TestSubmissionResponseDTO {
     public static class QuestionResultDTO {
         private Long questionId;
         private Long selectedAlternativeId;
+        private String selectedAlternativeLetter;
         private Long correctAlternativeId;
         private Boolean isCorrect;
         private DifficultyLevel difficultyLevel;

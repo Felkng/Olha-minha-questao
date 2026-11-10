@@ -193,6 +193,7 @@ export const EditQuestionModal: React.FC<EditQuestionModalProps> = ({
     setErrorMessage(null);
     try {
       const formattedAlternatives = alternatives.map((a, idx) => ({
+        id: a.id,
         identifier: a.identifier,
         text: a.text,
         isCorrect: isAnnulled ? true : idx === correctAltIndex,

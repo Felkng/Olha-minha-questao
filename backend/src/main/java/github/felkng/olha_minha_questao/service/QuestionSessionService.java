@@ -287,10 +287,12 @@ public class QuestionSessionService {
                 skipped++;
             }
 
+            String selLetter = selectedAlt != null ? selectedAlt.getIdentifier() : null;
             QuestionSessionItem item = QuestionSessionItem.builder()
                     .session(session)
                     .question(question)
                     .selectedAlternative(selectedAlt)
+                    .selectedAlternativeLetter(selLetter)
                     .status(status)
                     .build();
 
@@ -387,7 +389,7 @@ public class QuestionSessionService {
                 .questionIdentifier(q != null ? q.getIdentifier() : null)
                 .questionEnunciado(q != null ? q.getEnunciado() : null)
                 .selectedAlternativeId(selectedAlt != null ? selectedAlt.getId() : null)
-                .selectedAlternativeIdentifier(selectedAlt != null ? selectedAlt.getIdentifier() : null)
+                .selectedAlternativeIdentifier(selectedAlt != null ? selectedAlt.getIdentifier() : item.getSelectedAlternativeLetter())
                 .correctAlternativeIdentifier(correctIdentifier)
                 .areaName(q != null && q.getArea() != null ? q.getArea().getName() : null)
                 .subjectName(q != null && q.getSubject() != null ? q.getSubject().getName() : null)

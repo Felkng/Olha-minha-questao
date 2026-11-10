@@ -20,6 +20,7 @@ public interface QuestionMapper {
     @Mapping(target = "correctAlternative", ignore = true)
     @Mapping(target = "textualReference", ignore = true)
     @Mapping(target = "statistic", ignore = true)
+    @Mapping(target = "alternatives", ignore = true)
     @Mapping(target = "createdAt", ignore = true)
     @Mapping(target = "updatedAt", ignore = true)
     Question toEntity(QuestionRequestDTO dto);
@@ -53,6 +54,7 @@ public interface QuestionMapper {
     @Mapping(target = "correctAlternative", ignore = true)
     @Mapping(target = "textualReference", ignore = true)
     @Mapping(target = "statistic", ignore = true)
+    @Mapping(target = "alternatives", ignore = true)
     @Mapping(target = "createdAt", ignore = true)
     @Mapping(target = "updatedAt", ignore = true)
     void updateEntityFromDTO(QuestionRequestDTO dto, @MappingTarget Question entity);
