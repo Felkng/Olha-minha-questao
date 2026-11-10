@@ -39,6 +39,8 @@ import MenuBookIcon from '@mui/icons-material/MenuBook';
 import BorderColorIcon from '@mui/icons-material/BorderColor';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import BookmarkBorderIcon from '@mui/icons-material/BookmarkBorder';
+import FormatStrikethroughIcon from '@mui/icons-material/FormatStrikethrough';
+import UndoIcon from '@mui/icons-material/Undo';
 import { useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import {
   Question,
@@ -418,6 +420,36 @@ export const QuestionStudyPage: React.FC<QuestionStudyPageProps> = ({
   };
 
   const currentQuestion = questions[currentIndex];
+
+  const [discardedAlternativeKeys, setDiscardedAlternativeKeys] = useState<Set<number | string>>(new Set());
+
+  useEffect(() => {
+    setDiscardedAlternativeKeys(new Set());
+  }, [currentQuestion?.id]);
+
+  const handleToggleDiscard = (altKey: number | string, e?: React.MouseEvent) => {
+    if (e) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+    if (isCurrentVerified || isPaused) return;
+
+    setDiscardedAlternativeKeys((prev) => {
+      const next = new Set(prev);
+      if (next.has(altKey)) {
+        next.delete(altKey);
+      } else {
+        next.add(altKey);
+        const targetAlt = (currentQuestion?.alternatives || []).find(
+          (a) => (a.id !== undefined ? a.id : a.identifier) === altKey
+        );
+        if (targetAlt && targetAlt.id === selectedAlternativeId) {
+          setSelectedAlternativeId(null);
+        }
+      }
+      return next;
+    });
+  };
 
   const isAnnulled = Boolean(
     currentQuestion?.alternatives &&
@@ -1318,6 +1350,8 @@ export const QuestionStudyPage: React.FC<QuestionStudyPageProps> = ({
             {/* Alternatives */}
             <Stack spacing={1.5} sx={{ mb: 3 }}>
               {currentQuestion.alternatives.map((alt) => {
+                const altKey = alt.id !== undefined ? alt.id : alt.identifier;
+                const isDiscarded = discardedAlternativeKeys.has(altKey);
                 const isSelected = selectedAlternativeId === alt.id;
                 const isCorrect = Boolean(alt.isCorrect);
 
@@ -1327,7 +1361,12 @@ export const QuestionStudyPage: React.FC<QuestionStudyPageProps> = ({
                 let letterColor = 'text.primary';
 
                 if (!isCurrentVerified) {
-                  if (isSelected) {
+                  if (isDiscarded) {
+                    borderColor = 'divider';
+                    backgroundColor = isDark ? 'rgba(255, 255, 255, 0.015)' : 'rgba(0, 0, 0, 0.02)';
+                    letterBg = isDark ? 'rgba(255, 255, 255, 0.03)' : 'rgba(0, 0, 0, 0.04)';
+                    letterColor = 'text.disabled';
+                  } else if (isSelected) {
                     borderColor = PALETTE_COLORS.primary;
                     backgroundColor = isDark ? 'rgba(217, 183, 99, 0.1)' : 'rgba(217, 183, 99, 0.12)';
                     letterBg = PALETTE_COLORS.primary;
@@ -1351,10 +1390,11 @@ export const QuestionStudyPage: React.FC<QuestionStudyPageProps> = ({
                   <Box
                     key={alt.id ?? alt.identifier}
                     onClick={() => {
-                      if (!isCurrentVerified && alt.id !== undefined) {
+                      if (!isCurrentVerified && alt.id !== undefined && !isDiscarded) {
                         setSelectedAlternativeId(alt.id);
                       }
                     }}
+                    onContextMenu={(e) => handleToggleDiscard(altKey, e)}
                     sx={{
                       display: 'flex',
                       alignItems: 'center',
@@ -1362,18 +1402,38 @@ export const QuestionStudyPage: React.FC<QuestionStudyPageProps> = ({
                       px: 2,
                       borderRadius: 2.5,
                       border: '1.5px solid',
+                      borderStyle: isDiscarded && !isCurrentVerified ? 'dashed' : 'solid',
                       borderColor,
                       backgroundColor,
-                      cursor: isCurrentVerified ? 'default' : 'pointer',
+                      cursor: isCurrentVerified ? 'default' : isDiscarded ? 'not-allowed' : 'pointer',
+                      opacity: isDiscarded && !isCurrentVerified ? 0.45 : 1,
                       transition: 'all 0.15s ease-in-out',
+                      position: 'relative',
+                      userSelect: 'text',
                       '&:hover': {
-                        borderColor: isCurrentVerified ? borderColor : PALETTE_COLORS.primary,
+                        borderColor: isCurrentVerified
+                          ? borderColor
+                          : isDiscarded
+                          ? 'divider'
+                          : PALETTE_COLORS.primary,
+                        backgroundColor: isCurrentVerified
+                          ? backgroundColor
+                          : isDiscarded
+                          ? isDark
+                            ? 'rgba(255, 255, 255, 0.025)'
+                            : 'rgba(0, 0, 0, 0.03)'
+                          : isDark
+                          ? 'rgba(255, 255, 255, 0.03)'
+                          : 'rgba(0, 0, 0, 0.02)',
+                        '& .discard-action-btn': {
+                          opacity: 1,
+                        },
                       },
                     }}
                   >
                     <Radio
-                      checked={isSelected}
-                      disabled={isCurrentVerified}
+                      checked={isSelected && !isDiscarded}
+                      disabled={isCurrentVerified || isDiscarded}
                       size="small"
                       sx={{
                         mr: 1,
@@ -1402,20 +1462,85 @@ export const QuestionStudyPage: React.FC<QuestionStudyPageProps> = ({
                         justifyContent: 'center',
                         mr: 2,
                         flexShrink: 0,
+                        textDecoration: isDiscarded && !isCurrentVerified ? 'line-through' : 'none',
+                        transition: 'all 0.15s ease',
                       }}
                     >
                       {alt.identifier}
                     </Box>
 
-                    <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+                    <Box
+                      sx={{
+                        flexGrow: 1,
+                        minWidth: 0,
+                        textDecoration: isDiscarded && !isCurrentVerified ? 'line-through' : 'none',
+                      }}
+                    >
                       <FormattedText
                         text={alt.text}
                         inline
                         renderInlineImages
                         fontSize="0.95rem"
                         lineHeight={1.5}
+                        color={isDiscarded && !isCurrentVerified ? 'text.secondary' : undefined}
+                        sx={{
+                          textDecoration: isDiscarded && !isCurrentVerified ? 'line-through' : 'none',
+                        }}
                       />
                     </Box>
+
+                    {/* Botão de Descartar / Restaurar Alternativa */}
+                    {!isCurrentVerified && (
+                      <Tooltip
+                        title={
+                          isDiscarded
+                            ? 'Restaurar alternativa (Botão direito)'
+                            : 'Descartar alternativa (Botão direito)'
+                        }
+                        arrow
+                        placement="top"
+                      >
+                        <IconButton
+                          size="small"
+                          className="discard-action-btn"
+                          onClick={(e) => handleToggleDiscard(altKey, e)}
+                          aria-label={
+                            isDiscarded
+                              ? `Restaurar alternativa ${alt.identifier}`
+                              : `Descartar alternativa ${alt.identifier}`
+                          }
+                          sx={{
+                            ml: 1,
+                            p: 0.6,
+                            color: isDiscarded ? PALETTE_COLORS.primary : 'text.secondary',
+                            opacity: isDiscarded ? 0.9 : 0.35,
+                            backgroundColor: isDiscarded
+                              ? isDark
+                                ? 'rgba(217, 183, 99, 0.15)'
+                                : 'rgba(217, 183, 99, 0.12)'
+                              : 'transparent',
+                            transition: 'all 0.15s ease-in-out',
+                            '&:hover': {
+                              opacity: 1,
+                              color: isDiscarded ? PALETTE_COLORS.primary : PALETTE_COLORS.danger,
+                              backgroundColor: isDiscarded
+                                ? isDark
+                                  ? 'rgba(217, 183, 99, 0.25)'
+                                : 'rgba(217, 183, 99, 0.2)'
+                                : isDark
+                                ? 'rgba(250, 66, 75, 0.12)'
+                                : 'rgba(250, 66, 75, 0.08)',
+                            },
+                          }}
+                        >
+                          {isDiscarded ? (
+                            <UndoIcon sx={{ fontSize: '1.1rem' }} />
+                          ) : (
+                            <FormatStrikethroughIcon sx={{ fontSize: '1.1rem' }} />
+                          )}
+                        </IconButton>
+                      </Tooltip>
+                    )}
 
                     {isCurrentVerified && isCorrect && (
                       <CheckCircleOutlineIcon sx={{ color: PALETTE_COLORS.success, ml: 1 }} />

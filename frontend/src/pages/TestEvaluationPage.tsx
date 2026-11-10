@@ -36,6 +36,8 @@ import ShareIcon from '@mui/icons-material/Share';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import SaveOutlinedIcon from '@mui/icons-material/SaveOutlined';
 import KeyboardIcon from '@mui/icons-material/Keyboard';
+import FormatStrikethroughIcon from '@mui/icons-material/FormatStrikethrough';
+import UndoIcon from '@mui/icons-material/Undo';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { TestEvaluation, TestSession, TestSubmissionResponse, TextualReference } from '../types';
 import {
@@ -90,6 +92,7 @@ export const TestEvaluationPage: React.FC = () => {
 
   // Answers state: questionId -> selectedAlternativeId
   const [answers, setAnswers] = useState<Record<number, number>>({});
+  const [discardedByQuestion, setDiscardedByQuestion] = useState<Record<number, Set<number | string>>>({});
   const [activeQuestionIndex, setActiveQuestionIndex] = useState<number>(0);
 
   // Dialogs & submission
@@ -429,12 +432,46 @@ export const TestEvaluationPage: React.FC = () => {
     }
   };
 
-  const handleSelectAlternative = (questionId: number, alternativeId: number) => {
+  const handleSelectAlternative = (questionId: number, alternativeId: number, altKey?: number | string) => {
     if (result || isPaused) return;
+    if (altKey !== undefined && discardedByQuestion[questionId]?.has(altKey)) return;
     setAnswers((prev) => ({
       ...prev,
       [questionId]: alternativeId,
     }));
+  };
+
+  const handleToggleDiscard = (questionId: number, altKey: number | string, e?: React.MouseEvent) => {
+    if (e) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+    if (result || isPaused) return;
+
+    setDiscardedByQuestion((prev) => {
+      const currentSet = new Set(prev[questionId] || []);
+      if (currentSet.has(altKey)) {
+        currentSet.delete(altKey);
+      } else {
+        currentSet.add(altKey);
+        // Se a alternativa descartada for a selecionada atualmente, desmarque-a
+        const q = evaluation?.questions.find((quest) => quest.id === questionId);
+        const targetAlt = (q?.alternatives || []).find(
+          (a) => (a.id !== undefined ? a.id : a.identifier) === altKey
+        );
+        if (targetAlt && targetAlt.id !== undefined && answers[questionId] === targetAlt.id) {
+          setAnswers((prevAnswers) => {
+            const next = { ...prevAnswers };
+            delete next[questionId];
+            return next;
+          });
+        }
+      }
+      return {
+        ...prev,
+        [questionId]: currentSet,
+      };
+    });
   };
 
   const handleOpenExitDialog = () => {
@@ -1355,12 +1392,15 @@ export const TestEvaluationPage: React.FC = () => {
 
               <Stack spacing={1.5} sx={{ mb: 3 }}>
                 {currentQuestion.alternatives.map((alt) => {
+                  const altKey = alt.id !== undefined ? alt.id : alt.identifier;
+                  const isDiscarded = Boolean(discardedByQuestion[currentQuestion.id]?.has(altKey));
                   const isSelected = answers[currentQuestion.id] === alt.id;
 
                   return (
                     <Box
                       key={alt.id ?? alt.identifier}
-                      onClick={() => handleSelectAlternative(currentQuestion.id, alt.id!)}
+                      onClick={() => handleSelectAlternative(currentQuestion.id, alt.id!, altKey)}
+                      onContextMenu={(e) => handleToggleDiscard(currentQuestion.id, altKey, e)}
                       sx={{
                         display: 'flex',
                         alignItems: 'center',
@@ -1368,24 +1408,54 @@ export const TestEvaluationPage: React.FC = () => {
                         px: 2,
                         borderRadius: 2.5,
                         border: '1.5px solid',
-                        borderColor: isSelected ? PALETTE_COLORS.primary : 'divider',
-                        backgroundColor: isSelected
+                        borderStyle: isDiscarded && !result ? 'dashed' : 'solid',
+                        borderColor: isDiscarded && !result
+                          ? 'divider'
+                          : isSelected
+                          ? PALETTE_COLORS.primary
+                          : 'divider',
+                        backgroundColor: isDiscarded && !result
+                          ? isDark
+                            ? 'rgba(255, 255, 255, 0.015)'
+                            : 'rgba(0, 0, 0, 0.02)'
+                          : isSelected
                           ? isDark
                             ? 'rgba(217, 183, 99, 0.1)'
                             : 'rgba(217, 183, 99, 0.12)'
                           : 'transparent',
-                        cursor: 'pointer',
+                        cursor: result ? 'default' : isDiscarded ? 'not-allowed' : 'pointer',
+                        opacity: isDiscarded && !result ? 0.45 : 1,
                         transition: 'all 0.15s ease-in-out',
+                        position: 'relative',
+                        userSelect: 'text',
                         '&:hover': {
-                          borderColor: PALETTE_COLORS.primary,
+                          borderColor: result
+                            ? 'divider'
+                            : isDiscarded
+                            ? 'divider'
+                            : PALETTE_COLORS.primary,
+                          backgroundColor: result
+                            ? 'transparent'
+                            : isDiscarded
+                            ? isDark
+                              ? 'rgba(255, 255, 255, 0.025)'
+                              : 'rgba(0, 0, 0, 0.03)'
+                            : isDark
+                            ? 'rgba(255, 255, 255, 0.03)'
+                            : 'rgba(0, 0, 0, 0.02)',
+                          '& .discard-action-btn': {
+                            opacity: 1,
+                          },
                         },
                       }}
                     >
                       <Radio
-                        checked={isSelected}
+                        checked={isSelected && !isDiscarded}
+                        disabled={Boolean(result) || isDiscarded}
                         size="small"
                         sx={{
                           mr: 1,
+                          p: 0.5,
                           '&.Mui-checked': { color: PALETTE_COLORS.primary },
                         }}
                       />
@@ -1394,27 +1464,103 @@ export const TestEvaluationPage: React.FC = () => {
                           width: 28,
                           height: 28,
                           borderRadius: 1.5,
-                          backgroundColor: isSelected ? PALETTE_COLORS.primary : 'divider',
-                          color: isSelected ? '#1a1e24' : 'text.primary',
+                          backgroundColor: isDiscarded && !result
+                            ? isDark
+                              ? 'rgba(255, 255, 255, 0.03)'
+                              : 'rgba(0, 0, 0, 0.04)'
+                            : isSelected
+                            ? PALETTE_COLORS.primary
+                            : 'divider',
+                          color: isDiscarded && !result
+                            ? 'text.disabled'
+                            : isSelected
+                            ? '#1a1e24'
+                            : 'text.primary',
                           fontWeight: 700,
+                          fontSize: '0.85rem',
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
                           mr: 2,
                           flexShrink: 0,
+                          textDecoration: isDiscarded && !result ? 'line-through' : 'none',
+                          transition: 'all 0.15s ease',
                         }}
                       >
                         {alt.identifier}
                       </Box>
-                      <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+                      <Box
+                        sx={{
+                          flexGrow: 1,
+                          minWidth: 0,
+                          textDecoration: isDiscarded && !result ? 'line-through' : 'none',
+                        }}
+                      >
                         <FormattedText
                           text={alt.text}
                           inline
                           renderInlineImages
                           fontSize="0.95rem"
                           lineHeight={1.5}
+                          color={isDiscarded && !result ? 'text.secondary' : undefined}
+                          sx={{
+                            textDecoration: isDiscarded && !result ? 'line-through' : 'none',
+                          }}
                         />
                       </Box>
+
+                      {/* Botão de Descartar / Restaurar Alternativa */}
+                      {!result && (
+                        <Tooltip
+                          title={
+                            isDiscarded
+                              ? 'Restaurar alternativa (Botão direito)'
+                              : 'Descartar alternativa (Botão direito)'
+                          }
+                          arrow
+                          placement="top"
+                        >
+                          <IconButton
+                            size="small"
+                            className="discard-action-btn"
+                            onClick={(e) => handleToggleDiscard(currentQuestion.id, altKey, e)}
+                            aria-label={
+                              isDiscarded
+                                ? `Restaurar alternativa ${alt.identifier}`
+                                : `Descartar alternativa ${alt.identifier}`
+                            }
+                            sx={{
+                              ml: 1,
+                              p: 0.6,
+                              color: isDiscarded ? PALETTE_COLORS.primary : 'text.secondary',
+                              opacity: isDiscarded ? 0.9 : 0.35,
+                              backgroundColor: isDiscarded
+                                ? isDark
+                                  ? 'rgba(217, 183, 99, 0.15)'
+                                  : 'rgba(217, 183, 99, 0.12)'
+                                : 'transparent',
+                              transition: 'all 0.15s ease-in-out',
+                              '&:hover': {
+                                opacity: 1,
+                                color: isDiscarded ? PALETTE_COLORS.primary : PALETTE_COLORS.danger,
+                                backgroundColor: isDiscarded
+                                  ? isDark
+                                    ? 'rgba(217, 183, 99, 0.25)'
+                                    : 'rgba(217, 183, 99, 0.2)'
+                                  : isDark
+                                  ? 'rgba(250, 66, 75, 0.12)'
+                                  : 'rgba(250, 66, 75, 0.08)',
+                              },
+                            }}
+                          >
+                            {isDiscarded ? (
+                              <UndoIcon sx={{ fontSize: '1.1rem' }} />
+                            ) : (
+                              <FormatStrikethroughIcon sx={{ fontSize: '1.1rem' }} />
+                            )}
+                          </IconButton>
+                        </Tooltip>
+                      )}
                     </Box>
                   );
                 })}
