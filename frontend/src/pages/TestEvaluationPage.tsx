@@ -123,10 +123,45 @@ export const TestEvaluationPage: React.FC = () => {
     timerMinutesRef.current = timerMinutes;
   }, [timerMinutes]);
 
+  const loadDiscardedFromStorage = (testId: number) => {
+    try {
+      const raw = localStorage.getItem(`omq_test_discarded_${testId}`);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          const restored: Record<number, Set<number | string>> = {};
+          Object.entries(parsed).forEach(([qId, arr]) => {
+            if (Array.isArray(arr)) {
+              restored[Number(qId)] = new Set(arr);
+            }
+          });
+          setDiscardedByQuestion(restored);
+          return;
+        }
+      }
+      const sessionRaw = localStorage.getItem('omq_active_test_session');
+      if (sessionRaw) {
+        const parsedSession = JSON.parse(sessionRaw);
+        if (parsedSession && parsedSession.testId === testId && parsedSession.discardedByQuestion) {
+          const restored: Record<number, Set<number | string>> = {};
+          Object.entries(parsedSession.discardedByQuestion).forEach(([qId, arr]) => {
+            if (Array.isArray(arr)) {
+              restored[Number(qId)] = new Set(arr as (number | string)[]);
+            }
+          });
+          setDiscardedByQuestion(restored);
+        }
+      }
+    } catch (err) {
+      console.warn('Erro ao carregar alternativas descartadas do localStorage:', err);
+    }
+  };
+
   const applyRestoredSession = (
     sortedEval: TestEvaluation,
     serverSession: TestSession
   ) => {
+    loadDiscardedFromStorage(sortedEval.id);
     let orderedQuestions = sortedEval.questions;
     if (serverSession.questionIds && serverSession.questionIds.length > 0) {
       const qMap = new Map(sortedEval.questions.map((q) => [q.id, q]));
@@ -208,6 +243,7 @@ export const TestEvaluationPage: React.FC = () => {
       }
 
       setEvaluation(sortedData);
+      loadDiscardedFromStorage(testId);
 
       // 2. Fallback: Check localStorage active session
       const stored = localStorage.getItem('omq_active_test_session');
@@ -289,11 +325,17 @@ export const TestEvaluationPage: React.FC = () => {
   // Sync active test session to localStorage in real time
   useEffect(() => {
     if (isStarted && evaluation && !result) {
+      const serializedDiscarded: Record<number, (number | string)[]> = {};
+      Object.entries(discardedByQuestion).forEach(([qId, set]) => {
+        if (set.size > 0) serializedDiscarded[Number(qId)] = Array.from(set);
+      });
+
       const session = {
         sessionId: activeTestSessionId ?? undefined,
         testId: evaluation.id,
         testName: evaluation.name,
         answers,
+        discardedByQuestion: serializedDiscarded,
         timeSpent,
         timerMinutes,
         activeQuestionIndex,
@@ -301,9 +343,10 @@ export const TestEvaluationPage: React.FC = () => {
         lastUpdatedTimestamp: Date.now(),
       };
       localStorage.setItem('omq_active_test_session', JSON.stringify(session));
+      localStorage.setItem(`omq_test_discarded_${evaluation.id}`, JSON.stringify(serializedDiscarded));
       window.dispatchEvent(new Event('omq_session_updated'));
     }
-  }, [isStarted, evaluation, result, answers, timeSpent, timerMinutes, activeQuestionIndex, activeTestSessionId]);
+  }, [isStarted, evaluation, result, answers, discardedByQuestion, timeSpent, timerMinutes, activeQuestionIndex, activeTestSessionId]);
 
   // Auto-sync answers & activeQuestionIndex changes to server (debounced)
   useEffect(() => {
@@ -467,10 +510,22 @@ export const TestEvaluationPage: React.FC = () => {
           });
         }
       }
-      return {
+      const updated = {
         ...prev,
         [questionId]: currentSet,
       };
+
+      if (evaluation?.id) {
+        try {
+          const serialized: Record<number, (number | string)[]> = {};
+          Object.entries(updated).forEach(([k, set]) => {
+            if (set.size > 0) serialized[Number(k)] = Array.from(set);
+          });
+          localStorage.setItem(`omq_test_discarded_${evaluation.id}`, JSON.stringify(serialized));
+        } catch {}
+      }
+
+      return updated;
     });
   };
 
@@ -554,6 +609,7 @@ export const TestEvaluationPage: React.FC = () => {
   const handleRestart = () => {
     setResult(null);
     setAnswers({});
+    setDiscardedByQuestion({});
     setTimeSpent(0);
     timeSpentRef.current = 0;
     setActiveQuestionIndex(0);
@@ -561,6 +617,9 @@ export const TestEvaluationPage: React.FC = () => {
     setIsStarted(false);
     setIsPaused(false);
     localStorage.removeItem('omq_active_test_session');
+    if (evaluation?.id) {
+      localStorage.removeItem(`omq_test_discarded_${evaluation.id}`);
+    }
     const nextParams = new URLSearchParams(searchParams);
     nextParams.delete('sessionId');
     setSearchParams(nextParams, { replace: true });

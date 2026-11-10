@@ -421,33 +421,84 @@ export const QuestionStudyPage: React.FC<QuestionStudyPageProps> = ({
 
   const currentQuestion = questions[currentIndex];
 
-  const [discardedAlternativeKeys, setDiscardedAlternativeKeys] = useState<Set<number | string>>(new Set());
+  // Armazena as alternativas descartadas por questão: questionId -> Set de identificadores/ids
+  const [discardedByQuestion, setDiscardedByQuestion] = useState<Record<number, Set<number | string>>>({});
 
+  // Chave de storage para a sessão de estudo
+  const studyStorageKey = activeSessionId || sessionIdParam
+    ? `omq_study_discarded_session_${activeSessionId || sessionIdParam}`
+    : folderId
+    ? `omq_study_discarded_folder_${folderId}`
+    : originId
+    ? `omq_study_discarded_origin_${originId}`
+    : 'omq_study_discarded_active';
+
+  // Carrega alternativas descartadas do localStorage na inicialização ou mudança de sessão
   useEffect(() => {
-    setDiscardedAlternativeKeys(new Set());
-  }, [currentQuestion?.id]);
+    try {
+      const stored = localStorage.getItem(studyStorageKey) || localStorage.getItem('omq_study_discarded_active');
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (parsed && typeof parsed === 'object') {
+          const restored: Record<number, Set<number | string>> = {};
+          Object.entries(parsed).forEach(([qId, arr]) => {
+            if (Array.isArray(arr)) {
+              restored[Number(qId)] = new Set(arr);
+            }
+          });
+          setDiscardedByQuestion(restored);
+        }
+      }
+    } catch (err) {
+      console.warn('Erro ao restaurar alternativas descartadas do estudo:', err);
+    }
+  }, [studyStorageKey]);
+
+  // Alternativas descartadas da questão atual (persistem ao mudar de questão)
+  const discardedAlternativeKeys = currentQuestion?.id && discardedByQuestion[currentQuestion.id]
+    ? discardedByQuestion[currentQuestion.id]
+    : new Set<number | string>();
 
   const handleToggleDiscard = (altKey: number | string, e?: React.MouseEvent) => {
     if (e) {
       e.preventDefault();
       e.stopPropagation();
     }
-    if (isCurrentVerified || isPaused) return;
+    if (isCurrentVerified || isPaused || !currentQuestion?.id) return;
 
-    setDiscardedAlternativeKeys((prev) => {
-      const next = new Set(prev);
-      if (next.has(altKey)) {
-        next.delete(altKey);
+    setDiscardedByQuestion((prev) => {
+      const qId = currentQuestion.id;
+      const currentSet = new Set(prev[qId] || []);
+      if (currentSet.has(altKey)) {
+        currentSet.delete(altKey);
       } else {
-        next.add(altKey);
-        const targetAlt = (currentQuestion?.alternatives || []).find(
+        currentSet.add(altKey);
+        const targetAlt = (currentQuestion.alternatives || []).find(
           (a) => (a.id !== undefined ? a.id : a.identifier) === altKey
         );
         if (targetAlt && targetAlt.id === selectedAlternativeId) {
           setSelectedAlternativeId(null);
         }
       }
-      return next;
+
+      const updated = {
+        ...prev,
+        [qId]: currentSet,
+      };
+
+      // Persistir no localStorage para que perdure mesmo recarregando ou mudando de questão
+      try {
+        const serialized: Record<number, (number | string)[]> = {};
+        Object.entries(updated).forEach(([k, set]) => {
+          if (set.size > 0) serialized[Number(k)] = Array.from(set);
+        });
+        localStorage.setItem(studyStorageKey, JSON.stringify(serialized));
+        localStorage.setItem('omq_study_discarded_active', JSON.stringify(serialized));
+      } catch (err) {
+        console.warn('Erro ao salvar alternativas descartadas no localStorage:', err);
+      }
+
+      return updated;
     });
   };
 
@@ -660,6 +711,11 @@ export const QuestionStudyPage: React.FC<QuestionStudyPageProps> = ({
     setIsCurrentVerified(false);
     setSessionResults([]);
     setIsFinished(false);
+    setDiscardedByQuestion({});
+    try {
+      localStorage.removeItem(studyStorageKey);
+      localStorage.removeItem('omq_study_discarded_active');
+    } catch {}
   };
 
   const handleReviewMissed = () => {
@@ -681,6 +737,11 @@ export const QuestionStudyPage: React.FC<QuestionStudyPageProps> = ({
     setIsCurrentVerified(false);
     setSessionResults([]);
     setIsFinished(false);
+    setDiscardedByQuestion({});
+    try {
+      localStorage.removeItem(studyStorageKey);
+      localStorage.removeItem('omq_study_discarded_active');
+    } catch {}
   };
 
   if (loading) {

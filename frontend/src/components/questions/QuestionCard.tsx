@@ -80,18 +80,37 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
   const location = useLocation();
 
   const [selectedAlternativeId, setSelectedAlternativeId] = useState<number | null>(null);
-  const [discardedAlternativeKeys, setDiscardedAlternativeKeys] = useState<Set<number | string>>(new Set());
+  const [discardedAlternativeKeys, setDiscardedAlternativeKeys] = useState<Set<number | string>>(() => {
+    try {
+      const saved = localStorage.getItem(`omq_discarded_q_${question.id}`);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return new Set(parsed);
+      }
+    } catch {}
+    return new Set();
+  });
   const [isAnswered, setIsAnswered] = useState<boolean>(false);
   const [localBookmarked, setLocalBookmarked] = useState<boolean>(false);
   const [hasAttemptedBefore, setHasAttemptedBefore] = useState<boolean>(false);
   const [copiedToastOpen, setCopiedToastOpen] = useState<boolean>(false);
   const [isTextualDrawerOpen, setIsTextualDrawerOpen] = useState<boolean>(false);
 
-  // Redefine seleção e alternativas descartadas quando o ID da questão mudar
+  // Redefine seleção e carrega alternativas descartadas quando o ID da questão mudar
   useEffect(() => {
     setSelectedAlternativeId(null);
-    setDiscardedAlternativeKeys(new Set());
     setIsAnswered(false);
+    try {
+      const saved = localStorage.getItem(`omq_discarded_q_${question.id}`);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) {
+          setDiscardedAlternativeKeys(new Set(parsed));
+          return;
+        }
+      }
+    } catch {}
+    setDiscardedAlternativeKeys(new Set());
   }, [question.id]);
 
   // Privacy and Moderation
@@ -189,6 +208,13 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
           setSelectedAlternativeId(null);
         }
       }
+      try {
+        if (next.size > 0) {
+          localStorage.setItem(`omq_discarded_q_${question.id}`, JSON.stringify(Array.from(next)));
+        } else {
+          localStorage.removeItem(`omq_discarded_q_${question.id}`);
+        }
+      } catch {}
       return next;
     });
   };
@@ -223,6 +249,9 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
     setSelectedAlternativeId(null);
     setDiscardedAlternativeKeys(new Set());
     setIsAnswered(false);
+    try {
+      localStorage.removeItem(`omq_discarded_q_${question.id}`);
+    } catch {}
   };
 
   const renderDifficultyBadge = (diff: DifficultyLevel) => {
