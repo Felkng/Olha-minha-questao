@@ -184,7 +184,7 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
   const handleSelect = (id?: number, altKey?: number | string) => {
     if (isAnswered || id === undefined) return;
     if (altKey !== undefined && discardedAlternativeKeys.has(altKey)) return;
-    setSelectedAlternativeId(id);
+    setSelectedAlternativeId((prev) => (prev === id ? null : id));
   };
 
   const handleToggleDiscard = (altKey: number | string, e?: React.MouseEvent) => {
@@ -784,6 +784,10 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
                 checked={isSelected && !isDiscarded}
                 disabled={isAnswered || isDiscarded}
                 size="small"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleSelect(alt.id, altKey);
+                }}
                 sx={{
                   mr: 1,
                   p: 0.5,

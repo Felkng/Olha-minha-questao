@@ -1452,7 +1452,8 @@ export const QuestionStudyPage: React.FC<QuestionStudyPageProps> = ({
                     key={alt.id ?? alt.identifier}
                     onClick={() => {
                       if (!isCurrentVerified && alt.id !== undefined && !isDiscarded) {
-                        setSelectedAlternativeId(alt.id);
+                        const targetId = alt.id;
+                        setSelectedAlternativeId((prev) => (prev === targetId ? null : targetId));
                       }
                     }}
                     onContextMenu={(e) => handleToggleDiscard(altKey, e)}
@@ -1496,6 +1497,13 @@ export const QuestionStudyPage: React.FC<QuestionStudyPageProps> = ({
                       checked={isSelected && !isDiscarded}
                       disabled={isCurrentVerified || isDiscarded}
                       size="small"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (!isCurrentVerified && alt.id !== undefined && !isDiscarded) {
+                          const targetId = alt.id;
+                          setSelectedAlternativeId((prev) => (prev === targetId ? null : targetId));
+                        }
+                      }}
                       sx={{
                         mr: 1,
                         p: 0.5,

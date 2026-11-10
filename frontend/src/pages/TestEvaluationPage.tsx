@@ -478,10 +478,17 @@ export const TestEvaluationPage: React.FC = () => {
   const handleSelectAlternative = (questionId: number, alternativeId: number, altKey?: number | string) => {
     if (result || isPaused) return;
     if (altKey !== undefined && discardedByQuestion[questionId]?.has(altKey)) return;
-    setAnswers((prev) => ({
-      ...prev,
-      [questionId]: alternativeId,
-    }));
+    setAnswers((prev) => {
+      if (prev[questionId] === alternativeId) {
+        const next = { ...prev };
+        delete next[questionId];
+        return next;
+      }
+      return {
+        ...prev,
+        [questionId]: alternativeId,
+      };
+    });
   };
 
   const handleToggleDiscard = (questionId: number, altKey: number | string, e?: React.MouseEvent) => {
@@ -1512,6 +1519,10 @@ export const TestEvaluationPage: React.FC = () => {
                         checked={isSelected && !isDiscarded}
                         disabled={Boolean(result) || isDiscarded}
                         size="small"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleSelectAlternative(currentQuestion.id, alt.id!, altKey);
+                        }}
                         sx={{
                           mr: 1,
                           p: 0.5,
