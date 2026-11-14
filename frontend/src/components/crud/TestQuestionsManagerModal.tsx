@@ -412,6 +412,10 @@ export const TestQuestionsManagerModal: React.FC<TestQuestionsManagerModalProps>
       {/* Modal de Criação de Questão preenchida com esta prova */}
       <CreateQuestionModal
         open={openCreateQuestion}
+        defaultTestId={test?.id}
+        defaultYear={test?.year}
+        defaultAreaId={test?.areaId}
+        defaultOriginId={test?.originId}
         onClose={() => setOpenCreateQuestion(false)}
         onCreated={() => {
           setOpenCreateQuestion(false);
