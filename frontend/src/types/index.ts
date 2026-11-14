@@ -16,6 +16,7 @@ export interface Alternative {
   identifier: string;
   text: string;
   isCorrect?: boolean;
+  images?: string[];
 }
 
 export interface Origin {

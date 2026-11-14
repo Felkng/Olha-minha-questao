@@ -264,7 +264,7 @@ export const createQuestion = async (questionData: {
   textualReferenceId?: number | null;
   isPublic?: boolean;
   images?: string[];
-  alternatives: { identifier: string; text: string; isCorrect?: boolean }[];
+  alternatives: { identifier: string; text: string; isCorrect?: boolean; images?: string[] }[];
 }): Promise<Question> => {
   const response = await apiClient.post('/questions', questionData);
   return normalizeQuestion(response.data);
@@ -283,7 +283,7 @@ export const updateQuestion = async (
     textualReferenceId?: number | null;
     isPublic?: boolean;
     images?: string[];
-    alternatives: { identifier: string; text: string; isCorrect?: boolean }[];
+    alternatives: { id?: number; identifier: string; text: string; isCorrect?: boolean; images?: string[] }[];
   }
 ): Promise<Question> => {
   const response = await apiClient.put(`/questions/${id}`, questionData);
