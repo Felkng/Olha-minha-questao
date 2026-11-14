@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Dialog,
   DialogTitle,
@@ -41,8 +41,6 @@ import EditIcon from '@mui/icons-material/Edit';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import ImageIcon from '@mui/icons-material/Image';
-import CloudUploadOutlinedIcon from '@mui/icons-material/CloudUploadOutlined';
-import { ZoomableImage } from '../common/ZoomableImage';
 import { Area, Origin, TextualReference, AvailableProvaOption } from '../../types';
 import {
   getAreas,
@@ -57,6 +55,12 @@ import { CreateOriginModal } from './CreateOriginModal';
 import { CreateAreaModal } from './CreateAreaModal';
 import { sortQuestionsByIdentifier } from '../../utils/questionUtils';
 import { stripRichTextMarkup } from '../common/FormattedText';
+import { QuestionFormFields } from './QuestionFormFields';
+import {
+  serializeAlternativesForApi,
+  extractImagesFromDataTransfer,
+  processImageFiles,
+} from '../../utils/questionFormUtils';
 
 interface CreateTestWizardModalProps {
   open: boolean;
@@ -115,9 +119,6 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
   const [questions, setQuestions] = useState<QuestionForm[]>([]);
   const [parsingExam, setParsingExam] = useState(false);
   const [activeQuestionIndex, setActiveQuestionIndex] = useState<number | null>(null);
-  const [draggingQuestionIndex, setDraggingQuestionIndex] = useState<number | null>(null);
-  const fileInputRefs = useRef<{ [key: number]: HTMLInputElement | null }>({});
-  const altFileInputRefs = useRef<{ [key: string]: HTMLInputElement | null }>({});
 
   // Step 2: Answer key
   const [answerKeyPdfFile, setAnswerKeyPdfFile] = useState<File | null>(null);
@@ -390,168 +391,11 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
     setQuestions(updated);
   };
 
-  // Remove question image
-  const handleRemoveQuestionImage = (qIndex: number, imgIndex: number) => {
-    const updated = [...questions];
-    const currentImgs = [...(updated[qIndex].images || [])];
-    currentImgs.splice(imgIndex, 1);
-    updated[qIndex] = { ...updated[qIndex], images: currentImgs };
-    setQuestions(updated);
-  };
-
-  // Add images to a question
-  const handleAddQuestionImages = (qIndex: number, files: FileList | File[]) => {
-    const fileList = Array.from(files).filter((f) => f.type.startsWith('image/'));
-    if (fileList.length === 0) return;
-
-    fileList.forEach((file) => {
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        if (e.target?.result) {
-          const dataUrl = e.target.result as string;
-          setQuestions((prev) => {
-            const copy = [...prev];
-            if (!copy[qIndex]) return prev;
-            const currentImages = copy[qIndex].images || [];
-            copy[qIndex] = {
-              ...copy[qIndex],
-              images: [...currentImages, dataUrl],
-            };
-            return copy;
-          });
-        }
-      };
-      reader.readAsDataURL(file);
-    });
-  };
-
-  const extractAndAddQuestionImages = (qIndex: number, data: DataTransfer | null): boolean => {
-    if (!data) return false;
-    const imageFiles: File[] = [];
-
-    if (data.files && data.files.length > 0) {
-      for (let i = 0; i < data.files.length; i++) {
-        const file = data.files[i];
-        if (file.type.startsWith('image/')) {
-          imageFiles.push(file);
-        }
-      }
-    }
-
-    if (imageFiles.length === 0 && data.items && data.items.length > 0) {
-      for (let i = 0; i < data.items.length; i++) {
-        const item = data.items[i];
-        if (item.type.startsWith('image/')) {
-          const file = item.getAsFile();
-          if (file) {
-            imageFiles.push(file);
-          }
-        }
-      }
-    }
-
-    if (imageFiles.length > 0) {
-      handleAddQuestionImages(qIndex, imageFiles);
-      return true;
-    }
-    return false;
-  };
-
-  const handleQuestionPaste = (qIndex: number, e: React.ClipboardEvent) => {
-    const hadImages = extractAndAddQuestionImages(qIndex, e.clipboardData);
-    if (hadImages) {
-      e.preventDefault();
-      e.stopPropagation();
-    }
-  };
-
-  // Remove alternative image
-  const handleRemoveAlternativeImage = (qIndex: number, altIndex: number, imgIndex: number) => {
-    setQuestions((prev) => {
-      const copy = [...prev];
-      if (!copy[qIndex] || !copy[qIndex].alternatives[altIndex]) return prev;
-      const alts = [...copy[qIndex].alternatives];
-      const currentImgs = [...(alts[altIndex].images || [])];
-      currentImgs.splice(imgIndex, 1);
-      alts[altIndex] = { ...alts[altIndex], images: currentImgs };
-      copy[qIndex] = { ...copy[qIndex], alternatives: alts };
-      return copy;
-    });
-  };
-
-  // Add images to alternative
-  const handleAddAlternativeImages = (qIndex: number, altIndex: number, files: FileList | File[]) => {
-    const fileList = Array.from(files).filter((f) => f.type.startsWith('image/'));
-    if (fileList.length === 0) return;
-
-    fileList.forEach((file) => {
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        if (e.target?.result) {
-          const dataUrl = e.target.result as string;
-          setQuestions((prev) => {
-            const copy = [...prev];
-            if (!copy[qIndex] || !copy[qIndex].alternatives[altIndex]) return prev;
-            const alts = [...copy[qIndex].alternatives];
-            const currentImages = alts[altIndex].images || [];
-            alts[altIndex] = {
-              ...alts[altIndex],
-              images: [...currentImages, dataUrl],
-            };
-            copy[qIndex] = { ...copy[qIndex], alternatives: alts };
-            return copy;
-          });
-        }
-      };
-      reader.readAsDataURL(file);
-    });
-  };
-
-  const extractAndAddAlternativeImages = (qIndex: number, altIndex: number, data: DataTransfer | null): boolean => {
-    if (!data) return false;
-    const imageFiles: File[] = [];
-
-    if (data.files && data.files.length > 0) {
-      for (let i = 0; i < data.files.length; i++) {
-        const file = data.files[i];
-        if (file.type.startsWith('image/')) {
-          imageFiles.push(file);
-        }
-      }
-    }
-
-    if (imageFiles.length === 0 && data.items && data.items.length > 0) {
-      for (let i = 0; i < data.items.length; i++) {
-        const item = data.items[i];
-        if (item.type.startsWith('image/')) {
-          const file = item.getAsFile();
-          if (file) {
-            imageFiles.push(file);
-          }
-        }
-      }
-    }
-
-    if (imageFiles.length > 0) {
-      handleAddAlternativeImages(qIndex, altIndex, imageFiles);
-      return true;
-    }
-    return false;
-  };
-
-  const handleAlternativePaste = (qIndex: number, altIndex: number, e: React.ClipboardEvent) => {
-    const hadImages = extractAndAddAlternativeImages(qIndex, altIndex, e.clipboardData);
-    if (hadImages) {
-      e.preventDefault();
-      e.stopPropagation();
-    }
-  };
-
+  // Window paste fallback for active question
   useEffect(() => {
     if (!open || activeStep !== 1) return;
 
     const handleWindowPaste = (e: ClipboardEvent) => {
-      // Don't intercept paste if active element is an input, textarea or contentEditable
       const activeEl = document.activeElement;
       if (
         activeEl &&
@@ -571,10 +415,19 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
 
       if (targetIndex === null) return;
 
-      const hadImages = extractAndAddQuestionImages(targetIndex, e.clipboardData);
-      if (hadImages) {
+      const files = extractImagesFromDataTransfer(e.clipboardData);
+      if (files.length > 0) {
         e.preventDefault();
         e.stopPropagation();
+        processImageFiles(files, (dataUrls) => {
+          setQuestions((prev) => {
+            const copy = [...prev];
+            if (!copy[targetIndex]) return prev;
+            const curImgs = copy[targetIndex].images || [];
+            copy[targetIndex] = { ...copy[targetIndex], images: [...curImgs, ...dataUrls] };
+            return copy;
+          });
+        });
       }
     };
 
@@ -583,35 +436,6 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
       window.removeEventListener('paste', handleWindowPaste);
     };
   }, [open, activeStep, activeQuestionIndex, questions.length]);
-
-  // Update alternative text
-  const handleUpdateAltText = (qIndex: number, altIndex: number, text: string) => {
-    const updated = [...questions];
-    const alts = [...updated[qIndex].alternatives];
-    alts[altIndex] = { ...alts[altIndex], text };
-    updated[qIndex] = { ...updated[qIndex], alternatives: alts };
-    setQuestions(updated);
-  };
-
-  // Add alternative to a question
-  const handleAddAlternative = (qIndex: number) => {
-    const updated = [...questions];
-    const alts = [...updated[qIndex].alternatives];
-    const nextIdentifier = String.fromCharCode(65 + alts.length); // A, B, C...
-    alts.push({ identifier: nextIdentifier, text: '', images: [], isCorrect: false });
-    updated[qIndex] = { ...updated[qIndex], alternatives: alts };
-    setQuestions(updated);
-  };
-
-  // Remove alternative from question
-  const handleRemoveAlternative = (qIndex: number, altIndex: number) => {
-    const updated = [...questions];
-    const alts = [...updated[qIndex].alternatives];
-    if (alts.length <= 2) return; // Mínimo 2 alternativas
-    alts.splice(altIndex, 1);
-    updated[qIndex] = { ...updated[qIndex], alternatives: alts };
-    setQuestions(updated);
-  };
 
   // Set correct alternative for question
   const handleSetCorrectAlternative = (qIndex: number, altIdentifier: string) => {
@@ -808,25 +632,7 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
             q.textualReferenceIndex !== undefined && q.textualReferenceIndex !== null
               ? Number(q.textualReferenceIndex)
               : null,
-          alternatives: q.alternatives.map((alt) => {
-            const cleanText = (alt.text || '').trim();
-            const existingImages = new Set<string>();
-            const regex = /!\[.*?\]\((data:image\/[^)]+|https?:\/\/[^)]+)\)/g;
-            let match;
-            while ((match = regex.exec(cleanText)) !== null) {
-              existingImages.add(match[1]);
-            }
-            const newMdImages = (alt.images || [])
-              .filter((img) => !existingImages.has(img))
-              .map((img) => `![Imagem](${img})`)
-              .join('\n');
-            const combined = [cleanText, newMdImages].filter(Boolean).join('\n');
-            return {
-              identifier: alt.identifier.trim(),
-              text: combined || (alt.images && alt.images.length > 0 ? '[Imagem]' : `[Opção ${alt.identifier.trim()}]`),
-              isCorrect: Boolean(alt.isCorrect),
-            };
-          }),
+          alternatives: serializeAlternativesForApi(q.alternatives),
         })),
       });
 
@@ -1602,341 +1408,67 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
                       </IconButton>
                     </Box>
                   </AccordionSummary>
-                  <AccordionDetails onPaste={(e) => handleQuestionPaste(qIndex, e)}>
-                    <Stack spacing={2}>
-                      <TextField
-                        label="Número / Identificador da Questão"
-                        value={q.identifier}
-                        onChange={(e) => handleUpdateQuestion(qIndex, 'identifier', e.target.value)}
-                        size="small"
-                        sx={{ maxWidth: 200 }}
-                        error={isDuplicate}
-                        helperText={isDuplicate ? 'Identificador duplicado' : ''}
-                      />
-
-                      <TextField
-                        label="Enunciado da Questão"
-                        value={q.enunciado}
-                        onChange={(e) => handleUpdateQuestion(qIndex, 'enunciado', e.target.value)}
-                        onPaste={(e) => handleQuestionPaste(qIndex, e)}
-                        multiline
-                        rows={3}
-                        fullWidth
-                        size="small"
-                        placeholder="Digite o enunciado da questão (ou cole texto/imagens com Ctrl+V)..."
-                      />
-
-                      {/* Seção de Inserção e Pré-visualização de Imagens */}
-                      <Box sx={{ mt: 0.5, mb: 1 }}>
-                        <input
-                          type="file"
-                          ref={(el) => {
-                            fileInputRefs.current[qIndex] = el;
-                          }}
-                          accept="image/*"
-                          multiple
-                          style={{ display: 'none' }}
-                          onChange={(e) => {
-                            if (e.target.files) {
-                              handleAddQuestionImages(qIndex, e.target.files);
-                              e.target.value = '';
-                            }
-                          }}
-                        />
-
-                        {/* Drop & Paste Zone */}
-                        <Paper
-                          elevation={0}
-                          tabIndex={0}
-                          onPaste={(e) => handleQuestionPaste(qIndex, e)}
-                          onDragOver={(e) => {
-                            e.preventDefault();
-                            setDraggingQuestionIndex(qIndex);
-                          }}
-                          onDragLeave={() => setDraggingQuestionIndex(null)}
-                          onDrop={(e) => {
-                            e.preventDefault();
-                            setDraggingQuestionIndex(null);
-                            if (e.dataTransfer.files) {
-                              handleAddQuestionImages(qIndex, e.dataTransfer.files);
-                            }
-                          }}
-                          onClick={() => fileInputRefs.current[qIndex]?.click()}
-                          sx={{
-                            p: 1.5,
-                            textAlign: 'center',
-                            cursor: 'pointer',
-                            borderRadius: 2,
-                            border: '2px dashed',
-                            borderColor: draggingQuestionIndex === qIndex ? PALETTE_COLORS.primary : 'divider',
-                            backgroundColor: draggingQuestionIndex === qIndex
-                              ? 'rgba(217, 183, 99, 0.08)'
-                              : 'rgba(0, 0, 0, 0.02)',
-                            transition: 'all 0.2s ease',
-                            '&:hover': {
-                              borderColor: PALETTE_COLORS.primary,
-                              backgroundColor: 'rgba(217, 183, 99, 0.05)',
-                            },
-                          }}
-                        >
-                          <Stack direction="row" spacing={1.5} alignItems="center" justifyContent="center">
-                            <CloudUploadOutlinedIcon sx={{ color: PALETTE_COLORS.primary, fontSize: 24 }} />
-                            <Box sx={{ textAlign: 'left' }}>
-                              <Typography variant="body2" fontWeight={700} sx={{ fontSize: '0.85rem' }}>
-                                Clique para anexar imagens, arraste arquivos aqui ou cole com <Box component="span" sx={{ color: PALETTE_COLORS.primary }}>Ctrl+V</Box>
-                              </Typography>
-                              <Typography variant="caption" color="text.secondary">
-                                Suporta imagens em PNG, JPG, WEBP e colagens diretas da área de transferência
-                              </Typography>
-                            </Box>
-                          </Stack>
-                        </Paper>
-
-                        {/* Gallery de imagens anexadas */}
-                        {q.images && q.images.length > 0 && (
-                          <Box sx={{ mt: 1.5, p: 1.5, border: '1px solid', borderColor: 'divider', borderRadius: 2, bgcolor: 'action.hover' }}>
-                            <Typography variant="caption" sx={{ fontWeight: 700, color: 'text.secondary', display: 'block', mb: 1 }}>
-                              Imagens / Diagramas anexados ({q.images.length}):
-                            </Typography>
-                            <Stack direction="row" spacing={1.5} flexWrap="wrap">
-                              {q.images.map((imgUrl, imgIdx) => (
-                                <Box
-                                  key={imgIdx}
-                                  sx={{
-                                    position: 'relative',
-                                    display: 'inline-block',
-                                    borderRadius: 1.5,
-                                    overflow: 'hidden',
-                                    border: '1px solid',
-                                    borderColor: 'divider',
-                                    bgcolor: 'background.paper',
-                                  }}
-                                >
-                                  <ZoomableImage
-                                    src={imgUrl}
-                                    alt={`Diagrama ${imgIdx + 1} da Questão ${q.identifier}`}
-                                    maxHeight={140}
-                                    maxWidth={260}
-                                  />
-                                  <Chip
-                                    size="small"
-                                    label={`Figura ${imgIdx + 1}`}
-                                    sx={{
-                                      position: 'absolute',
-                                      bottom: 6,
-                                      left: 6,
-                                      height: 20,
-                                      fontSize: '0.68rem',
-                                      fontWeight: 700,
-                                      backgroundColor: 'rgba(0, 0, 0, 0.7)',
-                                      color: '#ffffff',
-                                    }}
-                                  />
-                                  <IconButton
-                                    size="small"
-                                    onClick={() => handleRemoveQuestionImage(qIndex, imgIdx)}
-                                    sx={{
-                                      position: 'absolute',
-                                      top: 6,
-                                      right: 6,
-                                      bgcolor: 'rgba(0,0,0,0.65)',
-                                      color: '#fff',
-                                      p: 0.4,
-                                      zIndex: 2,
-                                      '&:hover': { bgcolor: 'error.main' },
-                                    }}
-                                    title="Remover imagem"
-                                  >
-                                    <DeleteOutlineIcon sx={{ fontSize: '1rem' }} />
-                                  </IconButton>
-                                </Box>
-                              ))}
-                            </Stack>
-                          </Box>
-                        )}
-                      </Box>
-
-                      {/* Textual Reference Selector */}
-                      {textualReferences.length > 0 && (
-                        <Box sx={{ mt: 1, mb: 1 }}>
-                          <FormControl fullWidth size="small">
-                            <InputLabel>Texto de Apoio / Referência Textual (Opcional)</InputLabel>
-                            <Select
-                              value={q.textualReferenceIndex !== undefined && q.textualReferenceIndex !== null ? q.textualReferenceIndex : ''}
-                              label="Texto de Apoio / Referência Textual (Opcional)"
-                              onChange={(e) => {
-                                const val = e.target.value;
-                                handleUpdateQuestion(qIndex, 'textualReferenceIndex', val === '' ? null : Number(val));
-                              }}
-                            >
-                              <MenuItem value="">
-                                <em>Nenhum texto de apoio</em>
-                              </MenuItem>
-                              {textualReferences.map((ref, rIdx) => (
-                                <MenuItem key={rIdx} value={rIdx}>
-                                  {ref.title || `Texto ${rIdx + 1}`}
-                                </MenuItem>
-                              ))}
-                            </Select>
-                          </FormControl>
-                          {q.textualReferenceIndex !== undefined && q.textualReferenceIndex !== null && textualReferences[q.textualReferenceIndex] && (
-                            <Paper variant="outlined" sx={{ p: 1.5, mt: 1, bgcolor: 'action.hover', borderRadius: 1.5 }}>
-                              <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 0.5 }}>
-                                <MenuBookIcon fontSize="small" color="primary" />
-                                <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-                                  {textualReferences[q.textualReferenceIndex].title || `Texto ${q.textualReferenceIndex + 1}`}
-                                </Typography>
-                              </Stack>
-                              <Typography variant="caption" color="text.secondary" sx={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
-                                {textualReferences[q.textualReferenceIndex].content}
-                              </Typography>
-                            </Paper>
-                          )}
-                        </Box>
-                      )}
-
-                      <Box>
-                        <Typography variant="caption" sx={{ fontWeight: 700, color: 'text.secondary', display: 'block', mb: 1 }}>
-                          Alternativas (mínimo 2):
-                        </Typography>
-                        <Stack spacing={1}>
-                          {q.alternatives.map((alt, aIndex) => {
-                            const fileInputKey = `${qIndex}_${aIndex}`;
-                            return (
-                              <Paper
-                                key={aIndex}
-                                variant="outlined"
-                                sx={{
-                                  p: 1,
-                                  borderRadius: 1.5,
-                                  bgcolor: 'background.paper',
-                                  borderColor: 'divider',
-                                  transition: 'border-color 0.2s',
-                                  '&:focus-within': {
-                                    borderColor: PALETTE_COLORS.primary,
-                                  },
-                                }}
-                                onDragOver={(e) => {
-                                  e.preventDefault();
-                                  e.stopPropagation();
-                                }}
-                                onDrop={(e) => {
-                                  e.preventDefault();
-                                  e.stopPropagation();
-                                  if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-                                    handleAddAlternativeImages(qIndex, aIndex, e.dataTransfer.files);
-                                  }
-                                }}
-                              >
-                                <Stack direction="row" spacing={1} alignItems="center">
-                                  <Chip
-                                    label={alt.identifier}
-                                    size="small"
-                                    sx={{ minWidth: 32, fontWeight: 700 }}
-                                  />
-                                  <TextField
-                                    value={alt.text}
-                                    onChange={(e) => handleUpdateAltText(qIndex, aIndex, e.target.value)}
-                                    onPaste={(e) => handleAlternativePaste(qIndex, aIndex, e)}
-                                    placeholder={`Texto da alternativa ${alt.identifier} (ou cole imagem com Ctrl+V)`}
-                                    size="small"
-                                    fullWidth
-                                  />
-                                  <input
-                                    type="file"
-                                    accept="image/*"
-                                    multiple
-                                    ref={(el) => {
-                                      altFileInputRefs.current[fileInputKey] = el;
-                                    }}
-                                    style={{ display: 'none' }}
-                                    onClick={(e) => {
-                                      (e.target as HTMLInputElement).value = '';
-                                    }}
-                                    onChange={(e) => {
-                                      if (e.target.files && e.target.files.length > 0) {
-                                        handleAddAlternativeImages(qIndex, aIndex, e.target.files);
-                                      }
-                                    }}
-                                  />
-                                  <Tooltip title="Anexar imagem (ou cole com Ctrl+V)">
-                                    <IconButton
-                                      size="small"
-                                      color={alt.images && alt.images.length > 0 ? 'primary' : 'default'}
-                                      onClick={() => {
-                                        altFileInputRefs.current[fileInputKey]?.click();
-                                      }}
-                                    >
-                                      <ImageIcon fontSize="small" />
-                                    </IconButton>
-                                  </Tooltip>
-                                  <IconButton
-                                    size="small"
-                                    disabled={q.alternatives.length <= 2}
-                                    onClick={() => handleRemoveAlternative(qIndex, aIndex)}
-                                  >
-                                    <DeleteOutlineIcon fontSize="small" />
-                                  </IconButton>
-                                </Stack>
-
-                                {alt.images && alt.images.length > 0 && (
-                                  <Box sx={{ mt: 1, pl: 5 }}>
-                                    <Stack direction="row" spacing={1} flexWrap="wrap">
-                                      {alt.images.map((imgUrl, imgIdx) => (
-                                        <Box
-                                          key={imgIdx}
-                                          sx={{
-                                            position: 'relative',
-                                            display: 'inline-block',
-                                            borderRadius: 1,
-                                            overflow: 'hidden',
-                                            border: '1px solid',
-                                            borderColor: 'divider',
-                                            bgcolor: 'background.default',
-                                          }}
-                                        >
-                                          <ZoomableImage
-                                            src={imgUrl}
-                                            alt={`Figura ${imgIdx + 1} da Alternativa ${alt.identifier}`}
-                                            maxHeight={80}
-                                            maxWidth={160}
-                                          />
-                                          <IconButton
-                                            size="small"
-                                            onClick={() => handleRemoveAlternativeImage(qIndex, aIndex, imgIdx)}
-                                            sx={{
-                                              position: 'absolute',
-                                              top: 2,
-                                              right: 2,
-                                              bgcolor: 'rgba(0,0,0,0.65)',
-                                              color: '#fff',
-                                              p: 0.3,
-                                              zIndex: 2,
-                                              '&:hover': { bgcolor: 'error.main' },
-                                            }}
-                                            title="Remover imagem da alternativa"
-                                          >
-                                            <DeleteOutlineIcon sx={{ fontSize: '0.85rem' }} />
-                                          </IconButton>
-                                        </Box>
-                                      ))}
-                                    </Stack>
-                                  </Box>
-                                )}
-                              </Paper>
-                            );
-                          })}
-                        </Stack>
-                        <Button
-                          size="small"
-                          startIcon={<AddIcon />}
-                          onClick={() => handleAddAlternative(qIndex)}
-                          sx={{ mt: 1 }}
-                        >
-                          Adicionar Alternativa
-                        </Button>
-                      </Box>
-                    </Stack>
+                  <AccordionDetails>
+                    <QuestionFormFields
+                      identifier={q.identifier}
+                      onIdentifierChange={(val) => handleUpdateQuestion(qIndex, 'identifier', val)}
+                      identifierError={isDuplicate}
+                      identifierHelperText={isDuplicate ? 'Identificador duplicado' : ''}
+                      showIdentifier={true}
+                      enunciado={q.enunciado}
+                      onEnunciadoChange={(val) => handleUpdateQuestion(qIndex, 'enunciado', val)}
+                      images={q.images || []}
+                      onImagesChange={(updater) => {
+                        setQuestions((prev) => {
+                          const copy = [...prev];
+                          const curImages = copy[qIndex].images || [];
+                          const newImages = typeof updater === 'function' ? updater(curImages) : updater;
+                          copy[qIndex] = { ...copy[qIndex], images: newImages };
+                          return copy;
+                        });
+                      }}
+                      alternatives={q.alternatives}
+                      onAlternativesChange={(updater) => {
+                        setQuestions((prev) => {
+                          const copy = [...prev];
+                          const curAlts = copy[qIndex].alternatives;
+                          const newAlts = typeof updater === 'function' ? updater(curAlts) : updater;
+                          copy[qIndex] = { ...copy[qIndex], alternatives: newAlts };
+                          return copy;
+                        });
+                      }}
+                      correctAltIndex={
+                        q.alternatives.length > 0 && q.alternatives.every((a) => a.isCorrect)
+                          ? -1
+                          : q.alternatives.findIndex((a) => a.isCorrect)
+                      }
+                      onCorrectAltIndexChange={(correctIdx) => {
+                        setQuestions((prev) => {
+                          const copy = [...prev];
+                          const alts = copy[qIndex].alternatives.map((a, i) => ({
+                            ...a,
+                            isCorrect: i === correctIdx,
+                          }));
+                          copy[qIndex] = { ...copy[qIndex], alternatives: alts };
+                          return copy;
+                        });
+                      }}
+                      isAnnulled={q.alternatives.length > 0 && q.alternatives.every((a) => a.isCorrect)}
+                      textualReferences={textualReferences.map((r, i) => ({
+                        id: i,
+                        title: r.title || `Texto ${i + 1}`,
+                        content: r.content,
+                      }))}
+                      textualReferenceValue={
+                        q.textualReferenceIndex !== undefined && q.textualReferenceIndex !== null
+                          ? q.textualReferenceIndex
+                          : null
+                      }
+                      onTextualReferenceChange={(val) =>
+                        handleUpdateQuestion(qIndex, 'textualReferenceIndex', val)
+                      }
+                      showMetadata={false}
+                    />
                   </AccordionDetails>
                 </Accordion>
               );
