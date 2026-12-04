@@ -34,6 +34,7 @@ import BookmarkBorderIcon from '@mui/icons-material/BookmarkBorder';
 import BookmarkIcon from '@mui/icons-material/Bookmark';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import ShuffleIcon from '@mui/icons-material/Shuffle';
+import PictureAsPdfIcon from '@mui/icons-material/PictureAsPdf';
 import { useNavigate } from 'react-router-dom';
 import { Area, Flashcard, Folder, Subject } from '../types';
 import {
@@ -55,6 +56,7 @@ import { CreateFlashcardModal } from '../components/crud/CreateFlashcardModal';
 import { EditFlashcardModal } from '../components/crud/EditFlashcardModal';
 import { EditFolderModal } from '../components/crud/EditFolderModal';
 import { SaveFlashcardToFolderModal } from '../components/folders/SaveFlashcardToFolderModal';
+import { ExportDeckPdfModal } from '../components/folders/ExportDeckPdfModal';
 import { FormattedText } from '../components/common/FormattedText';
 
 const COLOR_OPTIONS = [
@@ -112,6 +114,7 @@ export const FlashcardsPage: React.FC = () => {
   const [folderIsPublic, setFolderIsPublic] = useState(true);
   const [editingFolder, setEditingFolder] = useState<Folder | null>(null);
   const [editFolderModalOpen, setEditFolderModalOpen] = useState(false);
+  const [exportPdfFolder, setExportPdfFolder] = useState<Folder | null>(null);
   const [savingFolder, setSavingFolder] = useState(false);
 
   // Card Flip Previews state
@@ -559,6 +562,29 @@ export const FlashcardsPage: React.FC = () => {
                                 }}
                               >
                                 <ShuffleIcon fontSize="small" />
+                              </IconButton>
+                            </span>
+                          </Tooltip>
+
+                          <Tooltip title="Exportar resumo em PDF">
+                            <span>
+                              <IconButton
+                                size="small"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setExportPdfFolder(folder);
+                                }}
+                                disabled={!folder.flashcardCount || folder.flashcardCount === 0}
+                                sx={{
+                                  borderRadius: 2,
+                                  border: '1px solid',
+                                  borderColor: 'divider',
+                                  color: 'text.secondary',
+                                  '&:hover': { color: PALETTE_COLORS.danger },
+                                  p: 0.8,
+                                }}
+                              >
+                                <PictureAsPdfIcon fontSize="small" />
                               </IconButton>
                             </span>
                           </Tooltip>
@@ -1096,6 +1122,13 @@ export const FlashcardsPage: React.FC = () => {
           setEditingFolder(null);
         }}
         onUpdated={() => loadData()}
+      />
+
+      {/* Modal de Exportação de Deck em PDF */}
+      <ExportDeckPdfModal
+        open={Boolean(exportPdfFolder)}
+        folder={exportPdfFolder}
+        onClose={() => setExportPdfFolder(null)}
       />
     </Box>
   );

@@ -31,6 +31,7 @@ import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
 import ShuffleIcon from '@mui/icons-material/Shuffle';
 import SearchIcon from '@mui/icons-material/Search';
 import ClearIcon from '@mui/icons-material/Clear';
+import PictureAsPdfIcon from '@mui/icons-material/PictureAsPdf';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { Area, Flashcard, Folder, Question, Subject, TestCard } from '../types';
 import {
@@ -49,6 +50,7 @@ import { PALETTE_COLORS } from '../theme/theme';
 import { useAuth } from '../context/AuthContext';
 import { useAppTheme } from '../theme/ThemeContext';
 import { SaveFlashcardToFolderModal } from '../components/folders/SaveFlashcardToFolderModal';
+import { ExportDeckPdfModal } from '../components/folders/ExportDeckPdfModal';
 import { EditFlashcardModal } from '../components/crud/EditFlashcardModal';
 import { EditFolderModal } from '../components/crud/EditFolderModal';
 
@@ -106,6 +108,7 @@ export const FolderDetailPage: React.FC<FolderDetailPageProps> = ({
   const [editModalOpen, setEditModalOpen] = useState<boolean>(false);
   const [cardToEdit, setCardToEdit] = useState<Flashcard | null>(null);
   const [editFolderModalOpen, setEditFolderModalOpen] = useState<boolean>(false);
+  const [exportPdfModalOpen, setExportPdfModalOpen] = useState<boolean>(false);
 
   // Flashcards filters
   const [search, setSearch] = useState<string>('');
@@ -345,6 +348,23 @@ export const FolderDetailPage: React.FC<FolderDetailPageProps> = ({
                     }}
                   >
                     Aleatório
+                  </Button>
+                </span>
+              </Tooltip>
+
+              <Tooltip title="Exportar resumo deste deck em PDF">
+                <span>
+                  <Button
+                    variant="outlined"
+                    startIcon={<PictureAsPdfIcon />}
+                    onClick={() => setExportPdfModalOpen(true)}
+                    disabled={flashcards.length === 0}
+                    sx={{
+                      borderRadius: 2,
+                      fontWeight: 700,
+                    }}
+                  >
+                    Exportar PDF
                   </Button>
                 </span>
               </Tooltip>
@@ -837,6 +857,18 @@ export const FolderDetailPage: React.FC<FolderDetailPageProps> = ({
           setFolder(updated);
           if (id) loadFolderData(Number(id));
         }}
+      />
+
+      <ExportDeckPdfModal
+        open={exportPdfModalOpen}
+        folder={folder}
+        cardCount={flashcards.length}
+        activeFilters={{
+          areaId: selectedAreaId,
+          subjectId: selectedSubjectId,
+          search,
+        }}
+        onClose={() => setExportPdfModalOpen(false)}
       />
 
       <Snackbar

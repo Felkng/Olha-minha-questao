@@ -795,6 +795,67 @@ export const getFlashcardsInFolder = async (
   }
 };
 
+export interface FlashcardPdfExportOptions {
+  groupBy?: 'AREA_SUBJECT' | 'NONE';
+  layout?: 'SUMMARY' | 'COMPACT';
+  includeToc?: boolean;
+  includeMetadata?: boolean;
+  includeAnswers?: boolean;
+  areaId?: number | '';
+  subjectId?: number | '';
+  search?: string;
+}
+
+export const exportFlashcardDeckPdf = async (
+  folderId: number,
+  folderName: string,
+  options: FlashcardPdfExportOptions = {}
+): Promise<void> => {
+  const queryParams: Record<string, any> = {
+    groupBy: options.groupBy ?? 'AREA_SUBJECT',
+    layout: options.layout ?? 'SUMMARY',
+    includeToc: options.includeToc ?? true,
+    includeMetadata: options.includeMetadata ?? true,
+    includeAnswers: options.includeAnswers ?? true,
+  };
+  if (options.areaId) queryParams.areaId = options.areaId;
+  if (options.subjectId) queryParams.subjectId = options.subjectId;
+  if (options.search?.trim()) queryParams.search = options.search.trim();
+
+  const response = await apiClient.get<Blob>(`/folders/${folderId}/flashcards/pdf`, {
+    params: queryParams,
+    responseType: 'blob',
+  });
+
+  const contentDisposition = response.headers['content-disposition'] as string | undefined;
+  let fileName = '';
+  if (contentDisposition) {
+    const match = /filename="?([^"]+)"?/i.exec(contentDisposition);
+    if (match?.[1]) {
+      fileName = match[1];
+    }
+  }
+  if (!fileName) {
+    const slug = folderName
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+    fileName = `resumo-${slug || 'deck'}.pdf`;
+  }
+
+  const blob = new Blob([response.data], { type: 'application/pdf' });
+  const url = window.URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.setAttribute('download', fileName);
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  window.URL.revokeObjectURL(url);
+};
+
 export const submitFlashcardSession = async (
   sessionData: FlashcardSessionRequest
 ): Promise<FlashcardSession> => {

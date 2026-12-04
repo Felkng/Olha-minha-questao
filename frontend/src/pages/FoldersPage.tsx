@@ -33,6 +33,7 @@ import MenuBookOutlinedIcon from '@mui/icons-material/MenuBookOutlined';
 import StyleOutlinedIcon from '@mui/icons-material/StyleOutlined';
 import PublicIcon from '@mui/icons-material/Public';
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
+import PictureAsPdfIcon from '@mui/icons-material/PictureAsPdf';
 import { useNavigate } from 'react-router-dom';
 import { Folder, FolderType } from '../types';
 import {
@@ -42,6 +43,7 @@ import {
   toggleFolderVisibility,
 } from '../services/api';
 import { EditFolderModal } from '../components/crud/EditFolderModal';
+import { ExportDeckPdfModal } from '../components/folders/ExportDeckPdfModal';
 import { PALETTE_COLORS } from '../theme/theme';
 import { useAuth } from '../context/AuthContext';
 import { useAppTheme } from '../theme/ThemeContext';
@@ -76,6 +78,7 @@ export const FoldersPage: React.FC = () => {
   const [saving, setSaving] = useState<boolean>(false);
   const [editingFolder, setEditingFolder] = useState<Folder | null>(null);
   const [editFolderModalOpen, setEditFolderModalOpen] = useState<boolean>(false);
+  const [exportPdfFolder, setExportPdfFolder] = useState<Folder | null>(null);
 
   const loadFolders = async (type: FolderType) => {
     setLoading(true);
@@ -238,6 +241,23 @@ export const FoldersPage: React.FC = () => {
                       </Typography>
                     </Box>
                     <Stack direction="row" spacing={0.5} alignItems="center">
+                      {folder.folderType === 'FLASHCARD' && (
+                        <Tooltip title="Exportar resumo em PDF">
+                          <span>
+                            <IconButton
+                              size="small"
+                              disabled={!folder.flashcardCount || folder.flashcardCount === 0}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setExportPdfFolder(folder);
+                              }}
+                              sx={{ color: 'text.secondary', '&:hover': { color: PALETTE_COLORS.danger } }}
+                            >
+                              <PictureAsPdfIcon fontSize="small" />
+                            </IconButton>
+                          </span>
+                        </Tooltip>
+                      )}
                       {canEdit && (
                         <Tooltip title="Editar pasta">
                           <IconButton
@@ -483,6 +503,13 @@ export const FoldersPage: React.FC = () => {
           setEditingFolder(null);
         }}
         onUpdated={() => loadFolders(currentTab)}
+      />
+
+      {/* Modal de Exportação de Deck em PDF */}
+      <ExportDeckPdfModal
+        open={Boolean(exportPdfFolder)}
+        folder={exportPdfFolder}
+        onClose={() => setExportPdfFolder(null)}
       />
     </Box>
   );
