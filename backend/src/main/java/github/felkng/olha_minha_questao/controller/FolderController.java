@@ -6,10 +6,13 @@ import github.felkng.olha_minha_questao.dto.folder.FolderResponseDTO;
 import github.felkng.olha_minha_questao.dto.folder.SavedQuestionResponseDTO;
 import github.felkng.olha_minha_questao.dto.question.QuestionResponseDTO;
 import github.felkng.olha_minha_questao.dto.test.TestResponseDTO;
+import github.felkng.olha_minha_questao.service.FlashcardDeckPdfService;
 import github.felkng.olha_minha_questao.service.FolderService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -29,6 +32,7 @@ import java.util.List;
 public class FolderController {
 
     private final FolderService folderService;
+    private final FlashcardDeckPdfService flashcardDeckPdfService;
 
     @GetMapping
     public ResponseEntity<List<FolderResponseDTO>> findAll(
@@ -82,6 +86,34 @@ public class FolderController {
             @RequestParam(required = false) Long subjectId,
             @RequestParam(required = false) String search) {
         return ResponseEntity.ok(folderService.getFlashcardsInFolder(id, areaId, subjectId, search));
+    }
+
+    @GetMapping("/{id}/flashcards/pdf")
+    public ResponseEntity<byte[]> exportFlashcardDeckPdf(
+            @PathVariable Long id,
+            @RequestParam(defaultValue = "AREA_SUBJECT") FlashcardDeckPdfService.GroupBy groupBy,
+            @RequestParam(defaultValue = "SUMMARY") FlashcardDeckPdfService.Layout layout,
+            @RequestParam(defaultValue = "true") boolean includeToc,
+            @RequestParam(defaultValue = "true") boolean includeMetadata,
+            @RequestParam(defaultValue = "true") boolean includeAnswers,
+            @RequestParam(required = false) Long areaId,
+            @RequestParam(required = false) Long subjectId,
+            @RequestParam(required = false) String search) {
+        FlashcardDeckPdfService.PdfDocument pdf = flashcardDeckPdfService.generateDeckPdf(
+                id,
+                groupBy,
+                layout,
+                includeToc,
+                includeMetadata,
+                includeAnswers,
+                areaId,
+                subjectId,
+                search
+        );
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_PDF)
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + pdf.fileName() + "\"")
+                .body(pdf.bytes());
     }
 
     @PostMapping("/{id}/flashcards/{flashcardId}")
