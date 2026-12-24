@@ -705,6 +705,8 @@ export interface ParsedAnswerKeyResponse {
   availableProvas: AvailableProvaOption[];
   selectedProva?: string;
   sectionAnswers?: Record<string, ParsedAnswerKey[]>;
+  allProvasAnswers?: Record<string, ParsedAnswerKey[]>;
+  allProvasSectionAnswers?: Record<string, Record<string, ParsedAnswerKey[]>>;
   extractionEngine?: 'ai' | 'legacy';
   extractionModel?: string | null;
   fallbackReason?: string | null;

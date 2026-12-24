@@ -502,11 +502,30 @@ export const parseExamPdf = async (file: File): Promise<ParsedExamResponse> => {
   };
 };
 
-export const parseAnswerKeyPdf = async (file: File, provaName?: string): Promise<ParsedAnswerKeyResponse> => {
+export interface AnswerKeyExamContext {
+  userTitle?: string;
+  examDetectedTitle?: string;
+  examBanca?: string;
+  examYear?: number | '';
+  examQuestionCount?: number;
+  examSections?: string;
+}
+
+export const parseAnswerKeyPdf = async (
+  file: File,
+  provaName?: string,
+  examContext?: AnswerKeyExamContext
+): Promise<ParsedAnswerKeyResponse> => {
   const formData = new FormData();
   formData.append('file', file);
   const params: Record<string, string> = {};
   if (provaName) params.provaName = provaName;
+  if (examContext?.userTitle) params.userTitle = examContext.userTitle;
+  if (examContext?.examDetectedTitle) params.examDetectedTitle = examContext.examDetectedTitle;
+  if (examContext?.examBanca) params.examBanca = examContext.examBanca;
+  if (examContext?.examYear) params.examYear = String(examContext.examYear);
+  if (examContext?.examQuestionCount) params.examQuestionCount = String(examContext.examQuestionCount);
+  if (examContext?.examSections) params.examSections = examContext.examSections;
 
   const response = await apiClient.post<ParsedAnswerKeyResponse>('/tests/parse-answer-key-pdf', formData, {
     params,
@@ -520,6 +539,8 @@ export const parseAnswerKeyPdf = async (file: File, provaName?: string): Promise
     availableProvas: Array.isArray(response.data?.availableProvas) ? response.data.availableProvas : [],
     selectedProva: response.data?.selectedProva,
     sectionAnswers: response.data?.sectionAnswers || undefined,
+    allProvasAnswers: response.data?.allProvasAnswers || undefined,
+    allProvasSectionAnswers: response.data?.allProvasSectionAnswers || undefined,
     extractionEngine: response.data?.extractionEngine,
     extractionModel: response.data?.extractionModel,
     fallbackReason: response.data?.fallbackReason,

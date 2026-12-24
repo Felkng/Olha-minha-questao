@@ -151,6 +151,10 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
   const [matchedCount, setMatchedCount] = useState<number | null>(null);
   const [availableProvas, setAvailableProvas] = useState<AvailableProvaOption[]>([]);
   const [selectedProvaId, setSelectedProvaId] = useState<string>('');
+  const [allProvasAnswers, setAllProvasAnswers] = useState<Record<string, import('../../types').ParsedAnswerKey[]>>({});
+  const [allProvasSectionAnswers, setAllProvasSectionAnswers] = useState<
+    Record<string, Record<string, import('../../types').ParsedAnswerKey[]>>
+  >({});
   const [answerKeyExtractionInfo, setAnswerKeyExtractionInfo] = useState<{
     engine: 'ai' | 'legacy';
     model?: string | null;
@@ -321,6 +325,8 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
             fallbackReason: ak.fallbackReason,
           });
           setAvailableProvas(ak.availableProvas || []);
+          setAllProvasAnswers(ak.allProvasAnswers || {});
+          setAllProvasSectionAnswers(ak.allProvasSectionAnswers || {});
           if (ak.selectedProva) {
             setSelectedProvaId(ak.selectedProva);
           } else if (ak.availableProvas && ak.availableProvas.length > 0) {
@@ -368,6 +374,8 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
     setTextualReferences([]);
     setAvailableProvas([]);
     setSelectedProvaId('');
+    setAllProvasAnswers({});
+    setAllProvasSectionAnswers({});
     setAnswerKeyPdfFile(null);
     setMatchedCount(null);
     setExamExtractionInfo(null);
@@ -683,7 +691,19 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
     setErrorMessage(null);
     try {
       const targetProva = isNewFile ? undefined : (provaToSelect || selectedProvaId || undefined);
-      const res = await parseAnswerKeyPdf(file, targetProva);
+      const selectedOrigin = origins.find((o) => o.id === Number(originId));
+      const objectiveCount = questions.filter((q) => q.questionType !== 'DISCURSIVE').length;
+      const examSections = Array.from(
+        new Set(questions.map((q) => q.section).filter((s): s is string => Boolean(s && s.trim())))
+      ).join(', ');
+      const res = await parseAnswerKeyPdf(file, targetProva, {
+        userTitle: name.trim() || undefined,
+        examDetectedTitle: initialJob?.partialResult?.detectedTitle || undefined,
+        examBanca: selectedOrigin?.name || undefined,
+        examYear: year,
+        examQuestionCount: objectiveCount || undefined,
+        examSections: examSections || undefined,
+      });
       setAnswerKeyExtractionInfo({
         engine: res.extractionEngine === 'ai' ? 'ai' : 'legacy',
         model: res.extractionModel,
@@ -692,6 +712,8 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
       const answers = res.answers || [];
       const provas = res.availableProvas || [];
       setAvailableProvas(provas);
+      setAllProvasAnswers(res.allProvasAnswers || {});
+      setAllProvasSectionAnswers(res.allProvasSectionAnswers || {});
       if (res.selectedProva) {
         setSelectedProvaId(res.selectedProva);
       } else if (provas.length > 0) {
@@ -2045,7 +2067,23 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
                       onChange={(e) => {
                         const val = e.target.value as string;
                         setSelectedProvaId(val);
-                        if (answerKeyPdfFile) {
+                        const cachedAnswers = allProvasAnswers[val];
+                        const cachedSections = allProvasSectionAnswers[val];
+                        if (cachedAnswers && cachedAnswers.length > 0) {
+                          const clearedQuestions = questions.map((q) => ({
+                            ...q,
+                            alternatives: q.alternatives.map((alt) => ({ ...alt, isCorrect: false })),
+                          }));
+                          const applied = applyAnswerKeyResponseToQuestions(clearedQuestions, {
+                            answers: cachedAnswers,
+                            availableProvas,
+                            selectedProva: val,
+                            sectionAnswers: cachedSections,
+                          });
+                          setQuestions(applied.updated);
+                          setMatchedCount(applied.matches);
+                          setErrorMessage(null);
+                        } else if (answerKeyPdfFile) {
                           handleUploadAnswerKeyPdf(answerKeyPdfFile, val);
                         }
                       }}
