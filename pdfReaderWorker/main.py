@@ -1,4 +1,5 @@
-from fastapi import FastAPI, UploadFile, File, HTTPException, Query
+from typing import Any, Dict
+from fastapi import FastAPI, UploadFile, File, HTTPException, Query, Body
 from fastapi.concurrency import run_in_threadpool
 from parser import (
     inspect_pdf,
@@ -7,6 +8,11 @@ from parser import (
     parse_answer_key_pdf,
 )
 from ai.config import get_ai_config, should_use_ai
+from ai.tutor import (
+    generate_question_hint,
+    review_question_mistake,
+    grade_discursive_answer,
+)
 import logging
 
 logging.basicConfig(level=logging.INFO)
@@ -123,3 +129,30 @@ async def parse_answer_key(
     except Exception as e:
         logger.error(f"Error parsing answer key PDF {file.filename}: {e}", exc_info=True)
         raise HTTPException(status_code=500, detail=f"Erro ao processar PDF do gabarito: {str(e)}")
+
+
+@app.post("/ai/question-hint")
+async def ai_question_hint(payload: Dict[str, Any] = Body(...)):
+    try:
+        return await run_in_threadpool(generate_question_hint, payload)
+    except Exception as e:
+        logger.error(f"Error generating question hint: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=f"Erro ao gerar dica: {str(e)}")
+
+
+@app.post("/ai/review-mistake")
+async def ai_review_mistake(payload: Dict[str, Any] = Body(...)):
+    try:
+        return await run_in_threadpool(review_question_mistake, payload)
+    except Exception as e:
+        logger.error(f"Error reviewing mistake: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=f"Erro ao revisar erro: {str(e)}")
+
+
+@app.post("/ai/grade-discursive")
+async def ai_grade_discursive(payload: Dict[str, Any] = Body(...)):
+    try:
+        return await run_in_threadpool(grade_discursive_answer, payload)
+    except Exception as e:
+        logger.error(f"Error grading discursive answer: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=f"Erro ao corrigir questão discursiva: {str(e)}")
