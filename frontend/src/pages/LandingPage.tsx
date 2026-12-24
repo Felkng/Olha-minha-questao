@@ -21,6 +21,7 @@ import PeopleAltOutlinedIcon from '@mui/icons-material/PeopleAltOutlined';
 import TrendingUpIcon from '@mui/icons-material/TrendingUp';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
+import PsychologyOutlinedIcon from '@mui/icons-material/PsychologyOutlined';
 import LayersOutlinedIcon from '@mui/icons-material/LayersOutlined';
 import { useNavigate } from 'react-router-dom';
 import { getPlatformSummary } from '../services/api';
@@ -69,43 +70,49 @@ export const LandingPage: React.FC = () => {
         'Envie o PDF da prova e do gabarito para estruturar automaticamente questões objetivas, discursivas, imagens, tabelas e textos de apoio em segundo plano, com reaproveitamento instantâneo de provas já cadastradas.',
     },
     {
-      icon: <StyleOutlinedIcon sx={{ fontSize: 32, color: PALETTE_COLORS.secondary }} />,
+      icon: <PsychologyOutlinedIcon sx={{ fontSize: 32, color: PALETTE_COLORS.secondary }} />,
+      title: 'Dicas, Revisões e Correções com IA',
+      description:
+        'Receba dicas curtas que guiam seu raciocínio sem revelar o gabarito, revise seus erros com explicações personalizadas e obtenha correção gramatical e contextual de questões discursivas com nota de 0 a 100.',
+    },
+    {
+      icon: <StyleOutlinedIcon sx={{ fontSize: 32, color: PALETTE_COLORS.primary }} />,
       title: 'Flashcards & Decks de Memorização',
       description:
         'Crie cartões de pergunta e resposta, organize em pastas temáticas, estude com repetição ativa e acompanhe estatísticas de acertos e erros.',
     },
     {
-      icon: <TimerOutlinedIcon sx={{ fontSize: 32, color: PALETTE_COLORS.primary }} />,
+      icon: <TimerOutlinedIcon sx={{ fontSize: 32, color: PALETTE_COLORS.secondary }} />,
       title: 'Simulados Reais com Cronômetro',
       description:
         'Pratique com contagem regressiva personalizada ou tempo livre. O sistema salva seu progresso continuamente para você não perder nenhuma resposta.',
     },
     {
-      icon: <DrawOutlinedIcon sx={{ fontSize: 32, color: PALETTE_COLORS.secondary }} />,
+      icon: <DrawOutlinedIcon sx={{ fontSize: 32, color: PALETTE_COLORS.primary }} />,
       title: 'Lousa de Raciocínio Interativa',
       description:
         'Desenhe diagramas, resolva contas, rascunhe fórmulas e salve anotações visuais vinculadas diretamente a cada questão específica.',
     },
     {
-      icon: <LayersOutlinedIcon sx={{ fontSize: 32, color: PALETTE_COLORS.primary }} />,
+      icon: <LayersOutlinedIcon sx={{ fontSize: 32, color: PALETTE_COLORS.secondary }} />,
       title: 'Textos de Apoio com Marca-Texto',
       description:
         'Consulte textos motivadores e passagens longas em uma gaveta lateral rápida, com ferramentas para destacar e sublinhar trechos importantes.',
     },
     {
-      icon: <FolderSpecialOutlinedIcon sx={{ fontSize: 32, color: PALETTE_COLORS.secondary }} />,
+      icon: <FolderSpecialOutlinedIcon sx={{ fontSize: 32, color: PALETTE_COLORS.primary }} />,
       title: 'Organização em Pastas Personalizadas',
       description:
         'Crie pastas para separar questões favoritas, provas para refazer e decks de flashcards para revisão espaçada.',
     },
     {
-      icon: <FileDownloadOutlinedIcon sx={{ fontSize: 32, color: PALETTE_COLORS.primary }} />,
+      icon: <FileDownloadOutlinedIcon sx={{ fontSize: 32, color: PALETTE_COLORS.secondary }} />,
       title: 'Compartilhamento & Exportação CSV',
       description:
         'Exporte tabelas completas de resultados das suas tentativas para analisar acertos, erros e alternativas marcadas no Excel ou Google Sheets.',
     },
     {
-      icon: <TrendingUpIcon sx={{ fontSize: 32, color: PALETTE_COLORS.secondary }} />,
+      icon: <TrendingUpIcon sx={{ fontSize: 32, color: PALETTE_COLORS.primary }} />,
       title: 'Métricas de Evolução & Histórico',
       description:
         'Acompanhe seu percentil, gráficos de desempenho por matéria e banca, frequência diária de estudos e revisão de gabarito detalhado.',
@@ -575,7 +582,7 @@ export const LandingPage: React.FC = () => {
       <Box sx={{ mb: 8 }}>
         <Grid container spacing={2.5}>
           {features.map((feature, idx) => (
-            <Grid item xs={12} sm={6} md={3} key={idx}>
+            <Grid item xs={12} sm={6} md={4} key={idx}>
               <Card
                 elevation={0}
                 sx={{
