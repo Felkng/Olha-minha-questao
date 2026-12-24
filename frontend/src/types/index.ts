@@ -753,6 +753,26 @@ export interface ExamImportJobDetail extends ExamImportJobSummary {
   answerKeyResult?: ParsedAnswerKeyResponse | null;
 }
 
+export interface SimilarTestMatch {
+  testId: number;
+  name: string;
+  year?: number;
+  originName?: string;
+  areaName?: string;
+  questionCount: number;
+  similarityScore: number;
+  matchStatus: 'ACTIVE_PUBLIC' | 'ARCHIVED_DELETED' | 'PRIVATE_MATCH';
+}
+
+export interface CloneTestRequest {
+  name?: string;
+  year?: number;
+  originId?: number | null;
+  areaId?: number | null;
+  description?: string;
+  isPublic?: boolean;
+}
+
 export interface TestWithQuestionsRequest {
   name: string;
   year: number;

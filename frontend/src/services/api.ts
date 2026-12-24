@@ -482,6 +482,52 @@ export const getParserStatus = async (): Promise<import('../types').ParserStatus
   }
 };
 
+export const checkSimilarTests = async (
+  file: File,
+  params?: { name?: string; year?: number; originName?: string }
+): Promise<import('../types').SimilarTestMatch[]> => {
+  const formData = new FormData();
+  formData.append('file', file);
+  const queryParams: Record<string, string> = {};
+  if (params?.name) queryParams.name = params.name;
+  if (params?.year) queryParams.year = String(params.year);
+  if (params?.originName) queryParams.originName = params.originName;
+  try {
+    const response = await apiClient.post<import('../types').SimilarTestMatch[]>(
+      '/tests/check-similar',
+      formData,
+      {
+        params: queryParams,
+        headers: {
+          'Content-Type': 'multipart/form-data',
+        },
+        timeout: 15000,
+      }
+    );
+    return Array.isArray(response.data) ? response.data : [];
+  } catch {
+    return [];
+  }
+};
+
+export const getSimilarTestPreview = async (
+  sourceTestId: number
+): Promise<TestEvaluation> => {
+  const response = await apiClient.get<TestEvaluation>(`/tests/${sourceTestId}/similar-preview`);
+  return {
+    ...response.data,
+    questions: (response.data.questions || []).map(normalizeQuestion),
+  };
+};
+
+export const cloneTest = async (
+  sourceTestId: number,
+  payload?: import('../types').CloneTestRequest
+): Promise<Test> => {
+  const response = await apiClient.post<Test>(`/tests/${sourceTestId}/clone`, payload || {});
+  return response.data;
+};
+
 export const parseExamPdf = async (file: File): Promise<ParsedExamResponse> => {
   const formData = new FormData();
   formData.append('file', file);

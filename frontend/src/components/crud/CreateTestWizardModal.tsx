@@ -52,6 +52,7 @@ import {
   ExamImportJobDetail,
   ParsedAnswerKeyResponse,
   QuestionType,
+  SimilarTestMatch,
 } from '../../types';
 import {
   getAreas,
@@ -59,6 +60,8 @@ import {
   createTestWithQuestions,
   getParserStatus,
   parseAnswerKeyPdf,
+  checkSimilarTests,
+  cloneTest,
 } from '../../services/api';
 import { useExamImport } from '../../context/ExamImportContext';
 import { AISparkleIcon } from '../common/AISparkleIcon';
@@ -66,6 +69,7 @@ import { PALETTE_COLORS } from '../../theme/theme';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { CreateOriginModal } from './CreateOriginModal';
 import { CreateAreaModal } from './CreateAreaModal';
+import { SimilarTestDecisionDialog } from './SimilarTestDecisionDialog';
 import { sortQuestionsByIdentifier } from '../../utils/questionUtils';
 import { FormattedText, stripRichTextMarkup } from '../common/FormattedText';
 import { QuestionFormFields } from './QuestionFormFields';
@@ -129,6 +133,9 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
   const [creationMode, setCreationMode] = useState<'manual' | 'pdf'>('manual');
   const [examPdfFile, setExamPdfFile] = useState<File | null>(null);
   const [step0AnswerKeyFile, setStep0AnswerKeyFile] = useState<File | null>(null);
+  const [checkingSimilar, setCheckingSimilar] = useState(false);
+  const [similarMatches, setSimilarMatches] = useState<SimilarTestMatch[]>([]);
+  const [cloningMatchId, setCloningMatchId] = useState<number | null>(null);
 
   // Submodals for creating origin and area
   const [openCreateOrigin, setOpenCreateOrigin] = useState(false);
@@ -370,6 +377,9 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
     setCreationMode('manual');
     setExamPdfFile(null);
     setStep0AnswerKeyFile(null);
+    setCheckingSimilar(false);
+    setSimilarMatches([]);
+    setCloningMatchId(null);
     setQuestions([]);
     setTextualReferences([]);
     setAvailableProvas([]);
@@ -476,6 +486,57 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
     setQuestions(updated);
   };
 
+  const enqueueExamNow = async () => {
+    if (!examPdfFile) return;
+    setParsingExam(true);
+    setErrorMessage(null);
+    try {
+      await enqueueJob({
+        examFile: examPdfFile,
+        answerKeyFile: step0AnswerKeyFile,
+        name: name.trim(),
+        year: Number(year),
+        originId: originId ? Number(originId) : null,
+        areaId: areaId ? Number(areaId) : null,
+        description: description.trim() || undefined,
+        isPublic,
+      });
+      onClose();
+    } catch (err: any) {
+      console.error('Erro ao enfileirar PDF da prova:', err);
+      setErrorMessage('Não foi possível iniciar o processamento do PDF. Verifique o arquivo e tente novamente.');
+    } finally {
+      setParsingExam(false);
+    }
+  };
+
+  const handleUseSimilarTest = async (match: SimilarTestMatch) => {
+    setCloningMatchId(match.testId);
+    setErrorMessage(null);
+    try {
+      const cloned = await cloneTest(match.testId, {
+        name: name.trim() || match.name,
+        year: year ? Number(year) : match.year,
+        originId: originId ? Number(originId) : null,
+        areaId: areaId ? Number(areaId) : null,
+        description: description.trim() || undefined,
+        isPublic,
+      });
+      window.dispatchEvent(
+        new CustomEvent('omq:test-created', { detail: { testId: cloned.id } })
+      );
+      onClose();
+      if (onCreated) onCreated();
+    } catch (err: any) {
+      console.error('Erro ao reutilizar prova existente:', err);
+      setErrorMessage(
+        err.response?.data?.message || 'Não foi possível reutilizar esta prova no momento. Tente novamente.'
+      );
+    } finally {
+      setCloningMatchId(null);
+    }
+  };
+
   // Handlers for Step 0 -> Step 1
   const handleProceedFromStep0 = async () => {
     if (!name.trim() || !year) {
@@ -489,25 +550,26 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
         setErrorMessage('Selecione o arquivo PDF da prova para iniciar o processamento.');
         return;
       }
-      setParsingExam(true);
+      if (similarMatches.length > 0) {
+        await enqueueExamNow();
+        return;
+      }
+      setCheckingSimilar(true);
       try {
-        await enqueueJob({
-          examFile: examPdfFile,
-          answerKeyFile: step0AnswerKeyFile,
+        const selectedOrigin = origins.find((o) => o.id === Number(originId));
+        const matches = await checkSimilarTests(examPdfFile, {
           name: name.trim(),
           year: Number(year),
-          originId: originId ? Number(originId) : null,
-          areaId: areaId ? Number(areaId) : null,
-          description: description.trim() || undefined,
-          isPublic,
+          originName: selectedOrigin?.name,
         });
-        onClose();
-      } catch (err: any) {
-        console.error('Erro ao enfileirar PDF da prova:', err);
-        setErrorMessage('Não foi possível iniciar o processamento do PDF. Verifique o arquivo e tente novamente.');
+        if (matches.length > 0) {
+          setSimilarMatches(matches);
+          return;
+        }
       } finally {
-        setParsingExam(false);
+        setCheckingSimilar(false);
       }
+      await enqueueExamNow();
     } else {
       // If manual mode and no questions yet, create 1 empty question template
       if (questions.length === 0) {
@@ -1109,6 +1171,7 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
                     onChange={(e) => {
                       if (e.target.files && e.target.files[0]) {
                         setExamPdfFile(e.target.files[0]);
+                        setSimilarMatches([]);
                       }
                     }}
                   />
@@ -1175,6 +1238,26 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
                 </Box>
               )}
             </Paper>
+
+            {checkingSimilar && (
+              <Box
+                sx={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 2,
+                  p: 2,
+                  borderRadius: 2,
+                  border: '1px solid',
+                  borderColor: 'divider',
+                  bgcolor: 'action.hover',
+                }}
+              >
+                <CircularProgress size={20} />
+                <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                  Verificando se esta prova já existe no sistema...
+                </Typography>
+              </Box>
+            )}
 
             {parsingExam && (
               <Box
@@ -2358,15 +2441,21 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
               }}
               disabled={
                 parsingExam ||
+                checkingSimilar ||
+                cloningMatchId !== null ||
                 (activeStep === 0 && (!name.trim() || !year || (creationMode === 'pdf' && !examPdfFile)))
               }
               sx={{ fontWeight: 700, backgroundColor: PALETTE_COLORS.primary }}
             >
-              {parsingExam
-                ? 'Enviando para fila...'
-                : activeStep === 0 && creationMode === 'pdf'
-                  ? 'Iniciar Processamento'
-                  : 'Próximo'}
+              {checkingSimilar
+                ? 'Verificando...'
+                : parsingExam
+                  ? 'Enviando para fila...'
+                  : activeStep === 0 && creationMode === 'pdf'
+                    ? similarMatches.length > 0
+                      ? 'Processar com IA mesmo assim'
+                      : 'Iniciar Processamento'
+                    : 'Próximo'}
             </Button>
           ) : (
             <Button
@@ -2381,6 +2470,19 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
         </Stack>
       </DialogActions>
     </Dialog>
+
+    <SimilarTestDecisionDialog
+      open={similarMatches.length > 0}
+      matches={similarMatches}
+      cloningMatchId={cloningMatchId}
+      forcingAI={parsingExam}
+      onClose={() => setSimilarMatches([])}
+      onUseMatch={handleUseSimilarTest}
+      onForceAI={async () => {
+        setSimilarMatches([]);
+        await enqueueExamNow();
+      }}
+    />
 
     <CreateOriginModal
       open={openCreateOrigin}
