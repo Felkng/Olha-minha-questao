@@ -7,6 +7,8 @@ import {
   Chip,
   Stack,
   Alert,
+  ToggleButton,
+  ToggleButtonGroup,
 } from '@mui/material';
 import { DetailPageSkeleton } from '../components/skeletons';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
@@ -28,6 +30,7 @@ import { ShareResultsModal } from '../components/simulations/ShareResultsModal';
 import { FormattedText } from '../components/common/FormattedText';
 import { ZoomableImage } from '../components/common/ZoomableImage';
 import { sortQuestionsByIdentifier } from '../utils/questionUtils';
+import { isTrueFalseExam, computeAggregateErrorScore } from '../utils/scoringUtils';
 
 export const TestAttemptReviewPage: React.FC = () => {
   const { testId, attemptId } = useParams<{ testId: string; attemptId: string }>();
@@ -40,6 +43,7 @@ export const TestAttemptReviewPage: React.FC = () => {
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [shareModalOpen, setShareModalOpen] = useState<boolean>(false);
+  const [scoringMode, setScoringMode] = useState<'normal' | 'aggregate'>('normal');
 
   const [activeDrawerRef, setActiveDrawerRef] = useState<TextualReference | null>(null);
   const [activeDrawerQuestionId, setActiveDrawerQuestionId] = useState<string | undefined>(undefined);
@@ -153,80 +157,128 @@ export const TestAttemptReviewPage: React.FC = () => {
         <Typography variant="h4" sx={{ fontWeight: 800, mb: 1 }}>
           Revisão de Simulado Realizado
         </Typography>
-        <Typography variant="body1" sx={{ color: 'text.secondary', mb: 4 }}>
+        <Typography variant="body1" sx={{ color: 'text.secondary', mb: isTrueFalseExam(evaluation.questions) ? 2.5 : 4 }}>
           {attempt.testName} {attempt.testYear ? `(${attempt.testYear})` : ''} • Realizado em {formattedDate}
         </Typography>
 
-        <Box
-          sx={{
-            display: 'grid',
-            gridTemplateColumns: { xs: '1fr 1fr', sm: '1fr 1fr 1fr' },
-            gap: 2,
-            maxWidth: 680,
-            mx: 'auto',
-          }}
-        >
-          <Paper
-            elevation={0}
-            sx={{
-              p: 2.5,
-              borderRadius: 2.5,
-              border: '1px solid',
-              borderColor: 'divider',
-              backgroundColor: 'background.paper',
-            }}
-          >
-            <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 700, display: 'block', mb: 0.5 }}>
-              APROVEITAMENTO
-            </Typography>
-            <Typography
-              variant="h4"
-              sx={{
-                fontWeight: 800,
-                color: attempt.scorePercentage >= 60 ? PALETTE_COLORS.success : PALETTE_COLORS.primary,
-              }}
-            >
-              {attempt.scorePercentage}%
-            </Typography>
-          </Paper>
+        {(() => {
+          const trueFalseExam = isTrueFalseExam(evaluation.questions);
+          const aggregateScore = trueFalseExam
+            ? computeAggregateErrorScore(evaluation.questions, attempt.detailedResults)
+            : null;
+          const isAggregateView = trueFalseExam && scoringMode === 'aggregate' && aggregateScore !== null;
+          const displayPercentage = isAggregateView ? aggregateScore.netPercentage : attempt.scorePercentage;
 
-          <Paper
-            elevation={0}
-            sx={{
-              p: 2.5,
-              borderRadius: 2.5,
-              border: '1px solid',
-              borderColor: 'divider',
-              backgroundColor: 'background.paper',
-            }}
-          >
-            <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 700, display: 'block', mb: 0.5 }}>
-              ACERTOS
-            </Typography>
-            <Typography variant="h4" sx={{ fontWeight: 800, color: 'text.primary' }}>
-              {attempt.correctAnswers} / {attempt.totalQuestions}
-            </Typography>
-          </Paper>
+          return (
+            <>
+              {trueFalseExam && (
+                <Box sx={{ mb: 3 }}>
+                  <ToggleButtonGroup
+                    value={scoringMode}
+                    exclusive
+                    size="small"
+                    color="primary"
+                    onChange={(_, val) => {
+                      if (val) setScoringMode(val);
+                    }}
+                  >
+                    <ToggleButton value="normal" sx={{ px: 2.5, fontWeight: 700 }}>
+                      Pontuação Normal
+                    </ToggleButton>
+                    <ToggleButton value="aggregate" sx={{ px: 2.5, fontWeight: 700 }}>
+                      Erros Agregados (-1 por erro)
+                    </ToggleButton>
+                  </ToggleButtonGroup>
+                </Box>
+              )}
 
-          <Paper
-            elevation={0}
-            sx={{
-              p: 2.5,
-              borderRadius: 2.5,
-              border: '1px solid',
-              borderColor: 'divider',
-              backgroundColor: 'background.paper',
-              gridColumn: { xs: 'span 2', sm: 'span 1' },
-            }}
-          >
-            <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 700, display: 'block', mb: 0.5 }}>
-              TEMPO GASTO
-            </Typography>
-            <Typography variant="h4" sx={{ fontWeight: 800, color: 'text.primary' }}>
-              {timeFormatted}
-            </Typography>
-          </Paper>
-        </Box>
+              <Box
+                sx={{
+                  display: 'grid',
+                  gridTemplateColumns: { xs: '1fr 1fr', sm: '1fr 1fr 1fr' },
+                  gap: 2,
+                  maxWidth: 680,
+                  mx: 'auto',
+                }}
+              >
+                <Paper
+                  elevation={0}
+                  sx={{
+                    p: 2.5,
+                    borderRadius: 1.5,
+                    border: '1px solid',
+                    borderColor: 'divider',
+                    backgroundColor: 'background.paper',
+                  }}
+                >
+                  <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 700, display: 'block', mb: 0.5 }}>
+                    {isAggregateView ? 'APROVEITAMENTO LÍQUIDO' : 'APROVEITAMENTO'}
+                  </Typography>
+                  <Typography
+                    variant="h4"
+                    sx={{
+                      fontWeight: 800,
+                      color: displayPercentage >= 60 ? PALETTE_COLORS.success : PALETTE_COLORS.primary,
+                    }}
+                  >
+                    {displayPercentage}%
+                  </Typography>
+                </Paper>
+
+                <Paper
+                  elevation={0}
+                  sx={{
+                    p: 2.5,
+                    borderRadius: 1.5,
+                    border: '1px solid',
+                    borderColor: 'divider',
+                    backgroundColor: 'background.paper',
+                  }}
+                >
+                  <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 700, display: 'block', mb: 0.5 }}>
+                    {isAggregateView ? 'PONTUAÇÃO LÍQUIDA' : 'ACERTOS'}
+                  </Typography>
+                  <Typography
+                    variant="h4"
+                    sx={{
+                      fontWeight: 800,
+                      color: isAggregateView && aggregateScore.netPoints < 0 ? PALETTE_COLORS.danger : 'text.primary',
+                    }}
+                  >
+                    {isAggregateView
+                      ? `${aggregateScore.netPoints} / ${aggregateScore.totalObjective}`
+                      : `${attempt.correctAnswers} / ${attempt.totalQuestions}`}
+                  </Typography>
+                </Paper>
+
+                <Paper
+                  elevation={0}
+                  sx={{
+                    p: 2.5,
+                    borderRadius: 1.5,
+                    border: '1px solid',
+                    borderColor: 'divider',
+                    backgroundColor: 'background.paper',
+                    gridColumn: { xs: 'span 2', sm: 'span 1' },
+                  }}
+                >
+                  <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 700, display: 'block', mb: 0.5 }}>
+                    TEMPO GASTO
+                  </Typography>
+                  <Typography variant="h4" sx={{ fontWeight: 800, color: 'text.primary' }}>
+                    {timeFormatted}
+                  </Typography>
+                </Paper>
+              </Box>
+
+              {isAggregateView && (
+                <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 2 }}>
+                  Acertos (+{aggregateScore.correctCount}) · Erros (-{aggregateScore.wrongCount}) · Em branco ({aggregateScore.blankCount})
+                </Typography>
+              )}
+            </>
+          );
+        })()}
 
         {/* Action Buttons in Scorecard */}
         <Stack direction="row" spacing={2} justifyContent="center" flexWrap="wrap" gap={1.5} sx={{ mt: 3 }}>

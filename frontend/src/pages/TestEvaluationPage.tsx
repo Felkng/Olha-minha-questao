@@ -18,6 +18,8 @@ import {
   Tooltip,
   TextField,
   InputAdornment,
+  ToggleButton,
+  ToggleButtonGroup,
 } from '@mui/material';
 import { DetailPageSkeleton } from '../components/skeletons';
 import TimerOutlinedIcon from '@mui/icons-material/TimerOutlined';
@@ -61,6 +63,7 @@ import { QuestionWhiteboard } from '../components/whiteboard/QuestionWhiteboard'
 import { ShareResultsModal } from '../components/simulations/ShareResultsModal';
 import { useAuth } from '../context/AuthContext';
 import { sortQuestionsByIdentifier } from '../utils/questionUtils';
+import { isTrueFalseExam, computeAggregateErrorScore } from '../utils/scoringUtils';
 
 export const TestEvaluationPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -103,6 +106,7 @@ export const TestEvaluationPage: React.FC = () => {
   const [savingExit, setSavingExit] = useState<boolean>(false);
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [result, setResult] = useState<TestSubmissionResponse | null>(null);
+  const [scoringMode, setScoringMode] = useState<'normal' | 'aggregate'>('normal');
   const [discursiveAnswers, setDiscursiveAnswers] = useState<Record<number, string>>({});
   const [shareModalOpen, setShareModalOpen] = useState<boolean>(false);
 
@@ -820,9 +824,15 @@ export const TestEvaluationPage: React.FC = () => {
           </Paper>
         )}
 
-        <Alert severity="info" sx={{ mb: 4, borderRadius: 2 }}>
+        <Alert severity="info" sx={{ mb: 2.5, borderRadius: 1.5 }}>
           Durante o simulado você poderá navegar livremente entre as questões, pausar o cronômetro (atalho <strong>P</strong>) e clicar em <strong>Salvar e Sair</strong> para retomar depois em qualquer computador ou celular.
         </Alert>
+
+        {isTrueFalseExam(evaluation.questions) && (
+          <Alert severity="warning" sx={{ mb: 3, borderRadius: 1.5 }}>
+            <strong>Prova no formato Certo/Errado detectada:</strong> ao finalizar o simulado, você poderá alternar entre a <strong>Pontuação Normal</strong> e a pontuação de <strong>Erros Agregados</strong> (cada erro anula 1 acerto; questões em branco valem 0).
+          </Alert>
+        )}
 
         <Button
           variant="contained"
@@ -841,7 +851,13 @@ export const TestEvaluationPage: React.FC = () => {
 
   // SCREEN 3: Results & Review Screen
   if (result) {
-    const isSuccess = result.scorePercentage >= 70;
+    const trueFalseExam = isTrueFalseExam(evaluation.questions);
+    const aggregateScore = trueFalseExam
+      ? computeAggregateErrorScore(evaluation.questions, result.detailedResults, answers)
+      : null;
+    const isAggregateView = trueFalseExam && scoringMode === 'aggregate' && aggregateScore !== null;
+    const effectivePercentage = isAggregateView ? aggregateScore.netPercentage : result.scorePercentage;
+    const isSuccess = effectivePercentage >= 70;
 
     return (
       <Box sx={{ maxWidth: 900, mx: 'auto', my: 4 }}>
@@ -849,7 +865,7 @@ export const TestEvaluationPage: React.FC = () => {
           elevation={4}
           sx={{
             p: { xs: 3, md: 5 },
-            borderRadius: 3,
+            borderRadius: 2,
             mb: 4,
             textAlign: 'center',
             borderTop: `6px solid ${isSuccess ? PALETTE_COLORS.success : PALETTE_COLORS.danger}`,
@@ -866,37 +882,71 @@ export const TestEvaluationPage: React.FC = () => {
           <Typography variant="h4" sx={{ fontWeight: 800, mb: 1 }}>
             Avaliação Concluída!
           </Typography>
-          <Typography variant="body1" sx={{ color: 'text.secondary', mb: 4 }}>
+          <Typography variant="body1" sx={{ color: 'text.secondary', mb: trueFalseExam ? 2.5 : 4 }}>
             Confira seu desempenho detalhado no simulado {evaluation.name}.
           </Typography>
+
+          {trueFalseExam && (
+            <Box sx={{ mb: 3 }}>
+              <ToggleButtonGroup
+                value={scoringMode}
+                exclusive
+                size="small"
+                color="primary"
+                onChange={(_, val) => {
+                  if (val) setScoringMode(val);
+                }}
+              >
+                <ToggleButton value="normal" sx={{ px: 2.5, fontWeight: 700 }}>
+                  Pontuação Normal
+                </ToggleButton>
+                <ToggleButton value="aggregate" sx={{ px: 2.5, fontWeight: 700 }}>
+                  Erros Agregados (-1 por erro)
+                </ToggleButton>
+              </ToggleButtonGroup>
+            </Box>
+          )}
 
           <Box
             sx={{
               display: 'grid',
               gridTemplateColumns: { xs: '1fr', sm: 'repeat(4, 1fr)' },
               gap: 2,
-              mb: 4,
+              mb: isAggregateView ? 2 : 4,
             }}
           >
-            <Paper elevation={0} sx={{ p: 2, borderRadius: 2, border: '1px solid', borderColor: 'divider' }}>
+            <Paper elevation={0} sx={{ p: 2, borderRadius: 1.5, border: '1px solid', borderColor: 'divider' }}>
               <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600 }}>
-                APROVEITAMENTO
+                {isAggregateView ? 'APROVEITAMENTO LÍQUIDO' : 'APROVEITAMENTO'}
               </Typography>
               <Typography variant="h4" sx={{ fontWeight: 800, color: PALETTE_COLORS.primary, mt: 0.5 }}>
-                {result.scorePercentage.toFixed(0)}%
+                {effectivePercentage.toFixed(0)}%
               </Typography>
             </Paper>
 
-            <Paper elevation={0} sx={{ p: 2, borderRadius: 2, border: '1px solid', borderColor: 'divider' }}>
+            <Paper elevation={0} sx={{ p: 2, borderRadius: 1.5, border: '1px solid', borderColor: 'divider' }}>
               <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600 }}>
-                ACERTOS
+                {isAggregateView ? 'PONTUAÇÃO LÍQUIDA' : 'ACERTOS'}
               </Typography>
-              <Typography variant="h4" sx={{ fontWeight: 800, color: PALETTE_COLORS.success, mt: 0.5 }}>
-                {result.correctAnswers} / {result.totalQuestions}
+              <Typography
+                variant="h4"
+                sx={{
+                  fontWeight: 800,
+                  color: isAggregateView
+                    ? aggregateScore.netPoints >= 0
+                      ? PALETTE_COLORS.success
+                      : PALETTE_COLORS.danger
+                    : PALETTE_COLORS.success,
+                  mt: 0.5,
+                }}
+              >
+                {isAggregateView
+                  ? `${aggregateScore.netPoints} / ${aggregateScore.totalObjective}`
+                  : `${result.correctAnswers} / ${result.totalQuestions}`}
               </Typography>
             </Paper>
 
-            <Paper elevation={0} sx={{ p: 2, borderRadius: 2, border: '1px solid', borderColor: 'divider' }}>
+            <Paper elevation={0} sx={{ p: 2, borderRadius: 1.5, border: '1px solid', borderColor: 'divider' }}>
               <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600 }}>
                 TEMPO GASTO
               </Typography>
@@ -905,32 +955,44 @@ export const TestEvaluationPage: React.FC = () => {
               </Typography>
             </Paper>
 
-            <Paper elevation={0} sx={{ p: 2, borderRadius: 2, border: '1px solid', borderColor: 'divider' }}>
+            <Paper elevation={0} sx={{ p: 2, borderRadius: 1.5, border: '1px solid', borderColor: 'divider' }}>
               <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600 }}>
-                DIFICULDADE
+                {isAggregateView ? 'PENALIDADE' : 'DIFICULDADE'}
               </Typography>
-              <Box sx={{ mt: 1 }}>
-                <Chip
-                  label={result.difficultyLevel === 'FACIL' ? 'Fácil' : result.difficultyLevel === 'MEDIA' ? 'Média' : 'Difícil'}
-                  sx={{
-                    fontWeight: 700,
-                    backgroundColor:
-                      result.difficultyLevel === 'FACIL'
-                        ? 'rgba(75, 241, 81, 0.2)'
-                        : result.difficultyLevel === 'MEDIA'
-                        ? 'rgba(243, 255, 61, 0.2)'
-                        : 'rgba(250, 66, 75, 0.2)',
-                    color:
-                      result.difficultyLevel === 'FACIL'
-                        ? PALETTE_COLORS.success
-                        : result.difficultyLevel === 'MEDIA'
-                        ? isDark ? PALETTE_COLORS.warning : '#7a7000'
-                        : PALETTE_COLORS.danger,
-                  }}
-                />
-              </Box>
+              {isAggregateView ? (
+                <Typography variant="h4" sx={{ fontWeight: 800, color: PALETTE_COLORS.danger, mt: 0.5 }}>
+                  -{aggregateScore.wrongCount}
+                </Typography>
+              ) : (
+                <Box sx={{ mt: 1 }}>
+                  <Chip
+                    label={result.difficultyLevel === 'FACIL' ? 'Fácil' : result.difficultyLevel === 'MEDIA' ? 'Média' : 'Difícil'}
+                    sx={{
+                      fontWeight: 700,
+                      backgroundColor:
+                        result.difficultyLevel === 'FACIL'
+                          ? 'rgba(75, 241, 81, 0.2)'
+                          : result.difficultyLevel === 'MEDIA'
+                          ? 'rgba(243, 255, 61, 0.2)'
+                          : 'rgba(250, 66, 75, 0.2)',
+                      color:
+                        result.difficultyLevel === 'FACIL'
+                          ? PALETTE_COLORS.success
+                          : result.difficultyLevel === 'MEDIA'
+                          ? isDark ? PALETTE_COLORS.warning : '#7a7000'
+                          : PALETTE_COLORS.danger,
+                    }}
+                  />
+                </Box>
+              )}
             </Paper>
           </Box>
+
+          {isAggregateView && (
+            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 3 }}>
+              Acertos (+{aggregateScore.correctCount}) · Erros (-{aggregateScore.wrongCount}) · Em branco ({aggregateScore.blankCount})
+            </Typography>
+          )}
 
           <Stack direction="row" spacing={2} justifyContent="center" flexWrap="wrap" gap={1.5}>
             <Button
