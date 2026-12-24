@@ -22,6 +22,7 @@ from ai.gemini_extractor import (
     parse_answer_key_pdf_ai,
 )
 from ai.image_cropper import get_pdf_page_count
+from fingerprint import extract_pdf_fingerprint
 
 logger = logging.getLogger("pdf-worker.parser")
 
@@ -1560,15 +1561,18 @@ def _summarize_fallback_reason(exc: Exception) -> str:
 
 def inspect_pdf(pdf_bytes: bytes) -> Dict[str, Any]:
     """
-    Fast PDF inspection returning page count and SHA-256 hash without invoking AI.
+    Fast PDF inspection returning page count, SHA-256 hash, and text/regex fingerprint
+    without invoking AI.
     """
-    file_hash = hashlib.sha256(pdf_bytes).hexdigest()
+    fingerprint = extract_pdf_fingerprint(pdf_bytes)
     total_pages = get_pdf_page_count(pdf_bytes)
+    fingerprint["totalPages"] = total_pages
     cfg = get_ai_config()
     return {
         "totalPages": total_pages,
         "pagesPerBatch": cfg.pages_per_batch,
-        "fileHash": file_hash,
+        "fileHash": fingerprint["fileHash"],
+        "fingerprint": fingerprint,
     }
 
 
