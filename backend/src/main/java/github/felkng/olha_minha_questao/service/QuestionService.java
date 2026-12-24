@@ -102,6 +102,8 @@ public class QuestionService {
         Specification<Question> spec = (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
 
+            predicates.add(cb.isFalse(root.get("deleted")));
+
             if (ids != null && !ids.isEmpty()) {
                 predicates.add(root.get("id").in(ids));
             }
@@ -266,6 +268,7 @@ public class QuestionService {
     @Transactional(readOnly = true)
     public QuestionResponseDTO findById(Long id) {
         Question question = questionRepository.findById(id)
+                .filter(q -> !Boolean.TRUE.equals(q.getDeleted()))
                 .orElseThrow(() -> new ResourceNotFoundException("Questão não encontrada com o id: " + id));
         return questionMapper.toDTO(question);
     }
@@ -823,6 +826,8 @@ public class QuestionService {
             }
         }
 
-        questionRepository.delete(question);
+        question.setDeleted(true);
+        question.setDeletedAt(java.time.Instant.now());
+        questionRepository.save(question);
     }
 }

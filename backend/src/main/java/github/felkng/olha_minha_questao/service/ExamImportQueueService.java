@@ -4,6 +4,7 @@ import tools.jackson.databind.ObjectMapper;
 import github.felkng.olha_minha_questao.domain.entity.ExamImportJob;
 import github.felkng.olha_minha_questao.domain.entity.ExamImportJobStatus;
 import github.felkng.olha_minha_questao.domain.repository.ExamImportJobRepository;
+import github.felkng.olha_minha_questao.domain.repository.TestRepository;
 import github.felkng.olha_minha_questao.dto.parser.DuplicateQuestionGroupDTO;
 import github.felkng.olha_minha_questao.dto.parser.ExamImportJobDetailDTO;
 import github.felkng.olha_minha_questao.dto.parser.ExamImportJobSummaryDTO;
@@ -11,6 +12,7 @@ import github.felkng.olha_minha_questao.dto.parser.ParsedAnswerKeyResponseDTO;
 import github.felkng.olha_minha_questao.dto.parser.ParsedExamResponseDTO;
 import github.felkng.olha_minha_questao.dto.parser.ParsedQuestionDTO;
 import github.felkng.olha_minha_questao.dto.parser.ParsedTextualReferenceDTO;
+import github.felkng.olha_minha_questao.dto.parser.PdfFingerprintDTO;
 import github.felkng.olha_minha_questao.dto.parser.PdfInspectionDTO;
 import github.felkng.olha_minha_questao.exception.ResourceNotFoundException;
 import jakarta.annotation.PostConstruct;
@@ -46,6 +48,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 public class ExamImportQueueService {
 
     private final ExamImportJobRepository jobRepository;
+    private final TestRepository testRepository;
     private final ExamParserService examParserService;
     private final ObjectMapper objectMapper;
     private final Path importsDir;
@@ -58,6 +61,7 @@ public class ExamImportQueueService {
 
     public ExamImportQueueService(
             ExamImportJobRepository jobRepository,
+            TestRepository testRepository,
             ExamParserService examParserService,
             ObjectMapper objectMapper,
             @Value("${app.storage.imports-dir:storage/imports}") String importsDirStr,
@@ -65,6 +69,7 @@ public class ExamImportQueueService {
             @Value("${app.import-queue.max-parallel-batches:3}") int maxParallelBatchesPerJob
     ) {
         this.jobRepository = jobRepository;
+        this.testRepository = testRepository;
         this.examParserService = examParserService;
         this.objectMapper = objectMapper;
         this.importsDir = Paths.get(importsDirStr).toAbsolutePath().normalize();
@@ -205,6 +210,21 @@ public class ExamImportQueueService {
         job.setCreatedTestId(createdTestId);
         job.setProgressPercent(100);
         ExamImportJob saved = jobRepository.save(job);
+
+        if (createdTestId != null && saved.getFingerprintJson() != null && !saved.getFingerprintJson().isBlank()) {
+            PdfFingerprintDTO fp = readJsonQuietly(saved.getFingerprintJson(), PdfFingerprintDTO.class);
+            if (fp != null) {
+                testRepository.findById(createdTestId).ifPresent(test -> {
+                    test.setSourceFileHash(fp.getFileHash());
+                    test.setExamCode(fp.getExamCode());
+                    test.setFingerprintTitle(fp.getDetectedTitle());
+                    test.setFingerprintBanca(fp.getDetectedBanca());
+                    test.setFingerprintTextSignature(fp.getTextSignature());
+                    testRepository.save(test);
+                });
+            }
+        }
+
         cleanupTempFiles(saved);
         return toSummaryDTO(saved);
     }
@@ -285,6 +305,9 @@ public class ExamImportQueueService {
             job.setTotalBatches(pageRanges.size());
             job.setCompletedBatches(0);
             job.setProgressPercent(5);
+            if (inspection.getFingerprint() != null) {
+                job.setFingerprintJson(writeJsonQuietly(inspection.getFingerprint()));
+            }
             jobRepository.save(job);
 
             boolean hasAnswerKey = job.getAnswerKeyPdfPath() != null && !job.getAnswerKeyPdfPath().isBlank();

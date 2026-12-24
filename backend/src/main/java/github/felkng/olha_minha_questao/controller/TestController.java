@@ -30,6 +30,7 @@ public class TestController {
     private final github.felkng.olha_minha_questao.service.StatisticsService statisticsService;
     private final github.felkng.olha_minha_questao.service.ExamParserService examParserService;
     private final github.felkng.olha_minha_questao.service.ExamImportQueueService examImportQueueService;
+    private final github.felkng.olha_minha_questao.service.ExamSimilarityService examSimilarityService;
 
     @GetMapping
     public ResponseEntity<List<TestResponseDTO>> findAll(
@@ -169,6 +170,30 @@ public class TestController {
     @GetMapping("/parser-status")
     public ResponseEntity<github.felkng.olha_minha_questao.dto.parser.ParserStatusDTO> getParserStatus() {
         return ResponseEntity.ok(examParserService.getParserStatus());
+    }
+
+    @PostMapping(value = "/check-similar", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<List<github.felkng.olha_minha_questao.dto.parser.SimilarTestMatchDTO>> checkSimilarTests(
+            @RequestParam("file") org.springframework.web.multipart.MultipartFile file,
+            @RequestParam(value = "name", required = false) String name,
+            @RequestParam(value = "year", required = false) Integer year,
+            @RequestParam(value = "originName", required = false) String originName) {
+        return ResponseEntity.ok(examSimilarityService.checkSimilar(file, name, year, originName));
+    }
+
+    @GetMapping("/{sourceTestId}/similar-preview")
+    public ResponseEntity<github.felkng.olha_minha_questao.dto.test.TestEvaluationDTO> getSimilarTestPreview(
+            @PathVariable Long sourceTestId) {
+        return ResponseEntity.ok(examSimilarityService.getSimilarPreview(sourceTestId));
+    }
+
+    @PostMapping("/{sourceTestId}/clone")
+    public ResponseEntity<TestResponseDTO> cloneTest(
+            @PathVariable Long sourceTestId,
+            @RequestBody(required = false) github.felkng.olha_minha_questao.dto.test.CloneTestRequestDTO dto,
+            @RequestHeader(value = "X-User-Id", required = false) Long userId) {
+        TestResponseDTO cloned = examSimilarityService.cloneTest(sourceTestId, dto, userId);
+        return ResponseEntity.status(HttpStatus.CREATED).body(cloned);
     }
 
     @PostMapping(value = "/import-jobs", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)

@@ -78,6 +78,13 @@ public class Question {
     @Builder.Default
     private Boolean isPublic = true;
 
+    @Column(nullable = false)
+    @Builder.Default
+    private Boolean deleted = false;
+
+    @Column(name = "deleted_at")
+    private Instant deletedAt;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "textual_reference_id")
     private TextualReference textualReference;

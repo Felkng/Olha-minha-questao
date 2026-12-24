@@ -56,6 +56,31 @@ public class Test {
     @Builder.Default
     private Boolean isPublic = true;
 
+    @Column(nullable = false)
+    @Builder.Default
+    private Boolean deleted = false;
+
+    @Column(name = "deleted_at")
+    private Instant deletedAt;
+
+    @Column(name = "source_file_hash", length = 64)
+    private String sourceFileHash;
+
+    @Column(name = "exam_code", length = 120)
+    private String examCode;
+
+    @Column(name = "fingerprint_title", columnDefinition = "TEXT")
+    private String fingerprintTitle;
+
+    @Column(name = "fingerprint_banca", length = 120)
+    private String fingerprintBanca;
+
+    @Column(name = "fingerprint_text_signature", columnDefinition = "TEXT")
+    private String fingerprintTextSignature;
+
+    @Column(name = "source_test_id")
+    private Long sourceTestId;
+
     @OneToOne(mappedBy = "test", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     private TestStatistic statistic;
 

@@ -61,6 +61,7 @@ public class TestService {
         boolean isAdmin = currentUser != null && currentUser.getRole() == github.felkng.olha_minha_questao.domain.entity.UserRole.ADMIN;
         List<Test> tests = testRepository.findAllByOrderByYearDescIdDesc();
         return tests.stream()
+                .filter(t -> !Boolean.TRUE.equals(t.getDeleted()))
                 .filter(t -> isAdmin || Boolean.TRUE.equals(t.getIsPublic()) || (currentUser != null && t.getCreatedByUser() != null && t.getCreatedByUser().getId().equals(currentUser.getId())))
                 .map(test -> {
                     TestStatistic stat = test.getStatistic();
@@ -86,6 +87,7 @@ public class TestService {
     @Transactional(readOnly = true)
     public TestEvaluationDTO getTestEvaluation(Long id) {
         Test test = testRepository.findById(id)
+                .filter(t -> !Boolean.TRUE.equals(t.getDeleted()))
                 .orElseThrow(() -> new ResourceNotFoundException("Prova não encontrada com o id: " + id));
 
         List<Question> questions = questionRepository.findAllQuestionsByTestId(id);
@@ -141,6 +143,7 @@ public class TestService {
         }
 
         return tests.stream()
+                .filter(t -> !Boolean.TRUE.equals(t.getDeleted()))
                 .filter(t -> {
                     if (isAdmin) {
                         return true;
@@ -167,6 +170,7 @@ public class TestService {
     @Transactional(readOnly = true)
     public TestResponseDTO findById(Long id) {
         Test test = testRepository.findById(id)
+                .filter(t -> !Boolean.TRUE.equals(t.getDeleted()))
                 .orElseThrow(() -> new ResourceNotFoundException("Prova não encontrada com o id: " + id));
         return toDTOWithQuestionCount(test);
     }
@@ -424,6 +428,7 @@ public class TestService {
     @Transactional
     public TestResponseDTO update(Long id, TestRequestDTO dto, Long userId) {
         Test test = testRepository.findById(id)
+                .filter(t -> !Boolean.TRUE.equals(t.getDeleted()))
                 .orElseThrow(() -> new ResourceNotFoundException("Prova não encontrada com o id: " + id));
 
         if (userId != null) {
@@ -464,6 +469,7 @@ public class TestService {
     @Transactional
     public TestResponseDTO toggleVisibility(Long id, Long userId) {
         Test test = testRepository.findById(id)
+                .filter(t -> !Boolean.TRUE.equals(t.getDeleted()))
                 .orElseThrow(() -> new ResourceNotFoundException("Prova não encontrada com o id: " + id));
 
         if (userId != null) {
@@ -511,20 +517,19 @@ public class TestService {
             }
         }
 
-        if (deleteQuestions) {
-            List<Question> questions = questionRepository.findAllQuestionsByTestId(test.getId());
-            for (Question q : questions) {
-                questionRepository.delete(q);
-            }
-        } else {
-            List<Question> linkedQuestions = questionRepository.findByTestId(test.getId());
-            for (Question q : linkedQuestions) {
-                q.setTest(null);
+        java.time.Instant now = java.time.Instant.now();
+        List<Question> linkedQuestions = questionRepository.findByTestId(test.getId());
+        for (Question q : linkedQuestions) {
+            if (!Boolean.TRUE.equals(q.getDeleted())) {
+                q.setDeleted(true);
+                q.setDeletedAt(now);
                 questionRepository.save(q);
             }
         }
 
-        testRepository.delete(test);
+        test.setDeleted(true);
+        test.setDeletedAt(now);
+        testRepository.save(test);
     }
 
     @Transactional

@@ -4,6 +4,7 @@ import tools.jackson.databind.ObjectMapper;
 import github.felkng.olha_minha_questao.domain.entity.ExamImportJob;
 import github.felkng.olha_minha_questao.domain.entity.ExamImportJobStatus;
 import github.felkng.olha_minha_questao.domain.repository.ExamImportJobRepository;
+import github.felkng.olha_minha_questao.domain.repository.TestRepository;
 import github.felkng.olha_minha_questao.dto.parser.ParsedExamResponseDTO;
 import github.felkng.olha_minha_questao.dto.parser.ParsedQuestionDTO;
 import github.felkng.olha_minha_questao.dto.parser.ParsedTextualReferenceDTO;
@@ -34,9 +35,11 @@ class ExamImportQueueServiceTest {
     @BeforeEach
     void setUp() {
         jobRepository = Mockito.mock(ExamImportJobRepository.class);
+        TestRepository testRepository = Mockito.mock(TestRepository.class);
         examParserService = Mockito.mock(ExamParserService.class);
         queueService = new ExamImportQueueService(
                 jobRepository,
+                testRepository,
                 examParserService,
                 new ObjectMapper(),
                 tempDir.toString(),

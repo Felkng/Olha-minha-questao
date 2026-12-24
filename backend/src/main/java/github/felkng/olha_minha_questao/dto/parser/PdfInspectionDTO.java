@@ -17,4 +17,5 @@ public class PdfInspectionDTO {
     private Integer totalPages;
     private Integer pagesPerBatch;
     private String fileHash;
+    private PdfFingerprintDTO fingerprint;
 }
