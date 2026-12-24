@@ -29,6 +29,12 @@ public class ParsedAnswerKeyResponseDTO {
     @Builder.Default
     private Map<String, List<ParsedAnswerKeyDTO>> sectionAnswers = new LinkedHashMap<>();
 
+    @Builder.Default
+    private Map<String, List<ParsedAnswerKeyDTO>> allProvasAnswers = new LinkedHashMap<>();
+
+    @Builder.Default
+    private Map<String, Map<String, List<ParsedAnswerKeyDTO>>> allProvasSectionAnswers = new LinkedHashMap<>();
+
     private String selectedProva;
     private String extractionEngine;
     private String extractionModel;

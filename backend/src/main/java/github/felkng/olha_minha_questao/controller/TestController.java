@@ -237,8 +237,21 @@ public class TestController {
     @PostMapping(value = "/parse-answer-key-pdf", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<github.felkng.olha_minha_questao.dto.parser.ParsedAnswerKeyResponseDTO> parseAnswerKeyPdf(
             @RequestParam("file") org.springframework.web.multipart.MultipartFile file,
-            @RequestParam(value = "provaName", required = false) String provaName) {
-        return ResponseEntity.ok(examParserService.parseAnswerKeyPdf(file, provaName));
+            @RequestParam(value = "provaName", required = false) String provaName,
+            @RequestParam(value = "userTitle", required = false) String userTitle,
+            @RequestParam(value = "examDetectedTitle", required = false) String examDetectedTitle,
+            @RequestParam(value = "examBanca", required = false) String examBanca,
+            @RequestParam(value = "examYear", required = false) Integer examYear,
+            @RequestParam(value = "examQuestionCount", required = false) Integer examQuestionCount,
+            @RequestParam(value = "examSections", required = false) String examSections) {
+        java.util.Map<String, String> examContext = new java.util.LinkedHashMap<>();
+        if (userTitle != null && !userTitle.isBlank()) examContext.put("user_title", userTitle);
+        if (examDetectedTitle != null && !examDetectedTitle.isBlank()) examContext.put("exam_detected_title", examDetectedTitle);
+        if (examBanca != null && !examBanca.isBlank()) examContext.put("exam_banca", examBanca);
+        if (examYear != null) examContext.put("exam_year", String.valueOf(examYear));
+        if (examQuestionCount != null) examContext.put("exam_question_count", String.valueOf(examQuestionCount));
+        if (examSections != null && !examSections.isBlank()) examContext.put("exam_sections", examSections);
+        return ResponseEntity.ok(examParserService.parseAnswerKeyPdf(file, provaName, examContext));
     }
 
     @PutMapping("/{id}")

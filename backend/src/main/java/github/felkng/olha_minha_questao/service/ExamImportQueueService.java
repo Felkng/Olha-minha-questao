@@ -356,8 +356,34 @@ public class ExamImportQueueService {
                 String targetProvaHint = (finalExam.getDetectedTitle() != null && !finalExam.getDetectedTitle().isBlank())
                         ? finalExam.getDetectedTitle()
                         : finalJob.getTestName();
+
+                Map<String, String> examContext = new LinkedHashMap<>();
+                if (finalJob.getTestName() != null && !finalJob.getTestName().isBlank()) {
+                    examContext.put("user_title", finalJob.getTestName());
+                }
+                if (finalExam.getDetectedTitle() != null && !finalExam.getDetectedTitle().isBlank()) {
+                    examContext.put("exam_detected_title", finalExam.getDetectedTitle());
+                }
+                if (finalJob.getYear() != null) {
+                    examContext.put("exam_year", String.valueOf(finalJob.getYear()));
+                }
+                long objectiveCount = finalExam.getQuestions().stream()
+                        .filter(q -> !"DISCURSIVE".equalsIgnoreCase(q.getQuestionType()))
+                        .count();
+                if (objectiveCount > 0) {
+                    examContext.put("exam_question_count", String.valueOf(objectiveCount));
+                }
+                String sectionsCsv = finalExam.getQuestions().stream()
+                        .map(ParsedQuestionDTO::getSection)
+                        .filter(s -> s != null && !s.isBlank())
+                        .distinct()
+                        .collect(java.util.stream.Collectors.joining(", "));
+                if (!sectionsCsv.isBlank()) {
+                    examContext.put("exam_sections", sectionsCsv);
+                }
+
                 ParsedAnswerKeyResponseDTO akResult = examParserService.parseAnswerKeyPdfBytes(
-                        akBytes, finalJob.getAnswerKeyFileName(), targetProvaHint
+                        akBytes, finalJob.getAnswerKeyFileName(), targetProvaHint, examContext
                 );
                 finalJob.setAnswerKeyJson(writeJsonQuietly(akResult));
             }
