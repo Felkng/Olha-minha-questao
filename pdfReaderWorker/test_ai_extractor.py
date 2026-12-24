@@ -21,6 +21,7 @@ from ai.schemas import (
     AIAnswerItem,
     AIAnswerKeyExtraction,
     AIAvailableProva,
+    AIProvaFullAnswers,
     AIQuestion,
     AISectionAnswers,
     AITextualReference,
@@ -299,11 +300,38 @@ class TestStitcher(unittest.TestCase):
                     answers=[AIAnswerItem(identifier="1", correct_alternative="B")],
                 )
             ],
+            all_provas_answers=[
+                AIProvaFullAnswers(
+                    prova_id="PROVA 1",
+                    prova_name="PROVA 1 - INFORMATICA",
+                    answers=[
+                        AIAnswerItem(identifier="1", correct_alternative="C"),
+                        AIAnswerItem(identifier="2", correct_alternative="X"),
+                    ],
+                ),
+                AIProvaFullAnswers(
+                    prova_id="PROVA 2",
+                    prova_name="PROVA 2 - DIREITO",
+                    answers=[
+                        AIAnswerItem(identifier="1", correct_alternative="A"),
+                        AIAnswerItem(identifier="2", correct_alternative="D"),
+                    ],
+                ),
+            ],
         )
 
         formatted = format_answer_key_extraction(extraction)
         self.assertEqual(formatted["selectedProva"], "PROVA 1")
         self.assertEqual(len(formatted["availableProvas"]), 2)
+        self.assertIn("PROVA 1", formatted["allProvasAnswers"])
+        self.assertIn("PROVA 2", formatted["allProvasAnswers"])
+        self.assertEqual(
+            formatted["allProvasAnswers"]["PROVA 2"],
+            [
+                {"identifier": "1", "correctAlternative": "A"},
+                {"identifier": "2", "correctAlternative": "D"},
+            ],
+        )
         self.assertEqual(
             formatted["answers"],
             [

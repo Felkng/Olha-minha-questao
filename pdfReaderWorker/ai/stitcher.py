@@ -254,42 +254,36 @@ def _normalize_correct_alternative(raw_alt: Optional[str]) -> str:
 def format_answer_key_extraction(extraction: AIAnswerKeyExtraction) -> Dict[str, Any]:
     """
     Converts AIAnswerKeyExtraction into the exact JSON shape expected by
-    ParsedAnswerKeyResponseDTO.
+    ParsedAnswerKeyResponseDTO, including allProvasAnswers for instant cargo switching.
     """
-    answers_map: Dict[str, str] = {}
-    for item in extraction.answers:
-        qid = _normalize_question_id(item.identifier)
-        alt = _normalize_correct_alternative(item.correct_alternative)
-        if qid and alt:
-            answers_map[qid] = alt
-
-    sorted_answers = [
-        {"identifier": qid, "correctAlternative": alt}
-        for qid, alt in sorted(
-            answers_map.items(),
-            key=lambda kv: int(kv[0]) if kv[0].isdigit() else 9999,
-        )
-    ]
-
-    section_answers: Dict[str, List[Dict[str, str]]] = {}
-    for sec in extraction.section_answers:
-        sec_name = (sec.section or "").strip().upper()
-        if not sec_name:
-            continue
-        sec_map: Dict[str, str] = {}
-        for item in sec.answers:
+    def _sort_answer_items(items: List[Any]) -> List[Dict[str, str]]:
+        amap: Dict[str, str] = {}
+        for item in items or []:
             qid = _normalize_question_id(item.identifier)
             alt = _normalize_correct_alternative(item.correct_alternative)
             if qid and alt:
-                sec_map[qid] = alt
-        if sec_map:
-            section_answers[sec_name] = [
-                {"identifier": qid, "correctAlternative": alt}
-                for qid, alt in sorted(
-                    sec_map.items(),
-                    key=lambda kv: int(kv[0]) if kv[0].isdigit() else 9999,
-                )
-            ]
+                amap[qid] = alt
+        return [
+            {"identifier": qid, "correctAlternative": alt}
+            for qid, alt in sorted(
+                amap.items(),
+                key=lambda kv: int(kv[0]) if kv[0].isdigit() else 9999,
+            )
+        ]
+
+    def _format_sections(sec_items: List[Any]) -> Dict[str, List[Dict[str, str]]]:
+        out: Dict[str, List[Dict[str, str]]] = {}
+        for sec in sec_items or []:
+            sec_name = (sec.section or "").strip().upper()
+            if not sec_name:
+                continue
+            formatted_list = _sort_answer_items(sec.answers)
+            if formatted_list:
+                out[sec_name] = formatted_list
+        return out
+
+    sorted_answers = _sort_answer_items(extraction.answers)
+    section_answers = _format_sections(extraction.section_answers)
 
     available_provas: List[Dict[str, str]] = []
     seen_ids = set()
@@ -300,13 +294,45 @@ def format_answer_key_extraction(extraction: AIAnswerKeyExtraction) -> Dict[str,
             seen_ids.add(pid)
             available_provas.append({"id": pid, "name": pname})
 
+    all_provas_answers: Dict[str, List[Dict[str, str]]] = {}
+    all_provas_section_answers: Dict[str, Dict[str, List[Dict[str, str]]]] = {}
+
+    for pf in extraction.all_provas_answers or []:
+        pid = (pf.prova_id or "").strip()
+        pname = (pf.prova_name or pid).strip()
+        if not pid:
+            continue
+        if pid not in seen_ids:
+            seen_ids.add(pid)
+            available_provas.append({"id": pid, "name": pname})
+        pf_answers = _sort_answer_items(pf.answers)
+        if pf_answers:
+            all_provas_answers[pid] = pf_answers
+        pf_sections = _format_sections(pf.section_answers)
+        if pf_sections:
+            all_provas_section_answers[pid] = pf_sections
+
     selected_prova = extraction.selected_prova.strip() if extraction.selected_prova else None
     if not selected_prova and available_provas:
         selected_prova = available_provas[0]["id"]
+
+    # Ensure selected_prova is also cached in all_provas_answers
+    if selected_prova:
+        if sorted_answers and selected_prova not in all_provas_answers:
+            all_provas_answers[selected_prova] = sorted_answers
+        elif not sorted_answers and selected_prova in all_provas_answers:
+            sorted_answers = all_provas_answers[selected_prova]
+
+        if section_answers and selected_prova not in all_provas_section_answers:
+            all_provas_section_answers[selected_prova] = section_answers
+        elif not section_answers and selected_prova in all_provas_section_answers:
+            section_answers = all_provas_section_answers[selected_prova]
 
     return {
         "answers": sorted_answers,
         "sectionAnswers": section_answers,
         "availableProvas": available_provas,
         "selectedProva": selected_prova,
+        "allProvasAnswers": all_provas_answers,
+        "allProvasSectionAnswers": all_provas_section_answers,
     }

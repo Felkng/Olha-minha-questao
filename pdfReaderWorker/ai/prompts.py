@@ -63,14 +63,15 @@ ANSWER_KEY_EXTRACTION_SYSTEM_PROMPT = """Voce e um especialista em extracao estr
 Analise todas as paginas do gabarito e retorne um JSON valido seguindo exatamente o schema solicitado.
 
 REGRAS OBRIGATORIAS:
-1. LISTAR PROVAS DISPONIVEIS:
-   - Identifique todas as provas, cargos, areas ou cores de caderno presentes no PDF em `available_provas` (com `id` conciso e `name` completo).
-   - Se o gabarito for de uma unica prova sem multiplos cadernos, `available_provas` pode ficar vazio ou conter a prova unica.
+1. EXTRAIR TODOS OS CARGOS/PROVAS EM UMA UNICA LEITURA:
+   - Identifique TODAS as provas, cargos, areas ou cores de caderno presentes no PDF em `available_provas` (com `id` conciso e `name` completo).
+   - SEMPRE preencha `all_provas_answers` com o gabarito COMPLETO de CADA cargo/prova/cor presente no documento (combinando conhecimentos basicos + especificos quando houver parte comum). Assim, se o usuario trocar o cargo depois, nao sera necessario reler o PDF.
+   - Se o gabarito for de uma unica prova sem multiplos cadernos, `all_provas_answers` pode ter 1 item ou ficar vazio.
 
-2. SELECAO DA PROVA:
-   - Se o usuario informar um `prova_name` alvo, selecione a prova/cargo/cor mais compativel (considerando numero da prova, nome do cargo/area e cor do caderno como AMARELA, AZUL, BRANCA, VERDE, etc.).
-   - Se `prova_name` nao for informado, selecione a primeira prova valida do documento.
-   - Caso o gabarito tenha uma parte comum ("Conhecimentos Basicos") e uma parte especifica para a prova selecionada ("Conhecimentos Especificos" / "Prova X"), combine ambas em `answers`.
+2. SELECAO INTELIGENTE DA PROVA ALVO (`selected_prova`):
+   - Cruze TODOS os dados de contexto fornecidos (titulo digitado pelo usuario, cabecalho detectado na prova anexada, banca, ano, numero total de questoes e secoes da prova) com os nomes de cargos, numeros de prova e cores de caderno do gabarito.
+   - Escolha o `prova_id` mais compativel para `selected_prova` e repita suas respostas em `answers` (e `section_answers` quando aplicavel).
+   - Se nenhum contexto for informado, selecione a primeira prova valida do documento.
 
 3. FORMATO DAS RESPOSTAS:
    - `identifier`: numero da questao como string sem zeros a esquerda (ex: `"1"`, `"2"`, `"50"`).
@@ -94,14 +95,32 @@ def build_exam_batch_user_prompt(page_numbers: list[int], total_pages: int) -> s
     )
 
 
-def build_answer_key_user_prompt(total_pages: int, prova_name: str | None = None) -> str:
-    base = (
-        f"As {total_pages} imagens a seguir correspondem a todas as paginas do PDF de gabarito oficial.\n"
-        "Extraia as provas disponiveis e o gabarito completo no formato estruturado."
-    )
+def build_answer_key_user_prompt(
+    total_pages: int,
+    prova_name: str | None = None,
+    exam_context: dict | None = None,
+) -> str:
+    lines = [
+        f"As {total_pages} imagens a seguir correspondem as paginas do PDF de gabarito oficial.",
+        "Extraia todas as provas/cargos disponiveis (preenchendo `all_provas_answers` com cada cargo) e selecione a prova mais compativel em `selected_prova` e `answers`.",
+    ]
+    ctx_lines = []
     if prova_name:
-        base += (
-            f"\nProva alvo solicitada pelo usuario: \"{prova_name}\". "
-            "Priorize selecionar esta prova (combinando conhecimentos basicos e especificos quando aplicavel)."
-        )
-    return base
+        ctx_lines.append(f"- Prova/cargo solicitado: \"{prova_name}\"")
+    if exam_context:
+        if exam_context.get("user_title"):
+            ctx_lines.append(f"- Titulo informado pelo usuario: \"{exam_context['user_title']}\"")
+        if exam_context.get("exam_detected_title"):
+            ctx_lines.append(f"- Cabecalho/cargo detectado na prova anexada: \"{exam_context['exam_detected_title']}\"")
+        if exam_context.get("exam_banca"):
+            ctx_lines.append(f"- Banca/origem: \"{exam_context['exam_banca']}\"")
+        if exam_context.get("exam_year"):
+            ctx_lines.append(f"- Ano da prova: {exam_context['exam_year']}")
+        if exam_context.get("exam_question_count"):
+            ctx_lines.append(f"- Quantidade de questoes objetivas na prova: {exam_context['exam_question_count']}")
+        if exam_context.get("exam_sections"):
+            ctx_lines.append(f"- Secoes/disciplinas da prova: {exam_context['exam_sections']}")
+    if ctx_lines:
+        lines.append("\nCONTEXTO DA PROVA ANEXADA (use para identificar exatamente qual cargo/caderno corresponde a esta prova):")
+        lines.extend(ctx_lines)
+    return "\n".join(lines)

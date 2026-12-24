@@ -85,15 +85,40 @@ async def parse_exam(file: UploadFile = File(...)):
 @app.post("/parse-answer-key-pdf")
 async def parse_answer_key(
     file: UploadFile = File(...),
-    prova_name: str = None
+    prova_name: str = None,
+    user_title: str = None,
+    exam_detected_title: str = None,
+    exam_banca: str = None,
+    exam_year: int = None,
+    exam_question_count: int = None,
+    exam_sections: str = None,
 ):
     if not file.filename.lower().endswith(".pdf"):
         raise HTTPException(status_code=400, detail="Apenas arquivos PDF são suportados.")
 
     try:
         content = await file.read()
-        result = await run_in_threadpool(parse_answer_key_pdf, content, prova_name=prova_name)
-        logger.info(f"Parsed {len(result.get('answers', []))} answers from {file.filename} (prova_name={prova_name})")
+        exam_context = {
+            k: v
+            for k, v in {
+                "user_title": user_title,
+                "exam_detected_title": exam_detected_title,
+                "exam_banca": exam_banca,
+                "exam_year": exam_year,
+                "exam_question_count": exam_question_count,
+                "exam_sections": exam_sections,
+            }.items()
+            if v is not None and str(v).strip() != ""
+        }
+        result = await run_in_threadpool(
+            parse_answer_key_pdf,
+            content,
+            prova_name=prova_name,
+            exam_context=exam_context or None,
+        )
+        logger.info(
+            f"Parsed {len(result.get('answers', []))} answers and {len(result.get('allProvasAnswers', {}))} cached cargos from {file.filename} (prova_name={prova_name})"
+        )
         return result
     except Exception as e:
         logger.error(f"Error parsing answer key PDF {file.filename}: {e}", exc_info=True)

@@ -142,6 +142,23 @@ class AISectionAnswers(BaseModel):
     answers: List[AIAnswerItem] = Field(default_factory=list)
 
 
+class AIProvaFullAnswers(BaseModel):
+    prova_id: str = Field(
+        description="Identificador curto da prova/cargo/cor (ex: 'PROVA 1', 'ANALISTA DE SISTEMAS - AMARELA')."
+    )
+    prova_name: str = Field(
+        description="Nome descritivo completo da prova/cargo/cor exatamente como aparece no gabarito."
+    )
+    answers: List[AIAnswerItem] = Field(
+        default_factory=list,
+        description="Lista completa de respostas (incluindo conhecimentos basicos + especificos) deste cargo/caderno.",
+    )
+    section_answers: List[AISectionAnswers] = Field(
+        default_factory=list,
+        description="Respostas por secao deste cargo/caderno quando houver disciplinas com numeracao duplicada.",
+    )
+
+
 class AIAnswerKeyExtraction(BaseModel):
     available_provas: List[AIAvailableProva] = Field(
         default_factory=list,
@@ -149,7 +166,7 @@ class AIAnswerKeyExtraction(BaseModel):
     )
     selected_prova: Optional[str] = Field(
         default=None,
-        description="ID da prova selecionada cujas respostas foram extraidas em 'answers'.",
+        description="ID da prova selecionada (dentre available_provas/all_provas_answers) mais compativel com o contexto da prova.",
     )
     answers: List[AIAnswerItem] = Field(
         default_factory=list,
@@ -157,5 +174,12 @@ class AIAnswerKeyExtraction(BaseModel):
     )
     section_answers: List[AISectionAnswers] = Field(
         default_factory=list,
-        description="Respostas agrupadas por secao quando o gabarito separa disciplinas com numeracao repetida.",
+        description="Respostas agrupadas por secao da prova selecionada quando houver numeracao repetida.",
+    )
+    all_provas_answers: List[AIProvaFullAnswers] = Field(
+        default_factory=list,
+        description=(
+            "Gabarito completo de TODOS os cargos/provas/cores presentes neste PDF, para permitir "
+            "troca instantanea de cargo sem nova leitura."
+        ),
     )

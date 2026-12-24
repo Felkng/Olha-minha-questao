@@ -2083,7 +2083,11 @@ def _parse_sectioned_and_multicolumn_answer_key(
 
     return answers_map, section_answers, available_provas, selected_prova_name
 
-def parse_answer_key_pdf(pdf_bytes: bytes, prova_name: Optional[str] = None) -> Dict[str, Any]:
+def parse_answer_key_pdf(
+    pdf_bytes: bytes,
+    prova_name: Optional[str] = None,
+    exam_context: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
     """
     Routes answer key PDF extraction between the multimodal AI pipeline (Gemini) and
     the legacy table/regex/OCR parser, with automatic fallback in 'auto' mode.
@@ -2092,8 +2096,18 @@ def parse_answer_key_pdf(pdf_bytes: bytes, prova_name: Optional[str] = None) -> 
     fallback_reason: Optional[str] = None
     if should_use_ai(cfg):
         try:
-            result = parse_answer_key_pdf_ai(pdf_bytes, prova_name=prova_name, config=cfg)
-            if result.get("answers") or result.get("sectionAnswers") or cfg.extraction_mode == "ai":
+            result = parse_answer_key_pdf_ai(
+                pdf_bytes,
+                prova_name=prova_name,
+                exam_context=exam_context,
+                config=cfg,
+            )
+            if (
+                result.get("answers")
+                or result.get("sectionAnswers")
+                or result.get("allProvasAnswers")
+                or cfg.extraction_mode == "ai"
+            ):
                 result.setdefault("extractionEngine", "ai")
                 result.setdefault("extractionModel", cfg.model)
                 result.setdefault("fallbackReason", None)
@@ -2111,6 +2125,8 @@ def parse_answer_key_pdf(pdf_bytes: bytes, prova_name: Optional[str] = None) -> 
                 exc,
             )
     legacy_res = parse_answer_key_pdf_legacy(pdf_bytes, prova_name=prova_name)
+    legacy_res.setdefault("allProvasAnswers", {})
+    legacy_res.setdefault("allProvasSectionAnswers", {})
     legacy_res["extractionEngine"] = "legacy"
     legacy_res["extractionModel"] = None
     legacy_res["fallbackReason"] = fallback_reason

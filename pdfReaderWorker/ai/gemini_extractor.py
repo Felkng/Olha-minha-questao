@@ -371,11 +371,12 @@ def parse_exam_pdf_page_range_ai(
 def parse_answer_key_pdf_ai(
     pdf_bytes: bytes,
     prova_name: Optional[str] = None,
+    exam_context: Optional[Dict[str, Any]] = None,
     config: Optional[AIConfig] = None,
 ) -> Dict[str, Any]:
     """
     Extracts structured answer keys (gabaritos) from any PDF layout using Gemini
-    multimodal structured outputs.
+    multimodal structured outputs, including all cargos/provas in a single pass.
     """
     cfg = config or get_ai_config()
     client = _create_genai_client(cfg)
@@ -388,6 +389,8 @@ def parse_answer_key_pdf_ai(
             "sectionAnswers": {},
             "availableProvas": [],
             "selectedProva": None,
+            "allProvasAnswers": {},
+            "allProvasSectionAnswers": {},
             "extractionEngine": "ai",
             "extractionModel": cfg.model,
             "fallbackReason": None,
@@ -400,11 +403,11 @@ def parse_answer_key_pdf_ai(
         prova_name,
     )
 
-    # Answer keys are typically 1 to 10 pages; send up to 12 pages in a single call
-    # so cross-page tables (e.g. Conhecimentos Basicos + Especificos) stay in one context.
     max_pages_single_call = max(12, cfg.pages_per_batch * 2)
     if total_pages <= max_pages_single_call:
-        user_prompt = build_answer_key_user_prompt(total_pages, prova_name=prova_name)
+        user_prompt = build_answer_key_user_prompt(
+            total_pages, prova_name=prova_name, exam_context=exam_context
+        )
         extraction, used_model = _call_gemini_structured(
             client=client,
             config=cfg,
@@ -419,16 +422,19 @@ def parse_answer_key_pdf_ai(
         formatted["fallbackReason"] = None
         return formatted
 
-    # For unusually long answer key PDFs, process in batches and merge results
     merged_answers: Dict[str, str] = {}
     merged_sections: Dict[str, Dict[str, str]] = {}
     merged_provas: Dict[str, Dict[str, str]] = {}
+    merged_all_provas: Dict[str, Dict[str, str]] = {}
+    merged_all_sections: Dict[str, Dict[str, Dict[str, str]]] = {}
     selected_prova: Optional[str] = None
     effective_model = cfg.model
 
     for start in range(0, total_pages, cfg.pages_per_batch):
         batch_pages = rendered_pages[start : start + cfg.pages_per_batch]
-        user_prompt = build_answer_key_user_prompt(len(batch_pages), prova_name=prova_name)
+        user_prompt = build_answer_key_user_prompt(
+            len(batch_pages), prova_name=prova_name, exam_context=exam_context
+        )
         extraction, used_model = _call_gemini_structured(
             client=client,
             config=cfg,
@@ -449,30 +455,36 @@ def parse_answer_key_pdf_ai(
             sec_map = merged_sections.setdefault(sec_name, {})
             for ans in sec_list:
                 sec_map[ans["identifier"]] = ans["correctAlternative"]
+        for pid, ans_list in formatted.get("allProvasAnswers", {}).items():
+            pmap = merged_all_provas.setdefault(pid, {})
+            for ans in ans_list:
+                pmap[ans["identifier"]] = ans["correctAlternative"]
+        for pid, sec_dict in formatted.get("allProvasSectionAnswers", {}).items():
+            psec = merged_all_sections.setdefault(pid, {})
+            for sec_name, sec_list in sec_dict.items():
+                smap = psec.setdefault(sec_name, {})
+                for ans in sec_list:
+                    smap[ans["identifier"]] = ans["correctAlternative"]
 
-    sorted_answers = [
-        {"identifier": qid, "correctAlternative": alt}
-        for qid, alt in sorted(
-            merged_answers.items(),
-            key=lambda kv: int(kv[0]) if kv[0].isdigit() else 9999,
-        )
-    ]
-    sorted_sections = {
-        sec: [
+    def _to_sorted_list(amap: Dict[str, str]) -> List[Dict[str, str]]:
+        return [
             {"identifier": qid, "correctAlternative": alt}
             for qid, alt in sorted(
-                sec_map.items(),
+                amap.items(),
                 key=lambda kv: int(kv[0]) if kv[0].isdigit() else 9999,
             )
         ]
-        for sec, sec_map in merged_sections.items()
-    }
 
     return {
-        "answers": sorted_answers,
-        "sectionAnswers": sorted_sections,
+        "answers": _to_sorted_list(merged_answers),
+        "sectionAnswers": {sec: _to_sorted_list(smap) for sec, smap in merged_sections.items()},
         "availableProvas": list(merged_provas.values()),
         "selectedProva": selected_prova,
+        "allProvasAnswers": {pid: _to_sorted_list(pmap) for pid, pmap in merged_all_provas.items()},
+        "allProvasSectionAnswers": {
+            pid: {sec: _to_sorted_list(smap) for sec, smap in psec.items()}
+            for pid, psec in merged_all_sections.items()
+        },
         "extractionEngine": "ai",
         "extractionModel": effective_model,
         "fallbackReason": None,
