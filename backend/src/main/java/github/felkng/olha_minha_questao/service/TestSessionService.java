@@ -258,6 +258,7 @@ public class TestSessionService {
                     .question(question)
                     .selectedAlternative(selectedAlt)
                     .selectedAlternativeLetter(selLetter)
+                    .discursiveAnswer(itemDTO.getDiscursiveAnswer())
                     .timeSpentSeconds(itemDTO.getTimeSpentSeconds() != null ? itemDTO.getTimeSpentSeconds() : 0)
                     .build();
 
@@ -278,13 +279,15 @@ public class TestSessionService {
                         .id(item.getId())
                         .questionId(item.getQuestion() != null ? item.getQuestion().getId() : null)
                         .selectedAlternativeId(item.getSelectedAlternative() != null ? item.getSelectedAlternative().getId() : null)
+                        .discursiveAnswer(item.getDiscursiveAnswer())
                         .timeSpentSeconds(item.getTimeSpentSeconds() != null ? item.getTimeSpentSeconds() : 0)
                         .build())
                 .toList()
                 : new ArrayList<>();
 
         int answeredCount = (int) itemDTOs.stream()
-                .filter(i -> i.getSelectedAlternativeId() != null)
+                .filter(i -> i.getSelectedAlternativeId() != null
+                        || (i.getDiscursiveAnswer() != null && !i.getDiscursiveAnswer().isBlank()))
                 .count();
 
         return TestSessionResponseDTO.builder()

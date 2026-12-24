@@ -16,6 +16,7 @@ public class QuestionAttemptHistoryDTO {
     private Long questionId;
     private String questionEnunciado;
     private String questionIdentifier;
+    private String questionType;
     private Integer year;
     private Long originId;
     private String originName;
@@ -36,5 +37,8 @@ public class QuestionAttemptHistoryDTO {
     private Boolean isFirstAttempt;
     private Integer timeSpentSeconds;
     private String sessionId;
+    private String discursiveAnswer;
+    private Integer discursiveScore;
+    private github.felkng.olha_minha_questao.dto.ai.DiscursiveGradeResponseDTO discursiveFeedback;
     private Instant createdAt;
 }

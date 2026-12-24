@@ -32,5 +32,8 @@ public class TestSubmissionResponseDTO {
         private Long correctAlternativeId;
         private Boolean isCorrect;
         private DifficultyLevel difficultyLevel;
+        private String discursiveAnswer;
+        private Integer discursiveScore;
+        private github.felkng.olha_minha_questao.dto.ai.DiscursiveGradeResponseDTO discursiveFeedback;
     }
 }

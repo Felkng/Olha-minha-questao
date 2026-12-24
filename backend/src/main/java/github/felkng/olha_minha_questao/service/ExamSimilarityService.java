@@ -376,6 +376,7 @@ public class ExamSimilarityService {
                     .isPublic(clonedIsPublic)
                     .deleted(false)
                     .deletedAt(null)
+                    .aiHint(srcQ.getAiHint())
                     .alternatives(new ArrayList<>())
                     .images(new ArrayList<>())
                     .build();

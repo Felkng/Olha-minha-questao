@@ -15,5 +15,6 @@ public class TestSessionItemDTO {
     private Long id;
     private Long questionId;
     private Long selectedAlternativeId;
+    private String discursiveAnswer;
     private Integer timeSpentSeconds;
 }

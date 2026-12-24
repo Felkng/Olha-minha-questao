@@ -48,6 +48,7 @@ public class StatisticsService {
     private final OriginRepository originRepository;
     private final AreaRepository areaRepository;
     private final FlashcardRepository flashcardRepository;
+    private final AiTutorService aiTutorService;
     private final github.felkng.olha_minha_questao.domain.repository.FlashcardSessionRepository flashcardSessionRepository;
     private final github.felkng.olha_minha_questao.domain.repository.TestSessionRepository testSessionRepository;
     private final github.felkng.olha_minha_questao.domain.repository.AlternativeRepository alternativeRepository;
@@ -185,12 +186,16 @@ public class StatisticsService {
         // Mapeia respostas enviadas pelo usuário
         java.util.Map<Long, Long> answersMap = new java.util.HashMap<>();
         java.util.Map<Long, String> answersLetterMap = new java.util.HashMap<>();
+        java.util.Map<Long, String> discursiveAnswersMap = new java.util.HashMap<>();
         java.util.Map<Long, Integer> timeSpentMap = new java.util.HashMap<>();
         if (dto.getAnswers() != null) {
             for (TestSubmissionRequestDTO.QuestionAnswerDTO answer : dto.getAnswers()) {
                 if (answer.getQuestionId() != null) {
                     answersMap.put(answer.getQuestionId(), answer.getSelectedAlternativeId());
                     answersLetterMap.put(answer.getQuestionId(), answer.getSelectedAlternativeLetter());
+                    if (answer.getDiscursiveAnswer() != null) {
+                        discursiveAnswersMap.put(answer.getQuestionId(), answer.getDiscursiveAnswer());
+                    }
                     timeSpentMap.put(answer.getQuestionId(), answer.getTimeSpentSeconds());
                 }
             }
@@ -209,7 +214,55 @@ public class StatisticsService {
         for (Question question : questionsToProcess) {
             Long selectedAltId = answersMap.get(question.getId());
             String selectedAltLetter = answersLetterMap.get(question.getId());
+            String discursiveAnswer = discursiveAnswersMap.get(question.getId());
             Integer qTimeSpent = timeSpentMap.getOrDefault(question.getId(), 0);
+            boolean isDiscursive = question.getQuestionType() == github.felkng.olha_minha_questao.domain.entity.QuestionType.DISCURSIVE;
+
+            if (isDiscursive) {
+                github.felkng.olha_minha_questao.dto.ai.DiscursiveGradeResponseDTO grade;
+                try {
+                    grade = aiTutorService.gradeDiscursiveInline(question, discursiveAnswer);
+                } catch (Exception ex) {
+                    grade = github.felkng.olha_minha_questao.dto.ai.DiscursiveGradeResponseDTO.builder()
+                            .score(0)
+                            .grammarScore(0)
+                            .contentScore(0)
+                            .summary("Não foi possível corrigir automaticamente esta questão no momento.")
+                            .strengths(List.of())
+                            .grammarFeedback(List.of())
+                            .contentFeedback(List.of())
+                            .suggestedImprovements("Você pode abrir a questão individualmente para solicitar uma nova correção.")
+                            .build();
+                }
+                boolean passed = grade.getScore() != null && grade.getScore() >= 60;
+                if (passed) {
+                    correctCount++;
+                }
+                QuestionAttempt discursiveAttempt = QuestionAttempt.builder()
+                        .question(question)
+                        .isCorrect(passed)
+                        .isFirstAttempt(true)
+                        .timeSpentSeconds(qTimeSpent)
+                        .sessionId(dto.getSessionId())
+                        .user(user)
+                        .discursiveAnswer(discursiveAnswer)
+                        .discursiveScore(grade.getScore())
+                        .discursiveFeedbackJson(aiTutorService.serializeQuietly(grade))
+                        .build();
+                questionAttemptRepository.save(discursiveAttempt);
+
+                DifficultyLevel diffLevel = question.getStatistic() != null ? question.getStatistic().getDifficultyLevel() : DifficultyLevel.SEM_DADOS;
+                detailedResults.add(TestSubmissionResponseDTO.QuestionResultDTO.builder()
+                        .questionId(question.getId())
+                        .isCorrect(passed)
+                        .difficultyLevel(diffLevel)
+                        .discursiveAnswer(discursiveAnswer)
+                        .discursiveScore(grade.getScore())
+                        .discursiveFeedback(grade)
+                        .build());
+                continue;
+            }
+
             boolean isQuestionAnnulled = question.getAlternatives() != null && !question.getAlternatives().isEmpty()
                     && question.getAlternatives().stream().allMatch(a -> Boolean.TRUE.equals(a.getIsCorrect()));
 
@@ -396,6 +449,7 @@ public class StatisticsService {
                 .questionId(q != null ? q.getId() : null)
                 .questionEnunciado(q != null ? q.getEnunciado() : null)
                 .questionIdentifier(q != null ? q.getIdentifier() : null)
+                .questionType(q != null && q.getQuestionType() != null ? q.getQuestionType().name() : "OBJECTIVE")
                 .year(q != null ? q.getYear() : null)
                 .originId(q != null && q.getOrigin() != null ? q.getOrigin().getId() : null)
                 .originName(q != null && q.getOrigin() != null ? q.getOrigin().getName() : null)
@@ -413,6 +467,9 @@ public class StatisticsService {
                 .isFirstAttempt(qa.getIsFirstAttempt())
                 .timeSpentSeconds(qa.getTimeSpentSeconds())
                 .sessionId(qa.getSessionId())
+                .discursiveAnswer(qa.getDiscursiveAnswer())
+                .discursiveScore(qa.getDiscursiveScore())
+                .discursiveFeedback(aiTutorService.deserializeGradeQuietly(qa.getDiscursiveFeedbackJson()))
                 .createdAt(qa.getCreatedAt())
                 .build();
     }
@@ -509,6 +566,9 @@ public class StatisticsService {
 
             DifficultyLevel diffLevel = q.getStatistic() != null ? q.getStatistic().getDifficultyLevel() : DifficultyLevel.SEM_DADOS;
 
+            github.felkng.olha_minha_questao.dto.ai.DiscursiveGradeResponseDTO discursiveFeedback =
+                    qa != null ? aiTutorService.deserializeGradeQuietly(qa.getDiscursiveFeedbackJson()) : null;
+
             detailedResults.add(TestSubmissionResponseDTO.QuestionResultDTO.builder()
                     .questionId(q.getId())
                     .selectedAlternativeId(selectedAltId)
@@ -516,6 +576,9 @@ public class StatisticsService {
                     .correctAlternativeId(correctAltId)
                     .isCorrect(isCorrect)
                     .difficultyLevel(diffLevel)
+                    .discursiveAnswer(qa != null ? qa.getDiscursiveAnswer() : null)
+                    .discursiveScore(qa != null ? qa.getDiscursiveScore() : null)
+                    .discursiveFeedback(discursiveFeedback)
                     .build());
         }
 

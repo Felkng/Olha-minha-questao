@@ -55,6 +55,15 @@ public class QuestionAttempt {
     @Column(name = "session_id", length = 100)
     private String sessionId;
 
+    @Column(name = "discursive_answer", columnDefinition = "TEXT")
+    private String discursiveAnswer;
+
+    @Column(name = "discursive_score")
+    private Integer discursiveScore;
+
+    @Column(name = "discursive_feedback_json", columnDefinition = "TEXT")
+    private String discursiveFeedbackJson;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id")
     private User user;

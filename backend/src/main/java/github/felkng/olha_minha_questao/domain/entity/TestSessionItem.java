@@ -46,6 +46,9 @@ public class TestSessionItem {
     @Column(name = "selected_alternative_letter", length = 10)
     private String selectedAlternativeLetter;
 
+    @Column(name = "discursive_answer", columnDefinition = "TEXT")
+    private String discursiveAnswer;
+
     @Column(name = "time_spent_seconds")
     @Builder.Default
     private Integer timeSpentSeconds = 0;

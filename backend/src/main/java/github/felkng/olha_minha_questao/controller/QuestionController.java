@@ -34,6 +34,7 @@ public class QuestionController {
     private final QuestionService questionService;
     private final github.felkng.olha_minha_questao.service.QuestionSessionService questionSessionService;
     private final StatisticsService statisticsService;
+    private final github.felkng.olha_minha_questao.service.AiTutorService aiTutorService;
     private final github.felkng.olha_minha_questao.domain.repository.QuestionAttemptRepository questionAttemptRepository;
 
     @GetMapping
@@ -107,6 +108,38 @@ public class QuestionController {
             dto.setUserId(userIdHeader);
         }
         return ResponseEntity.ok(statisticsService.registerQuestionAttempt(id, dto));
+    }
+
+    @PostMapping("/{id}/ai-hint")
+    public ResponseEntity<github.felkng.olha_minha_questao.dto.ai.QuestionHintResponseDTO> generateAiHint(
+            @PathVariable Long id) {
+        return ResponseEntity.ok(aiTutorService.generateHint(id));
+    }
+
+    @PostMapping("/{id}/ai-review-mistake")
+    public ResponseEntity<github.felkng.olha_minha_questao.dto.ai.MistakeReviewResponseDTO> reviewMistakeWithAi(
+            @PathVariable Long id,
+            @RequestBody github.felkng.olha_minha_questao.dto.ai.MistakeReviewRequestDTO dto) {
+        return ResponseEntity.ok(aiTutorService.reviewMistake(id, dto));
+    }
+
+    @PostMapping("/{id}/ai-grade-discursive")
+    public ResponseEntity<github.felkng.olha_minha_questao.dto.ai.DiscursiveGradeResponseDTO> gradeDiscursiveWithAi(
+            @PathVariable Long id,
+            @RequestBody github.felkng.olha_minha_questao.dto.ai.DiscursiveGradeRequestDTO dto,
+            @RequestHeader(value = "X-User-Id", required = false) Long userId) {
+        return ResponseEntity.ok(aiTutorService.gradeDiscursive(id, dto, userId, true));
+    }
+
+    @GetMapping("/{id}/discursive-latest")
+    public ResponseEntity<github.felkng.olha_minha_questao.dto.ai.LatestDiscursiveAttemptDTO> getLatestDiscursiveAttempt(
+            @PathVariable Long id,
+            @RequestHeader(value = "X-User-Id", required = false) Long userId) {
+        var latest = aiTutorService.getLatestDiscursiveAttempt(id, userId);
+        if (latest == null) {
+            return ResponseEntity.noContent().build();
+        }
+        return ResponseEntity.ok(latest);
     }
 
     @GetMapping("/attempted-ids")

@@ -26,6 +26,7 @@ public class TestSubmissionRequestDTO {
         private Long questionId;
         private Long selectedAlternativeId;
         private String selectedAlternativeLetter;
+        private String discursiveAnswer;
         private Integer timeSpentSeconds;
     }
 }

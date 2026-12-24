@@ -479,6 +479,10 @@ public class QuestionService {
                     .orElseThrow(() -> new ResourceNotFoundException("Referência textual não encontrada com o id: " + dto.getTextualReferenceId()));
         }
 
+        if (dto.getEnunciado() != null && !dto.getEnunciado().equals(question.getEnunciado())) {
+            question.setAiHint(null);
+        }
+
         questionMapper.updateEntityFromDTO(dto, question);
         question.setOrigin(origin);
         question.setArea(area);
@@ -490,6 +494,7 @@ public class QuestionService {
         }
 
         if (dto.getAlternatives() != null) {
+            question.setAiHint(null);
             updateAlternativesInPlace(question, dto.getAlternatives(), dto.getCorrectAlternativeId());
         }
 
