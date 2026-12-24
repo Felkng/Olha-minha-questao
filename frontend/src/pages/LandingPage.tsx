@@ -63,43 +63,49 @@ export const LandingPage: React.FC = () => {
 
   const features = [
     {
-      icon: <StyleOutlinedIcon sx={{ fontSize: 36, color: '#b388ff' }} />,
+      icon: <AutoAwesomeIcon sx={{ fontSize: 32, color: PALETTE_COLORS.primary }} />,
+      title: 'Mapeamento Inteligente de Provas com IA',
+      description:
+        'Envie o PDF da prova e do gabarito para estruturar automaticamente questões objetivas, discursivas, imagens, tabelas e textos de apoio em segundo plano, com reaproveitamento instantâneo de provas já cadastradas.',
+    },
+    {
+      icon: <StyleOutlinedIcon sx={{ fontSize: 32, color: PALETTE_COLORS.secondary }} />,
       title: 'Flashcards & Decks de Memorização',
       description:
         'Crie cartões de pergunta e resposta, organize em pastas temáticas, estude com repetição ativa e acompanhe estatísticas de acertos e erros.',
     },
     {
-      icon: <TimerOutlinedIcon sx={{ fontSize: 36, color: PALETTE_COLORS.primary }} />,
+      icon: <TimerOutlinedIcon sx={{ fontSize: 32, color: PALETTE_COLORS.primary }} />,
       title: 'Simulados Reais com Cronômetro',
       description:
         'Pratique com contagem regressiva personalizada ou tempo livre. O sistema salva seu progresso continuamente para você não perder nenhuma resposta.',
     },
     {
-      icon: <DrawOutlinedIcon sx={{ fontSize: 36, color: PALETTE_COLORS.secondary }} />,
+      icon: <DrawOutlinedIcon sx={{ fontSize: 32, color: PALETTE_COLORS.secondary }} />,
       title: 'Lousa de Raciocínio Interativa',
       description:
         'Desenhe diagramas, resolva contas, rascunhe fórmulas e salve anotações visuais vinculadas diretamente a cada questão específica.',
     },
     {
-      icon: <LayersOutlinedIcon sx={{ fontSize: 36, color: PALETTE_COLORS.success }} />,
+      icon: <LayersOutlinedIcon sx={{ fontSize: 32, color: PALETTE_COLORS.primary }} />,
       title: 'Textos de Apoio com Marca-Texto',
       description:
         'Consulte textos motivadores e passagens longas em uma gaveta lateral rápida, com ferramentas para destacar e sublinhar trechos importantes.',
     },
     {
-      icon: <FolderSpecialOutlinedIcon sx={{ fontSize: 36, color: PALETTE_COLORS.warning }} />,
+      icon: <FolderSpecialOutlinedIcon sx={{ fontSize: 32, color: PALETTE_COLORS.secondary }} />,
       title: 'Organização em Pastas Personalizadas',
       description:
-        'Crie pastas com cores exclusivas para separar questões favoritas, provas para refazer e decks de flashcards para revisão espaçada.',
+        'Crie pastas para separar questões favoritas, provas para refazer e decks de flashcards para revisão espaçada.',
     },
     {
-      icon: <FileDownloadOutlinedIcon sx={{ fontSize: 36, color: PALETTE_COLORS.primary }} />,
+      icon: <FileDownloadOutlinedIcon sx={{ fontSize: 32, color: PALETTE_COLORS.primary }} />,
       title: 'Compartilhamento & Exportação CSV',
       description:
         'Exporte tabelas completas de resultados das suas tentativas para analisar acertos, erros e alternativas marcadas no Excel ou Google Sheets.',
     },
     {
-      icon: <TrendingUpIcon sx={{ fontSize: 36, color: PALETTE_COLORS.secondary }} />,
+      icon: <TrendingUpIcon sx={{ fontSize: 32, color: PALETTE_COLORS.secondary }} />,
       title: 'Métricas de Evolução & Histórico',
       description:
         'Acompanhe seu percentil, gráficos de desempenho por matéria e banca, frequência diária de estudos e revisão de gabarito detalhado.',
@@ -195,10 +201,10 @@ export const LandingPage: React.FC = () => {
             onClick={() => navigate('/questoes')}
             sx={{
               px: 3.5,
-              py: 1.5,
-              fontSize: '1rem',
-              fontWeight: 800,
-              borderRadius: 2.5,
+              py: 1.4,
+              fontSize: '0.98rem',
+              fontWeight: 700,
+              borderRadius: 1,
               backgroundColor: PALETTE_COLORS.primary,
               color: '#1a1e24',
               '&:hover': {
@@ -216,14 +222,14 @@ export const LandingPage: React.FC = () => {
             onClick={() => navigate('/flashcards')}
             sx={{
               px: 3.5,
-              py: 1.5,
-              fontSize: '1rem',
-              fontWeight: 800,
-              borderRadius: 2.5,
-              backgroundColor: '#b388ff',
-              color: '#1a1e24',
+              py: 1.4,
+              fontSize: '0.98rem',
+              fontWeight: 700,
+              borderRadius: 1,
+              backgroundColor: PALETTE_COLORS.secondary,
+              color: '#ffffff',
               '&:hover': {
-                backgroundColor: '#9d6efd',
+                backgroundColor: '#4c92c9',
               },
             }}
           >
@@ -237,10 +243,10 @@ export const LandingPage: React.FC = () => {
             onClick={() => navigate('/provas')}
             sx={{
               px: 3.5,
-              py: 1.5,
-              fontSize: '1rem',
+              py: 1.4,
+              fontSize: '0.98rem',
               fontWeight: 700,
-              borderRadius: 2.5,
+              borderRadius: 1,
               borderColor: PALETTE_COLORS.primary,
               color: isDark ? '#ffffff' : PALETTE_COLORS.primary,
               '&:hover': {
@@ -273,19 +279,14 @@ export const LandingPage: React.FC = () => {
 
       {/* 2. DYNAMIC ANIMATED COUNTERS SECTION (5 Cards) */}
       <Paper
-        elevation={6}
+        elevation={2}
         sx={{
-          p: { xs: 3, md: 4.5 },
-          borderRadius: 4,
+          p: { xs: 3, md: 4 },
+          borderRadius: 1.5,
           mb: 8,
-          border: '1.5px solid',
-          borderColor: isDark ? 'rgba(217, 183, 99, 0.3)' : 'rgba(217, 183, 99, 0.4)',
-          background: isDark
-            ? 'linear-gradient(135deg, rgba(26, 30, 36, 0.95) 0%, rgba(33, 38, 45, 0.95) 100%)'
-            : 'linear-gradient(135deg, #ffffff 0%, #fdfbf7 100%)',
-          boxShadow: isDark
-            ? '0 12px 32px rgba(0, 0, 0, 0.4)'
-            : '0 12px 32px rgba(217, 183, 99, 0.12)',
+          border: '1px solid',
+          borderColor: 'divider',
+          bgcolor: 'background.paper',
         }}
       >
         <Box sx={{ textAlign: 'center', mb: 4 }}>
@@ -304,7 +305,7 @@ export const LandingPage: React.FC = () => {
               sx={{
                 textAlign: 'center',
                 p: 2.5,
-                borderRadius: 3,
+                borderRadius: 1.5,
                 backgroundColor: isDark ? 'rgba(255, 255, 255, 0.02)' : 'rgba(0, 0, 0, 0.02)',
                 border: '1px solid',
                 borderColor: 'divider',
@@ -317,9 +318,9 @@ export const LandingPage: React.FC = () => {
             >
               <Box
                 sx={{
-                  width: 44,
-                  height: 44,
-                  borderRadius: 2.5,
+                  width: 42,
+                  height: 42,
+                  borderRadius: 1,
                   backgroundColor: 'rgba(217, 183, 99, 0.15)',
                   color: PALETTE_COLORS.primary,
                   display: 'flex',
@@ -352,7 +353,7 @@ export const LandingPage: React.FC = () => {
               sx={{
                 textAlign: 'center',
                 p: 2.5,
-                borderRadius: 3,
+                borderRadius: 1.5,
                 backgroundColor: isDark ? 'rgba(255, 255, 255, 0.02)' : 'rgba(0, 0, 0, 0.02)',
                 border: '1px solid',
                 borderColor: 'divider',
@@ -365,9 +366,9 @@ export const LandingPage: React.FC = () => {
             >
               <Box
                 sx={{
-                  width: 44,
-                  height: 44,
-                  borderRadius: 2.5,
+                  width: 42,
+                  height: 42,
+                  borderRadius: 1,
                   backgroundColor: 'rgba(90, 166, 226, 0.15)',
                   color: PALETTE_COLORS.secondary,
                   display: 'flex',
@@ -400,7 +401,7 @@ export const LandingPage: React.FC = () => {
               sx={{
                 textAlign: 'center',
                 p: 2.5,
-                borderRadius: 3,
+                borderRadius: 1.5,
                 backgroundColor: isDark ? 'rgba(255, 255, 255, 0.02)' : 'rgba(0, 0, 0, 0.02)',
                 border: '1px solid',
                 borderColor: 'divider',
@@ -413,11 +414,11 @@ export const LandingPage: React.FC = () => {
             >
               <Box
                 sx={{
-                  width: 44,
-                  height: 44,
-                  borderRadius: 2.5,
-                  backgroundColor: 'rgba(179, 136, 255, 0.15)',
-                  color: '#b388ff',
+                  width: 42,
+                  height: 42,
+                  borderRadius: 1,
+                  backgroundColor: 'rgba(217, 183, 99, 0.14)',
+                  color: PALETTE_COLORS.primary,
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -430,7 +431,7 @@ export const LandingPage: React.FC = () => {
                 value={stats.totalFlashcards ?? 0}
                 typographyProps={{
                   variant: 'h4',
-                  sx: { fontWeight: 900, color: '#b388ff', lineHeight: 1.1 },
+                  sx: { fontWeight: 900, color: PALETTE_COLORS.primary, lineHeight: 1.1 },
                 }}
               />
               <Typography variant="subtitle2" sx={{ fontWeight: 800, mt: 1, color: 'text.primary' }}>
@@ -448,7 +449,7 @@ export const LandingPage: React.FC = () => {
               sx={{
                 textAlign: 'center',
                 p: 2.5,
-                borderRadius: 3,
+                borderRadius: 1.5,
                 backgroundColor: isDark ? 'rgba(255, 255, 255, 0.02)' : 'rgba(0, 0, 0, 0.02)',
                 border: '1px solid',
                 borderColor: 'divider',
@@ -461,11 +462,11 @@ export const LandingPage: React.FC = () => {
             >
               <Box
                 sx={{
-                  width: 44,
-                  height: 44,
-                  borderRadius: 2.5,
-                  backgroundColor: 'rgba(75, 241, 81, 0.15)',
-                  color: PALETTE_COLORS.success,
+                  width: 42,
+                  height: 42,
+                  borderRadius: 1,
+                  backgroundColor: 'rgba(90, 166, 226, 0.14)',
+                  color: PALETTE_COLORS.secondary,
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -478,7 +479,7 @@ export const LandingPage: React.FC = () => {
                 value={stats.activeUsersLast5Days}
                 typographyProps={{
                   variant: 'h4',
-                  sx: { fontWeight: 900, color: PALETTE_COLORS.success, lineHeight: 1.1 },
+                  sx: { fontWeight: 900, color: PALETTE_COLORS.secondary, lineHeight: 1.1 },
                 }}
               />
               <Typography variant="subtitle2" sx={{ fontWeight: 800, mt: 1, color: 'text.primary' }}>
@@ -496,7 +497,7 @@ export const LandingPage: React.FC = () => {
               sx={{
                 textAlign: 'center',
                 p: 2.5,
-                borderRadius: 3,
+                borderRadius: 1.5,
                 backgroundColor: isDark ? 'rgba(255, 255, 255, 0.02)' : 'rgba(0, 0, 0, 0.02)',
                 border: '1px solid',
                 borderColor: 'divider',
@@ -509,11 +510,11 @@ export const LandingPage: React.FC = () => {
             >
               <Box
                 sx={{
-                  width: 44,
-                  height: 44,
-                  borderRadius: 2.5,
-                  backgroundColor: 'rgba(243, 255, 61, 0.15)',
-                  color: isDark ? PALETTE_COLORS.warning : '#a69200',
+                  width: 42,
+                  height: 42,
+                  borderRadius: 1,
+                  backgroundColor: 'rgba(217, 183, 99, 0.14)',
+                  color: PALETTE_COLORS.primary,
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -528,7 +529,7 @@ export const LandingPage: React.FC = () => {
                   variant: 'h4',
                   sx: {
                     fontWeight: 900,
-                    color: isDark ? PALETTE_COLORS.warning : '#8a7700',
+                    color: PALETTE_COLORS.primary,
                     lineHeight: 1.1,
                   },
                 }}
@@ -572,24 +573,21 @@ export const LandingPage: React.FC = () => {
 
       {/* 4. VITRINE DE FUNCIONALIDADES (FEATURE GRID) */}
       <Box sx={{ mb: 8 }}>
-        <Grid container spacing={3}>
+        <Grid container spacing={2.5}>
           {features.map((feature, idx) => (
-            <Grid item xs={12} sm={6} md={4} key={idx}>
+            <Grid item xs={12} sm={6} md={3} key={idx}>
               <Card
-                elevation={3}
+                elevation={0}
                 sx={{
                   height: '100%',
-                  borderRadius: 3,
-                  p: { xs: 0.5, sm: 1.5 },
-                  transition: 'transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease',
+                  borderRadius: 1.5,
+                  p: { xs: 0.5, sm: 1 },
+                  transition: 'transform 0.2s ease, border-color 0.2s ease',
                   border: '1px solid',
                   borderColor: 'divider',
                   '&:hover': {
-                    transform: 'translateY(-4px)',
+                    transform: 'translateY(-3px)',
                     borderColor: PALETTE_COLORS.primary,
-                    boxShadow: isDark
-                      ? '0 8px 24px rgba(0, 0, 0, 0.4)'
-                      : '0 8px 24px rgba(217, 183, 99, 0.15)',
                   },
                 }}
               >
@@ -610,10 +608,10 @@ export const LandingPage: React.FC = () => {
 
       {/* 5. SEÇÃO DE COMO FUNCIONA (PASSO A PASSO) */}
       <Paper
-        elevation={2}
+        elevation={0}
         sx={{
           p: { xs: 3, md: 5 },
-          borderRadius: 3.5,
+          borderRadius: 1.5,
           mb: 8,
           backgroundColor: isDark ? 'rgba(255, 255, 255, 0.02)' : 'rgba(0, 0, 0, 0.015)',
           border: '1px solid',
@@ -719,16 +717,14 @@ export const LandingPage: React.FC = () => {
 
       {/* 6. CTA FINAL BANNER */}
       <Paper
-        elevation={6}
+        elevation={0}
         sx={{
           p: { xs: 4, md: 6 },
-          borderRadius: 4,
+          borderRadius: 1.5,
           textAlign: 'center',
-          border: '1.5px solid',
+          border: '1px solid',
           borderColor: PALETTE_COLORS.primary,
-          background: isDark
-            ? 'linear-gradient(135deg, rgba(217, 183, 99, 0.15) 0%, rgba(26, 30, 36, 0.98) 100%)'
-            : 'linear-gradient(135deg, rgba(217, 183, 99, 0.2) 0%, #ffffff 100%)',
+          bgcolor: isDark ? 'rgba(217, 183, 99, 0.06)' : 'rgba(217, 183, 99, 0.08)',
         }}
       >
         <Typography variant="h3" sx={{ fontWeight: 900, mb: 2, fontSize: { xs: '1.8rem', md: '2.5rem' } }}>
@@ -745,10 +741,10 @@ export const LandingPage: React.FC = () => {
             onClick={() => navigate('/questoes')}
             sx={{
               px: 4,
-              py: 1.5,
-              fontSize: '1.05rem',
-              fontWeight: 800,
-              borderRadius: 2.5,
+              py: 1.4,
+              fontSize: '1rem',
+              fontWeight: 700,
+              borderRadius: 1,
               backgroundColor: PALETTE_COLORS.primary,
               color: '#1a1e24',
               '&:hover': {
@@ -765,14 +761,14 @@ export const LandingPage: React.FC = () => {
             onClick={() => navigate('/flashcards')}
             sx={{
               px: 3.5,
-              py: 1.5,
-              fontSize: '1.05rem',
-              fontWeight: 800,
-              borderRadius: 2.5,
-              backgroundColor: '#b388ff',
-              color: '#1a1e24',
+              py: 1.4,
+              fontSize: '1rem',
+              fontWeight: 700,
+              borderRadius: 1,
+              backgroundColor: PALETTE_COLORS.secondary,
+              color: '#ffffff',
               '&:hover': {
-                backgroundColor: '#9d6efd',
+                backgroundColor: '#4c92c9',
               },
             }}
           >
@@ -784,10 +780,10 @@ export const LandingPage: React.FC = () => {
             onClick={() => navigate('/provas')}
             sx={{
               px: 4,
-              py: 1.5,
-              fontSize: '1.05rem',
+              py: 1.4,
+              fontSize: '1rem',
               fontWeight: 700,
-              borderRadius: 2.5,
+              borderRadius: 1,
               borderColor: PALETTE_COLORS.primary,
               color: isDark ? '#ffffff' : PALETTE_COLORS.primary,
             }}
