@@ -26,6 +26,7 @@ import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import ErrorOutlineIcon from '@mui/icons-material/ErrorOutline';
 import DescriptionIcon from '@mui/icons-material/Description';
 import RateReviewIcon from '@mui/icons-material/RateReview';
+import ScheduleIcon from '@mui/icons-material/Schedule';
 import { useExamImport } from '../../context/ExamImportContext';
 import { ExamImportJobDetail, ExamImportJobSummary } from '../../types';
 import { getExamImportJobDetail } from '../../services/api';
@@ -150,7 +151,7 @@ export const ExamProcessingMonitorModal: React.FC = () => {
       fullWidth
       PaperProps={{
         sx: {
-          borderRadius: 3,
+          borderRadius: 1.5,
           minHeight: { xs: '75vh', md: '72vh' },
           maxHeight: '88vh',
         },
@@ -161,7 +162,6 @@ export const ExamProcessingMonitorModal: React.FC = () => {
           <AISparkleIcon
             animated={visibleJobs.some((j) => j.status === 'PROCESSING')}
             fontSize="medium"
-            sx={{ color: isDark ? '#c4b5fd' : '#7c3aed' }}
           />
           <Box>
             <Typography variant="h6" sx={{ fontWeight: 800, lineHeight: 1.2 }}>
@@ -220,18 +220,14 @@ export const ExamProcessingMonitorModal: React.FC = () => {
                     }}
                     sx={{
                       p: 1.5,
-                      borderRadius: 2,
+                      borderRadius: 1.5,
                       cursor: 'pointer',
-                      borderWidth: selected ? 2 : 1,
-                      borderColor: selected
-                        ? isDark
-                          ? '#a78bfa'
-                          : '#7c3aed'
-                        : 'divider',
+                      borderWidth: selected ? 1.5 : 1,
+                      borderColor: selected ? 'primary.main' : 'divider',
                       bgcolor: selected
                         ? isDark
-                          ? 'rgba(139, 92, 246, 0.12)'
-                          : 'rgba(124, 58, 237, 0.05)'
+                          ? 'rgba(217, 183, 99, 0.08)'
+                          : 'rgba(217, 183, 99, 0.06)'
                         : 'background.paper',
                     }}
                   >
@@ -244,12 +240,10 @@ export const ExamProcessingMonitorModal: React.FC = () => {
                             <CheckCircleIcon color="success" fontSize="small" />
                           ) : isLegacy ? (
                             <DescriptionIcon color="action" fontSize="small" />
+                          ) : job.status === 'PROCESSING' ? (
+                            <CircularProgress size={14} color="primary" />
                           ) : (
-                            <AISparkleIcon
-                              animated={job.status === 'PROCESSING'}
-                              fontSize="small"
-                              sx={{ color: isDark ? '#c4b5fd' : '#7c3aed' }}
-                            />
+                            <ScheduleIcon fontSize="small" color="action" />
                           )}
                           <Typography variant="subtitle2" noWrap sx={{ fontWeight: 700 }} title={job.testName}>
                             {job.testName}
@@ -342,8 +336,8 @@ export const ExamProcessingMonitorModal: React.FC = () => {
                         <LinearProgress
                           variant="determinate"
                           value={Math.max(0, Math.min(100, job.progressPercent))}
-                          color={isFailed ? 'error' : isReady ? 'success' : 'secondary'}
-                          sx={{ height: 6, borderRadius: 999 }}
+                          color={isFailed ? 'error' : isReady ? 'success' : 'primary'}
+                          sx={{ height: 5, borderRadius: 1 }}
                         />
                       </Box>
 
@@ -447,11 +441,11 @@ export const ExamProcessingMonitorModal: React.FC = () => {
                 </Box>
               ) : questions.length === 0 ? (
                 <Box sx={{ py: 6, textAlign: 'center' }}>
-                  <AISparkleIcon
-                    animated={activeSummary.status === 'PROCESSING'}
-                    fontSize="large"
-                    sx={{ mb: 1, color: isDark ? '#c4b5fd' : '#7c3aed' }}
-                  />
+                  {activeSummary.status === 'PROCESSING' ? (
+                    <CircularProgress size={28} color="primary" sx={{ mb: 1.5 }} />
+                  ) : (
+                    <ScheduleIcon sx={{ fontSize: 32, mb: 1, color: 'text.secondary' }} />
+                  )}
                   <Typography variant="body1" sx={{ fontWeight: 600 }}>
                     {activeSummary.status === 'QUEUED'
                       ? 'Esta prova está aguardando sua vez na fila.'

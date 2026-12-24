@@ -19,11 +19,11 @@ import { useAppTheme } from '../../theme/ThemeContext';
 import { AISparkleIcon } from './AISparkleIcon';
 
 export const ExamProcessingFloatingWidget: React.FC = () => {
-  const { visibleJobs, openMonitor, cancelOrRemoveJob } = useExamImport();
+  const { visibleJobs, monitorOpen, openMonitor, cancelOrRemoveJob } = useExamImport();
   const { mode } = useAppTheme();
   const isDark = mode === 'dark';
 
-  if (visibleJobs.length === 0) {
+  if (visibleJobs.length === 0 || monitorOpen) {
     return null;
   }
 
@@ -73,27 +73,25 @@ export const ExamProcessingFloatingWidget: React.FC = () => {
         zIndex: 1300,
         width: { xs: 'calc(100vw - 32px)', sm: 340 },
         p: 2,
-        borderRadius: 3,
+        borderRadius: 1.5,
         cursor: 'pointer',
-        border: '1.5px solid',
+        border: '1px solid',
         borderColor: isFailed
           ? 'error.main'
           : isReady
             ? 'success.main'
-            : isDark
-              ? 'rgba(167, 139, 250, 0.55)'
-              : 'rgba(124, 58, 237, 0.35)',
-        bgcolor: isDark ? 'rgba(24, 28, 36, 0.96)' : 'rgba(255, 255, 255, 0.98)',
-        backdropFilter: 'blur(10px)',
+            : 'primary.main',
+        bgcolor: isDark ? 'rgba(26, 30, 38, 0.97)' : 'rgba(255, 255, 255, 0.98)',
+        backdropFilter: 'blur(8px)',
         boxShadow: isDark
-          ? '0 10px 30px rgba(0, 0, 0, 0.45)'
-          : '0 10px 30px rgba(124, 58, 237, 0.16)',
+          ? '0 8px 24px rgba(0, 0, 0, 0.45)'
+          : '0 8px 24px rgba(0, 0, 0, 0.1)',
         transition: 'transform 0.18s ease, box-shadow 0.18s ease',
         '&:hover': {
           transform: 'translateY(-2px)',
           boxShadow: isDark
-            ? '0 14px 34px rgba(0, 0, 0, 0.6)'
-            : '0 14px 34px rgba(124, 58, 237, 0.24)',
+            ? '0 12px 28px rgba(0, 0, 0, 0.55)'
+            : '0 12px 28px rgba(0, 0, 0, 0.14)',
         },
       }}
     >
@@ -110,7 +108,6 @@ export const ExamProcessingFloatingWidget: React.FC = () => {
               <AISparkleIcon
                 animated={isRunning}
                 fontSize="small"
-                sx={{ color: isDark ? '#c4b5fd' : '#7c3aed' }}
               />
             )}
             <Typography
@@ -128,12 +125,12 @@ export const ExamProcessingFloatingWidget: React.FC = () => {
               <Chip
                 label={`+${otherCount} na fila`}
                 size="small"
+                variant="outlined"
+                color="primary"
                 sx={{
                   height: 20,
                   fontSize: '0.7rem',
                   fontWeight: 700,
-                  bgcolor: isDark ? 'rgba(139, 92, 246, 0.22)' : 'rgba(124, 58, 237, 0.12)',
-                  color: isDark ? '#ddd6fe' : '#6d28d9',
                 }}
               />
             )}
@@ -172,9 +169,7 @@ export const ExamProcessingFloatingWidget: React.FC = () => {
                   ? 'error.main'
                   : isReady
                     ? 'success.main'
-                    : isDark
-                      ? '#c4b5fd'
-                      : '#7c3aed',
+                    : 'primary.main',
               }}
             >
               {primaryJob.progressPercent}%
@@ -183,18 +178,13 @@ export const ExamProcessingFloatingWidget: React.FC = () => {
           <LinearProgress
             variant="determinate"
             value={Math.max(0, Math.min(100, primaryJob.progressPercent))}
-            color={isFailed ? 'error' : isReady ? 'success' : 'secondary'}
+            color={isFailed ? 'error' : isReady ? 'success' : 'primary'}
             sx={{
-              height: 7,
-              borderRadius: 999,
+              height: 6,
+              borderRadius: 1,
               bgcolor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.07)',
               '& .MuiLinearProgress-bar': {
-                borderRadius: 999,
-                ...(isRunning && !isLegacy
-                  ? {
-                      background: 'linear-gradient(90deg, #9333ea 0%, #6366f1 50%, #3b82f6 100%)',
-                    }
-                  : {}),
+                borderRadius: 1,
               },
             }}
           />

@@ -1143,13 +1143,12 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
                           icon={<AISparkleIcon fontSize="small" />}
                           label="Leitura por IA ativa"
                           size="small"
+                          variant="outlined"
+                          color="primary"
                           sx={{
                             fontWeight: 700,
-                            bgcolor: isDark ? 'rgba(139, 92, 246, 0.2)' : 'rgba(124, 58, 237, 0.1)',
-                            color: isDark ? '#c4b5fd' : '#6d28d9',
-                            border: '1px solid',
-                            borderColor: isDark ? 'rgba(167, 139, 250, 0.45)' : 'rgba(124, 58, 237, 0.3)',
-                            '& .MuiChip-icon': { color: 'inherit' },
+                            bgcolor: isDark ? 'rgba(217, 183, 99, 0.12)' : 'rgba(217, 183, 99, 0.1)',
+                            '& .MuiChip-icon': { color: 'primary.main' },
                           }}
                         />
                       ) : (
@@ -1266,35 +1265,24 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
                   alignItems: 'center',
                   gap: 2,
                   p: 2,
-                  borderRadius: 2,
-                  border: '1.5px solid',
-                  borderColor: parserStatus?.aiEnabled
-                    ? isDark
-                      ? 'rgba(167, 139, 250, 0.5)'
-                      : 'rgba(124, 58, 237, 0.35)'
-                    : 'divider',
+                  borderRadius: 1.5,
+                  border: '1px solid',
+                  borderColor: parserStatus?.aiEnabled ? 'primary.main' : 'divider',
                   bgcolor: parserStatus?.aiEnabled
                     ? isDark
-                      ? 'rgba(139, 92, 246, 0.14)'
-                      : 'rgba(124, 58, 237, 0.06)'
+                      ? 'rgba(217, 183, 99, 0.08)'
+                      : 'rgba(217, 183, 99, 0.06)'
                     : 'action.hover',
                 }}
               >
                 <CircularProgress
-                  size={24}
-                  sx={
-                    parserStatus?.aiEnabled
-                      ? { color: isDark ? '#c4b5fd' : '#7c3aed' }
-                      : undefined
-                  }
+                  size={22}
+                  color={parserStatus?.aiEnabled ? 'primary' : 'inherit'}
                 />
                 <Box>
                   <Stack direction="row" spacing={0.75} alignItems="center">
                     {parserStatus?.aiEnabled ? (
-                      <AutoAwesomeIcon
-                        fontSize="small"
-                        sx={{ color: isDark ? '#c4b5fd' : '#7c3aed' }}
-                      />
+                      <AutoAwesomeIcon fontSize="small" color="primary" />
                     ) : (
                       <DescriptionIcon fontSize="small" color="action" />
                     )}
@@ -1302,11 +1290,7 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
                       variant="body2"
                       sx={{
                         fontWeight: 700,
-                        color: parserStatus?.aiEnabled
-                          ? isDark
-                            ? '#ddd6fe'
-                            : '#5b21b6'
-                          : 'text.primary',
+                        color: 'text.primary',
                       }}
                     >
                       {parserStatus?.aiEnabled
@@ -1335,11 +1319,11 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
                   icon={<AutoAwesomeIcon fontSize="small" />}
                   sx={{
                     py: 0.5,
-                    bgcolor: isDark ? 'rgba(139, 92, 246, 0.14)' : 'rgba(124, 58, 237, 0.08)',
-                    color: isDark ? '#ddd6fe' : '#5b21b6',
+                    bgcolor: isDark ? 'rgba(217, 183, 99, 0.1)' : 'rgba(217, 183, 99, 0.08)',
+                    color: 'text.primary',
                     border: '1px solid',
-                    borderColor: isDark ? 'rgba(167, 139, 250, 0.4)' : 'rgba(124, 58, 237, 0.25)',
-                    '& .MuiAlert-icon': { color: isDark ? '#c4b5fd' : '#7c3aed' },
+                    borderColor: isDark ? 'rgba(217, 183, 99, 0.35)' : 'rgba(217, 183, 99, 0.4)',
+                    '& .MuiAlert-icon': { color: 'primary.main' },
                   }}
                 >
                   Prova analisada com <strong>IA</strong>.
@@ -2069,17 +2053,10 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
                   <Stack direction="row" spacing={1} alignItems="center">
                     <CircularProgress
                       size={18}
-                      sx={
-                        parserStatus?.aiEnabled
-                          ? { color: isDark ? '#c4b5fd' : '#7c3aed' }
-                          : undefined
-                      }
+                      color={parserStatus?.aiEnabled ? 'primary' : 'inherit'}
                     />
                     {parserStatus?.aiEnabled ? (
-                      <AutoAwesomeIcon
-                        fontSize="small"
-                        sx={{ color: isDark ? '#c4b5fd' : '#7c3aed' }}
-                      />
+                      <AutoAwesomeIcon fontSize="small" color="primary" />
                     ) : (
                       <DescriptionIcon fontSize="small" color="action" />
                     )}
@@ -2087,11 +2064,7 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
                       variant="caption"
                       sx={{
                         fontWeight: 600,
-                        color: parserStatus?.aiEnabled
-                          ? isDark
-                            ? '#ddd6fe'
-                            : '#5b21b6'
-                          : 'text.secondary',
+                        color: 'text.secondary',
                       }}
                     >
                       {parserStatus?.aiEnabled
@@ -2111,11 +2084,12 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
                       icon={<AutoAwesomeIcon fontSize="small" />}
                       label="Gabarito lido com IA"
                       size="small"
+                      variant="outlined"
+                      color="primary"
                       sx={{
                         fontWeight: 700,
-                        bgcolor: isDark ? 'rgba(139, 92, 246, 0.2)' : 'rgba(124, 58, 237, 0.1)',
-                        color: isDark ? '#c4b5fd' : '#6d28d9',
-                        '& .MuiChip-icon': { color: 'inherit' },
+                        bgcolor: isDark ? 'rgba(217, 183, 99, 0.12)' : 'rgba(217, 183, 99, 0.1)',
+                        '& .MuiChip-icon': { color: 'primary.main' },
                       }}
                     />
                   ) : (

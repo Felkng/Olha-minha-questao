@@ -68,7 +68,7 @@ export const createAppTheme = (mode: PaletteMode): Theme => {
       },
     },
     shape: {
-      borderRadius: 12,
+      borderRadius: 6,
     },
     components: {
       MuiCssBaseline: {
@@ -102,7 +102,7 @@ export const createAppTheme = (mode: PaletteMode): Theme => {
           },
           elevation4: {
             // Container de questões com elevação 4 personalizada
-            borderRadius: 16,
+            borderRadius: 8,
             border: isDark
               ? '1px solid rgba(255, 255, 255, 0.08)'
               : '1px solid rgba(0, 0, 0, 0.07)',
@@ -112,10 +112,24 @@ export const createAppTheme = (mode: PaletteMode): Theme => {
           },
         },
       },
+      MuiDialog: {
+        styleOverrides: {
+          paper: {
+            borderRadius: 8,
+          },
+        },
+      },
+      MuiCard: {
+        styleOverrides: {
+          root: {
+            borderRadius: 8,
+          },
+        },
+      },
       MuiButton: {
         styleOverrides: {
           root: {
-            borderRadius: 10,
+            borderRadius: 6,
             padding: '8px 18px',
             boxShadow: 'none',
             '&:hover': {
@@ -140,7 +154,7 @@ export const createAppTheme = (mode: PaletteMode): Theme => {
       MuiChip: {
         styleOverrides: {
           root: {
-            borderRadius: 8,
+            borderRadius: 4,
             fontWeight: 600,
             fontSize: '0.775rem',
           },
@@ -152,7 +166,7 @@ export const createAppTheme = (mode: PaletteMode): Theme => {
         },
         styleOverrides: {
           root: {
-            borderRadius: 8,
+            borderRadius: 4,
             backgroundColor: isDark
               ? 'rgba(255, 255, 255, 0.08)'
               : 'rgba(0, 0, 0, 0.06)',
@@ -162,7 +176,7 @@ export const createAppTheme = (mode: PaletteMode): Theme => {
       MuiOutlinedInput: {
         styleOverrides: {
           root: {
-            borderRadius: 10,
+            borderRadius: 6,
             backgroundColor: isDark ? '#1a1e26' : '#ffffff',
             '&.Mui-focused .MuiOutlinedInput-notchedOutline': {
               borderColor: PALETTE_COLORS.primary,
