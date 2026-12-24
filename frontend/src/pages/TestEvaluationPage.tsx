@@ -52,6 +52,8 @@ import {
 import { PALETTE_COLORS } from '../theme/theme';
 import { useAppTheme } from '../theme/ThemeContext';
 import { TextualReferenceDrawer } from '../components/questions/TextualReferenceDrawer';
+import { MistakeReviewPanel } from '../components/questions/MistakeReviewPanel';
+import { DiscursiveGradeCard } from '../components/questions/DiscursiveAnswerSection';
 import { FormattedText } from '../components/common/FormattedText';
 import { ZoomableImage } from '../components/common/ZoomableImage';
 import { TestQuestionsNavigator } from '../components/questions/TestQuestionsNavigator';
@@ -101,12 +103,14 @@ export const TestEvaluationPage: React.FC = () => {
   const [savingExit, setSavingExit] = useState<boolean>(false);
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [result, setResult] = useState<TestSubmissionResponse | null>(null);
+  const [discursiveAnswers, setDiscursiveAnswers] = useState<Record<number, string>>({});
   const [shareModalOpen, setShareModalOpen] = useState<boolean>(false);
 
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const startTimeRef = useRef<number>(Date.now());
   const timeSpentRef = useRef<number>(0);
   const answersRef = useRef<Record<number, number>>({});
+  const discursiveAnswersRef = useRef<Record<number, string>>({});
   const activeIdxRef = useRef<number>(0);
   const timerMinutesRef = useRef<number>(30);
 
@@ -116,6 +120,9 @@ export const TestEvaluationPage: React.FC = () => {
   useEffect(() => {
     answersRef.current = answers;
   }, [answers]);
+  useEffect(() => {
+    discursiveAnswersRef.current = discursiveAnswers;
+  }, [discursiveAnswers]);
   useEffect(() => {
     activeIdxRef.current = activeQuestionIndex;
   }, [activeQuestionIndex]);
@@ -172,11 +179,16 @@ export const TestEvaluationPage: React.FC = () => {
     }
 
     const restoredAnswers: Record<number, number> = {};
+    const restoredDiscursive: Record<number, string> = {};
     (serverSession.items || []).forEach((item) => {
       if (item.questionId && item.selectedAlternativeId) {
         restoredAnswers[item.questionId] = item.selectedAlternativeId;
       }
+      if (item.questionId && item.discursiveAnswer) {
+        restoredDiscursive[item.questionId] = item.discursiveAnswer;
+      }
     });
+    setDiscursiveAnswers(restoredDiscursive);
 
     const savedMins = serverSession.timerMinutes ?? 0;
     const savedSpent = serverSession.timeSpentSeconds ?? 0;
@@ -283,18 +295,26 @@ export const TestEvaluationPage: React.FC = () => {
     (overrideSeconds?: number, completed = false) => {
       const currentEval = evaluation;
       const currentAnswers = answersRef.current;
+      const currentDiscursive = discursiveAnswersRef.current;
       const spent = overrideSeconds ?? timeSpentRef.current;
       const qList = currentEval?.questions || [];
+      const itemsMap = new Map<number, { questionId: number; selectedAlternativeId?: number; discursiveAnswer?: string }>();
+      Object.entries(currentAnswers).forEach(([qId, altId]) => {
+        itemsMap.set(Number(qId), { questionId: Number(qId), selectedAlternativeId: Number(altId) });
+      });
+      Object.entries(currentDiscursive).forEach(([qId, text]) => {
+        if (text && text.trim()) {
+          const existing = itemsMap.get(Number(qId)) || { questionId: Number(qId) };
+          itemsMap.set(Number(qId), { ...existing, discursiveAnswer: text });
+        }
+      });
       return {
         questionIds: qList.map((q) => q.id),
         timerMinutes: timerMinutesRef.current,
         timeSpentSeconds: spent,
         activeQuestionIndex: activeIdxRef.current,
         completed,
-        items: Object.entries(currentAnswers).map(([qId, altId]) => ({
-          questionId: Number(qId),
-          selectedAlternativeId: Number(altId),
-        })),
+        items: Array.from(itemsMap.values()),
       };
     },
     [evaluation]
@@ -583,15 +603,18 @@ export const TestEvaluationPage: React.FC = () => {
 
     try {
       const currentAnswers = answersRef.current;
+      const currentDiscursive = discursiveAnswersRef.current;
       const formattedAnswers = evaluation.questions
-        .filter((q) => currentAnswers[q.id] !== undefined)
+        .filter((q) => currentAnswers[q.id] !== undefined || Boolean(currentDiscursive[q.id]?.trim()))
         .map((q) => {
           const selId = currentAnswers[q.id];
           const matchedAlt = q.alternatives?.find((a) => a.id === selId);
+          const discText = currentDiscursive[q.id];
           return {
             questionId: q.id,
             selectedAlternativeId: selId,
             selectedAlternativeLetter: matchedAlt ? matchedAlt.identifier : undefined,
+            discursiveAnswer: discText && discText.trim() ? discText.trim() : undefined,
             timeSpentSeconds: Math.round(finalSpent / Math.max(evaluation.questions.length, 1)),
           };
         });
@@ -621,6 +644,7 @@ export const TestEvaluationPage: React.FC = () => {
   const handleRestart = () => {
     setResult(null);
     setAnswers({});
+    setDiscursiveAnswers({});
     setDiscardedByQuestion({});
     setTimeSpent(0);
     timeSpentRef.current = 0;
@@ -1056,6 +1080,19 @@ export const TestEvaluationPage: React.FC = () => {
                 </Box>
               )}
 
+              {q.questionType === 'DISCURSIVE' ? (
+                detail?.discursiveFeedback ? (
+                  <DiscursiveGradeCard
+                    grade={detail.discursiveFeedback}
+                    answerText={detail.discursiveAnswer ?? discursiveAnswers[q.id]}
+                  />
+                ) : (
+                  <Alert severity="info">
+                    Questão discursiva sem resposta enviada neste simulado.
+                  </Alert>
+                )
+              ) : (
+              <>
               <Stack spacing={1}>
                 {q.alternatives.map((alt) => {
                   const isUserSelection = (effectiveUserSelectedId && alt.id === effectiveUserSelectedId) ||
@@ -1148,6 +1185,15 @@ export const TestEvaluationPage: React.FC = () => {
                   );
                 })}
               </Stack>
+              {!isAnnulled && !isCorrect && hasUserSelection && (
+                <MistakeReviewPanel
+                  questionId={q.id}
+                  selectedAlternativeId={effectiveUserSelectedId}
+                  selectedAlternativeLetter={detail?.selectedAlternativeLetter}
+                />
+              )}
+              </>
+              )}
             </Paper>
           );
         })}
@@ -1469,6 +1515,37 @@ export const TestEvaluationPage: React.FC = () => {
 
               <Divider sx={{ mb: 2.5 }} />
 
+              {currentQuestion.questionType === 'DISCURSIVE' ? (
+                <Box sx={{ mb: 3 }}>
+                  <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>
+                    Sua resposta discursiva
+                  </Typography>
+                  <TextField
+                    multiline
+                    minRows={8}
+                    maxRows={20}
+                    fullWidth
+                    disabled={Boolean(result)}
+                    value={discursiveAnswers[currentQuestion.id] || ''}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setDiscursiveAnswers((prev) => ({ ...prev, [currentQuestion.id]: val }));
+                    }}
+                    placeholder="Escreva aqui sua resposta em texto corrido com base no enunciado e nos textos de apoio..."
+                  />
+                  <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mt: 0.75 }}>
+                    <Typography variant="caption" color="text.secondary">
+                      {((discursiveAnswers[currentQuestion.id] || '').trim()
+                        ? (discursiveAnswers[currentQuestion.id] || '').trim().split(/\s+/).length
+                        : 0)}{' '}
+                      palavras · {(discursiveAnswers[currentQuestion.id] || '').length} caracteres
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary">
+                      A correção automática será exibida ao finalizar o simulado.
+                    </Typography>
+                  </Stack>
+                </Box>
+              ) : (
               <Stack spacing={1.5} sx={{ mb: 3 }}>
                 {currentQuestion.alternatives.map((alt) => {
                   const altKey = alt.id !== undefined ? alt.id : alt.identifier;
@@ -1648,6 +1725,7 @@ export const TestEvaluationPage: React.FC = () => {
                   );
                 })}
               </Stack>
+              )}
 
               {/* Question Navigation Next / Prev */}
               <Box sx={{ display: 'flex', justifyContent: 'space-between', mt: 4 }}>

@@ -22,6 +22,8 @@ import { getTestAttemptDetail, getTestEvaluation } from '../services/api';
 import { PALETTE_COLORS } from '../theme/theme';
 import { useAppTheme } from '../theme/ThemeContext';
 import { TextualReferenceDrawer } from '../components/questions/TextualReferenceDrawer';
+import { MistakeReviewPanel } from '../components/questions/MistakeReviewPanel';
+import { DiscursiveGradeCard } from '../components/questions/DiscursiveAnswerSection';
 import { ShareResultsModal } from '../components/simulations/ShareResultsModal';
 import { FormattedText } from '../components/common/FormattedText';
 import { ZoomableImage } from '../components/common/ZoomableImage';
@@ -377,6 +379,19 @@ export const TestAttemptReviewPage: React.FC = () => {
               </Box>
             )}
 
+            {q.questionType === 'DISCURSIVE' ? (
+              detail?.discursiveFeedback ? (
+                <DiscursiveGradeCard
+                  grade={detail.discursiveFeedback}
+                  answerText={detail.discursiveAnswer}
+                />
+              ) : (
+                <Alert severity="info">
+                  Questão discursiva sem resposta registrada nesta tentativa.
+                </Alert>
+              )
+            ) : (
+            <>
             <Stack spacing={1}>
               {q.alternatives.map((alt) => {
                 const isUserSelection = (effectiveUserSelectedId && effectiveUserSelectedId === alt.id) ||
@@ -468,6 +483,15 @@ export const TestAttemptReviewPage: React.FC = () => {
                 );
               })}
             </Stack>
+            {!isAnnulled && !isCorrect && hasUserSelection && (
+              <MistakeReviewPanel
+                questionId={q.id}
+                selectedAlternativeId={effectiveUserSelectedId}
+                selectedAlternativeLetter={detail?.selectedAlternativeLetter}
+              />
+            )}
+            </>
+            )}
           </Paper>
         );
       })}

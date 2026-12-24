@@ -62,6 +62,9 @@ import { useAuth } from '../context/AuthContext';
 import { FormattedText } from '../components/common/FormattedText';
 import { ZoomableImage } from '../components/common/ZoomableImage';
 import { TextualReferenceDrawer } from '../components/questions/TextualReferenceDrawer';
+import { QuestionHintSection } from '../components/questions/QuestionHintSection';
+import { MistakeReviewPanel } from '../components/questions/MistakeReviewPanel';
+import { DiscursiveAnswerSection } from '../components/questions/DiscursiveAnswerSection';
 import { QuestionWhiteboard } from '../components/whiteboard/QuestionWhiteboard';
 
 interface QuestionStudyPageProps {
@@ -1406,8 +1409,30 @@ export const QuestionStudyPage: React.FC<QuestionStudyPageProps> = ({
               </Box>
             )}
 
+            {/* AI Hint (Guide) */}
+            <QuestionHintSection questionId={currentQuestion.id} />
+
             <Divider sx={{ mb: 2.5 }} />
 
+            {currentQuestion.questionType === 'DISCURSIVE' ? (
+              <Box sx={{ mb: 3 }}>
+                <DiscursiveAnswerSection
+                  questionId={currentQuestion.id}
+                  onGraded={() => markQuestionAttempted(currentQuestion.id)}
+                />
+                <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: 2 }}>
+                  <Button
+                    variant="outlined"
+                    endIcon={<ArrowForwardIcon />}
+                    onClick={handleAdvanceAfterVerify}
+                    sx={{ fontWeight: 700 }}
+                  >
+                    {currentIndex + 1 >= questions.length ? 'Ver Resumo da Sessão' : 'Próxima Questão'}
+                  </Button>
+                </Box>
+              </Box>
+            ) : (
+            <>
             {/* Alternatives */}
             <Stack spacing={1.5} sx={{ mb: 3 }}>
               {currentQuestion.alternatives.map((alt) => {
@@ -1650,6 +1675,13 @@ export const QuestionStudyPage: React.FC<QuestionStudyPageProps> = ({
               </Alert>
             )}
 
+            {isCurrentVerified && !isSelectedCorrect && !isAnnulled && (
+              <MistakeReviewPanel
+                questionId={currentQuestion.id}
+                selectedAlternativeId={selectedAlternativeId}
+              />
+            )}
+
             {/* Action Bar */}
             <Stack
               direction={{ xs: 'column', sm: 'row' }}
@@ -1716,6 +1748,8 @@ export const QuestionStudyPage: React.FC<QuestionStudyPageProps> = ({
                 </Box>
               )}
             </Stack>
+            </>
+            )}
           </Paper>
 
           {/* Interactive Whiteboard */}

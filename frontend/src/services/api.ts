@@ -307,6 +307,57 @@ export const submitQuestionAttempt = async (
   return response.data;
 };
 
+export const getQuestionAiHint = async (
+  questionId: number
+): Promise<import('../types').QuestionHintResponse> => {
+  const response = await apiClient.post<import('../types').QuestionHintResponse>(
+    `/questions/${questionId}/ai-hint`,
+    {},
+    { timeout: 90000 }
+  );
+  return response.data;
+};
+
+export const reviewQuestionMistake = async (
+  questionId: number,
+  payload: { selectedAlternativeId?: number; selectedAlternativeLetter?: string }
+): Promise<import('../types').MistakeReviewResponse> => {
+  const response = await apiClient.post<import('../types').MistakeReviewResponse>(
+    `/questions/${questionId}/ai-review-mistake`,
+    payload,
+    { timeout: 90000 }
+  );
+  return response.data;
+};
+
+export const gradeDiscursiveQuestion = async (
+  questionId: number,
+  payload: { answerText: string; sessionId?: string; timeSpentSeconds?: number }
+): Promise<import('../types').DiscursiveGradeResponse> => {
+  const response = await apiClient.post<import('../types').DiscursiveGradeResponse>(
+    `/questions/${questionId}/ai-grade-discursive`,
+    payload,
+    { timeout: 120000 }
+  );
+  return response.data;
+};
+
+export const getLatestDiscursiveAttempt = async (
+  questionId: number
+): Promise<import('../types').LatestDiscursiveAttempt | null> => {
+  try {
+    const response = await apiClient.get<import('../types').LatestDiscursiveAttempt>(
+      `/questions/${questionId}/discursive-latest`
+    );
+    if (response.status === 204 || !response.data) {
+      return null;
+    }
+    return response.data;
+  } catch {
+    return null;
+  }
+};
+
 // Bancas / Origins
 export const getOrigins = async (): Promise<Origin[]> => {
   const response = await apiClient.get<Origin[]>('/origins');

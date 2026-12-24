@@ -342,6 +342,7 @@ export interface TestSessionItem {
   id?: number;
   questionId: number;
   selectedAlternativeId?: number;
+  discursiveAnswer?: string;
   timeSpentSeconds?: number;
 }
 
@@ -454,6 +455,27 @@ export interface QuestionAttemptResponse {
   totalAttempts: number;
 }
 
+export interface QuestionHintResponse {
+  hint: string;
+}
+
+export interface MistakeReviewResponse {
+  whyUserChoseIt: string;
+  correctReasoning: string;
+  keyTakeaway: string;
+}
+
+export interface DiscursiveGradeResponse {
+  score: number;
+  grammarScore: number;
+  contentScore: number;
+  summary: string;
+  strengths: string[];
+  grammarFeedback: string[];
+  contentFeedback: string[];
+  suggestedImprovements: string;
+}
+
 export interface TestSubmissionRequest {
   userId?: number;
   timeSpentSeconds: number;
@@ -462,6 +484,8 @@ export interface TestSubmissionRequest {
   answers: {
     questionId: number;
     selectedAlternativeId?: number;
+    selectedAlternativeLetter?: string;
+    discursiveAnswer?: string;
     timeSpentSeconds?: number;
   }[];
 }
@@ -480,6 +504,9 @@ export interface TestSubmissionResponse {
     correctAlternativeId?: number;
     isCorrect: boolean;
     difficultyLevel: DifficultyLevel;
+    discursiveAnswer?: string;
+    discursiveScore?: number;
+    discursiveFeedback?: DiscursiveGradeResponse;
   }[];
 }
 
@@ -530,6 +557,9 @@ export interface TestAttemptDetail {
     correctAlternativeId?: number;
     isCorrect: boolean;
     difficultyLevel: DifficultyLevel;
+    discursiveAnswer?: string;
+    discursiveScore?: number;
+    discursiveFeedback?: DiscursiveGradeResponse;
   }[];
 }
 
@@ -812,11 +842,20 @@ export interface TestWithQuestionsRequest {
   }[];
 }
 
+export interface LatestDiscursiveAttempt {
+  attemptId: number;
+  answerText: string;
+  score?: number;
+  feedback?: DiscursiveGradeResponse;
+  createdAt?: string;
+}
+
 export interface QuestionAttemptHistory {
   id: number;
   questionId: number;
   questionEnunciado: string;
   questionIdentifier?: string;
+  questionType?: QuestionType;
   year?: number;
   originId?: number;
   originName?: string;
@@ -834,6 +873,9 @@ export interface QuestionAttemptHistory {
   isFirstAttempt: boolean;
   timeSpentSeconds?: number;
   sessionId?: string;
+  discursiveAnswer?: string;
+  discursiveScore?: number;
+  discursiveFeedback?: DiscursiveGradeResponse;
   createdAt: string;
 }
 

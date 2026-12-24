@@ -10,6 +10,7 @@ import {
   CardContent,
   Chip,
   CircularProgress,
+  Collapse,
   Dialog,
   DialogActions,
   DialogContent,
@@ -136,6 +137,7 @@ import { stripRichTextMarkup } from '../components/common/FormattedText';
 import { PALETTE_COLORS } from '../theme/theme';
 import { useAuth } from '../context/AuthContext';
 import { ShareResultsModal } from '../components/simulations/ShareResultsModal';
+import { DiscursiveGradeCard } from '../components/questions/DiscursiveAnswerSection';
 
 // Modais CRUD
 import { CreateQuestionModal } from '../components/crud/CreateQuestionModal';
@@ -934,6 +936,7 @@ export const UserProfilePage: React.FC = () => {
   const [loadingQuestionAttempts, setLoadingQuestionAttempts] = useState(false);
   const [questionAttemptSearch, setQuestionAttemptSearch] = useState('');
   const [questionAttemptFilter, setQuestionAttemptFilter] = useState<'ALL' | 'CORRECT' | 'WRONG'>('ALL');
+  const [expandedDiscursiveAttemptIds, setExpandedDiscursiveAttemptIds] = useState<Record<number, boolean>>({});
 
   // Dados de Meus Simulados Realizados
   const [myTestAttempts, setMyTestAttempts] = useState<TestAttemptSummary[]>([]);
@@ -2797,14 +2800,28 @@ export const UserProfilePage: React.FC = () => {
                           })
                         : '';
 
+                      const isDiscursiveAtt =
+                        att.questionType === 'DISCURSIVE' ||
+                        Boolean(att.discursiveAnswer) ||
+                        att.discursiveScore !== undefined;
+                      const isDiscursiveExpanded = Boolean(expandedDiscursiveAttemptIds[att.id]);
+
                       return (
                         <Paper
                           key={att.id}
                           variant="outlined"
                           sx={{
                             p: 2.5,
-                            borderRadius: 2.5,
-                            borderLeft: `5px solid ${att.isCorrect ? PALETTE_COLORS.success : PALETTE_COLORS.danger}`,
+                            borderRadius: 1.5,
+                            borderLeft: `5px solid ${
+                              isDiscursiveAtt
+                                ? (att.discursiveScore ?? 0) >= 60
+                                  ? PALETTE_COLORS.success
+                                  : PALETTE_COLORS.primary
+                                : att.isCorrect
+                                  ? PALETTE_COLORS.success
+                                  : PALETTE_COLORS.danger
+                            }`,
                             transition: 'all 0.2s',
                             '&:hover': {
                               borderColor: PALETTE_COLORS.primary,
@@ -2816,6 +2833,9 @@ export const UserProfilePage: React.FC = () => {
                               <Typography variant="subtitle1" fontWeight="bold">
                                 {att.questionIdentifier ? `Questão ${att.questionIdentifier}` : `Questão #${att.questionId}`}
                               </Typography>
+                              {isDiscursiveAtt && (
+                                <Chip label="Discursiva" size="small" color="secondary" variant="outlined" sx={{ height: 22, fontWeight: 700 }} />
+                              )}
                               {att.year && (
                                 <Chip label={att.year} size="small" variant="outlined" sx={{ height: 22, fontWeight: 600 }} />
                               )}
@@ -2830,24 +2850,43 @@ export const UserProfilePage: React.FC = () => {
                               )}
                             </Box>
 
-                            <Chip
-                              icon={att.isCorrect ? <CheckCircleOutlineIcon fontSize="inherit" /> : <CancelOutlinedIcon fontSize="inherit" />}
-                              label={att.isCorrect ? 'Acertou' : 'Errou'}
-                              size="small"
-                              sx={{
-                                fontWeight: 800,
-                                backgroundColor: att.isCorrect
-                                  ? 'rgba(75, 241, 81, 0.15)'
-                                  : 'rgba(250, 66, 75, 0.15)',
-                                color: att.isCorrect
-                                  ? PALETTE_COLORS.success
-                                  : PALETTE_COLORS.danger,
-                                border: '1px solid',
-                                borderColor: att.isCorrect
-                                  ? PALETTE_COLORS.success
-                                  : PALETTE_COLORS.danger,
-                              }}
-                            />
+                            {isDiscursiveAtt ? (
+                              <Chip
+                                label={
+                                  att.discursiveScore !== undefined && att.discursiveScore !== null
+                                    ? `Nota: ${att.discursiveScore} / 100`
+                                    : 'Discursiva respondida'
+                                }
+                                size="small"
+                                color={
+                                  (att.discursiveScore ?? 0) >= 70
+                                    ? 'success'
+                                    : (att.discursiveScore ?? 0) >= 50
+                                      ? 'warning'
+                                      : 'error'
+                                }
+                                sx={{ fontWeight: 800 }}
+                              />
+                            ) : (
+                              <Chip
+                                icon={att.isCorrect ? <CheckCircleOutlineIcon fontSize="inherit" /> : <CancelOutlinedIcon fontSize="inherit" />}
+                                label={att.isCorrect ? 'Acertou' : 'Errou'}
+                                size="small"
+                                sx={{
+                                  fontWeight: 800,
+                                  backgroundColor: att.isCorrect
+                                    ? 'rgba(75, 241, 81, 0.15)'
+                                    : 'rgba(250, 66, 75, 0.15)',
+                                  color: att.isCorrect
+                                    ? PALETTE_COLORS.success
+                                    : PALETTE_COLORS.danger,
+                                  border: '1px solid',
+                                  borderColor: att.isCorrect
+                                    ? PALETTE_COLORS.success
+                                    : PALETTE_COLORS.danger,
+                                }}
+                              />
+                            )}
                           </Box>
 
                           <Typography
@@ -2865,13 +2904,70 @@ export const UserProfilePage: React.FC = () => {
                             {stripRichTextMarkup(att.questionEnunciado)}
                           </Typography>
 
-                          {/* Comparativo de Resposta */}
+                          {/* Comparativo de Resposta (Discursiva ou Objetiva) */}
+                          {isDiscursiveAtt ? (
+                            <Box sx={{ mb: 2 }}>
+                              {att.discursiveAnswer && !isDiscursiveExpanded && (
+                                <Paper
+                                  variant="outlined"
+                                  sx={{
+                                    p: 1.5,
+                                    mb: 1.25,
+                                    borderRadius: 1,
+                                    backgroundColor: isDark ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.02)',
+                                  }}
+                                >
+                                  <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>
+                                    Sua resposta:
+                                  </Typography>
+                                  <Typography
+                                    variant="body2"
+                                    color="text.secondary"
+                                    sx={{
+                                      display: '-webkit-box',
+                                      WebkitLineClamp: 3,
+                                      WebkitBoxOrient: 'vertical',
+                                      overflow: 'hidden',
+                                      whiteSpace: 'pre-wrap',
+                                    }}
+                                  >
+                                    {att.discursiveAnswer}
+                                  </Typography>
+                                </Paper>
+                              )}
+
+                              {att.discursiveFeedback && (
+                                <>
+                                  <Button
+                                    size="small"
+                                    variant="outlined"
+                                    color="primary"
+                                    onClick={() =>
+                                      setExpandedDiscursiveAttemptIds((prev) => ({
+                                        ...prev,
+                                        [att.id]: !prev[att.id],
+                                      }))
+                                    }
+                                    sx={{ fontWeight: 600, mb: isDiscursiveExpanded ? 1.5 : 0 }}
+                                  >
+                                    {isDiscursiveExpanded ? 'Ocultar resposta e correção' : 'Ver resposta e correção completa'}
+                                  </Button>
+                                  <Collapse in={isDiscursiveExpanded}>
+                                    <DiscursiveGradeCard
+                                      grade={att.discursiveFeedback}
+                                      answerText={att.discursiveAnswer}
+                                    />
+                                  </Collapse>
+                                </>
+                              )}
+                            </Box>
+                          ) : (
                           <Paper
                             variant="outlined"
                             sx={{
                               p: 1.5,
                               mb: 2,
-                              borderRadius: 2,
+                              borderRadius: 1,
                               backgroundColor: isDark ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.02)',
                             }}
                           >
@@ -2890,7 +2986,7 @@ export const UserProfilePage: React.FC = () => {
                                   {att.selectedAlternativeLetter
                                     ? `Alternativa (${att.selectedAlternativeLetter})`
                                     : 'Nenhuma selecionada'}{' '}
-                                  {att.selectedAlternativeText && `— ${stripRichTextMarkup(att.selectedAlternativeText)}`}
+                                  {att.selectedAlternativeText && `: ${stripRichTextMarkup(att.selectedAlternativeText)}`}
                                 </Typography>
                               </Box>
 
@@ -2901,12 +2997,13 @@ export const UserProfilePage: React.FC = () => {
                                   </Typography>
                                   <Typography variant="body2" sx={{ fontWeight: 600, color: PALETTE_COLORS.success }}>
                                     Alternativa ({att.correctAlternativeLetter})
-                                    {att.correctAlternativeText && ` — ${stripRichTextMarkup(att.correctAlternativeText)}`}
+                                    {att.correctAlternativeText && `: ${stripRichTextMarkup(att.correctAlternativeText)}`}
                                   </Typography>
                                 </Box>
                               )}
                             </Box>
                           </Paper>
+                          )}
 
                           {/* Rodapé do Card */}
                           <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 1.5 }}>

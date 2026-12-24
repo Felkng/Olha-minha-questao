@@ -37,6 +37,9 @@ import { useAppTheme } from '../../theme/ThemeContext';
 import { submitQuestionAttempt, deleteQuestion, toggleQuestionVisibility } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { TextualReferenceDrawer } from './TextualReferenceDrawer';
+import { QuestionHintSection } from './QuestionHintSection';
+import { MistakeReviewPanel } from './MistakeReviewPanel';
+import { DiscursiveAnswerSection } from './DiscursiveAnswerSection';
 import { EditQuestionModal } from '../crud/EditQuestionModal';
 import { FormattedText } from '../common/FormattedText';
 import { ZoomableImage } from '../common/ZoomableImage';
@@ -726,12 +729,17 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
         </Box>
       )}
 
+      {/* Question Hint (AI Guide) */}
+      <QuestionHintSection questionId={question.id} />
+
       <Divider sx={{ mb: 2.5 }} />
 
       {isDiscursive ? (
-        <Alert severity="info" sx={{ borderRadius: 2 }}>
-          <strong>Questão Discursiva:</strong> utilize os textos de apoio e a proposta acima para praticar sua redação ou resposta dissertativa. O módulo de correção será disponibilizado em breve.
-        </Alert>
+        <DiscursiveAnswerSection
+          questionId={question.id}
+          sessionId={getSessionId()}
+          onGraded={() => markQuestionAttempted(question.id)}
+        />
       ) : (
       <>
       {/* Alternatives List */}
@@ -1007,6 +1015,13 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
             </Typography>
           )}
         </Alert>
+      )}
+
+      {isAnswered && !isCorrectAnswer && !isAnnulled && (
+        <MistakeReviewPanel
+          questionId={question.id}
+          selectedAlternativeId={selectedAlternativeId}
+        />
       )}
 
       {/* Footer Actions */}
