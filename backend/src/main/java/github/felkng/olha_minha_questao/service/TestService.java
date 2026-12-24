@@ -279,8 +279,13 @@ public class TestService {
 
         if (dto.getQuestions() != null) {
             for (var qDto : dto.getQuestions()) {
-                if (qDto.getAlternatives() == null || qDto.getAlternatives().size() < 2) {
-                    throw new IllegalArgumentException("Cada questão deve conter no mínimo 2 alternativas.");
+                var qType = qDto.getQuestionType() != null
+                        ? qDto.getQuestionType()
+                        : github.felkng.olha_minha_questao.domain.entity.QuestionType.OBJECTIVE;
+                boolean isDiscursive = qType == github.felkng.olha_minha_questao.domain.entity.QuestionType.DISCURSIVE;
+
+                if (!isDiscursive && (qDto.getAlternatives() == null || qDto.getAlternatives().size() < 2)) {
+                    throw new IllegalArgumentException("Cada questão objetiva deve conter no mínimo 2 alternativas.");
                 }
 
                 Area qArea = area;
@@ -293,44 +298,74 @@ public class TestService {
                     qSubject = subjectRepository.findById(qDto.getSubjectId()).orElse(null);
                 }
 
-                github.felkng.olha_minha_questao.domain.entity.TextualReference qRef = null;
-                if (qDto.getTextualReferenceIndex() != null && qDto.getTextualReferenceIndex() >= 0 && qDto.getTextualReferenceIndex() < savedReferences.size()) {
-                    qRef = savedReferences.get(qDto.getTextualReferenceIndex());
-                } else if (qDto.getTextualReferenceId() != null) {
-                    qRef = textualReferenceRepository.findById(qDto.getTextualReferenceId()).orElse(null);
+                List<github.felkng.olha_minha_questao.domain.entity.TextualReference> qRefs = new java.util.ArrayList<>();
+                if (qDto.getTextualReferenceIndices() != null && !qDto.getTextualReferenceIndices().isEmpty()) {
+                    for (Integer idx : qDto.getTextualReferenceIndices()) {
+                        if (idx != null && idx >= 0 && idx < savedReferences.size()) {
+                            var refItem = savedReferences.get(idx);
+                            if (!qRefs.contains(refItem)) {
+                                qRefs.add(refItem);
+                            }
+                        }
+                    }
                 }
+                if (qDto.getTextualReferenceIndex() != null && qDto.getTextualReferenceIndex() >= 0 && qDto.getTextualReferenceIndex() < savedReferences.size()) {
+                    var primary = savedReferences.get(qDto.getTextualReferenceIndex());
+                    if (!qRefs.contains(primary)) {
+                        qRefs.add(0, primary);
+                    }
+                }
+                if (qDto.getTextualReferenceIds() != null && !qDto.getTextualReferenceIds().isEmpty()) {
+                    for (Long refId : qDto.getTextualReferenceIds()) {
+                        if (refId != null) {
+                            textualReferenceRepository.findById(refId).ifPresent(refItem -> {
+                                if (!qRefs.contains(refItem)) {
+                                    qRefs.add(refItem);
+                                }
+                            });
+                        }
+                    }
+                }
+                if (qRefs.isEmpty() && qDto.getTextualReferenceId() != null) {
+                    textualReferenceRepository.findById(qDto.getTextualReferenceId()).ifPresent(qRefs::add);
+                }
+                github.felkng.olha_minha_questao.domain.entity.TextualReference qRef = qRefs.isEmpty() ? null : qRefs.get(0);
 
                 Question question = Question.builder()
                         .enunciado(qDto.getEnunciado())
                         .identifier(qDto.getIdentifier())
+                        .questionType(qType)
                         .year(qDto.getYear() != null ? qDto.getYear() : savedTest.getYear())
                         .origin(origin)
                         .area(qArea)
                         .subject(qSubject)
                         .test(savedTest)
                         .textualReference(qRef)
+                        .textualReferences(qRefs)
                         .createdByUser(user)
                         .isPublic(qDto.getIsPublic() != null ? qDto.getIsPublic() : (dto.getIsPublic() != null ? dto.getIsPublic() : true))
                         .alternatives(new java.util.ArrayList<>())
                         .build();
 
                 final Question fQuestion = question;
-                List<github.felkng.olha_minha_questao.domain.entity.Alternative> alternatives = qDto.getAlternatives().stream()
-                        .map(altDto -> {
-                            github.felkng.olha_minha_questao.domain.entity.Alternative alt = alternativeMapper.toEntity(altDto);
-                            alt.setQuestion(fQuestion);
-                            return alt;
-                        })
-                        .toList();
-                question.getAlternatives().addAll(alternatives);
+                if (!isDiscursive && qDto.getAlternatives() != null && !qDto.getAlternatives().isEmpty()) {
+                    List<github.felkng.olha_minha_questao.domain.entity.Alternative> alternatives = qDto.getAlternatives().stream()
+                            .map(altDto -> {
+                                github.felkng.olha_minha_questao.domain.entity.Alternative alt = alternativeMapper.toEntity(altDto);
+                                alt.setQuestion(fQuestion);
+                                return alt;
+                            })
+                            .toList();
+                    question.getAlternatives().addAll(alternatives);
+                }
 
                 Question savedQuestion = questionRepository.save(question);
 
-                boolean isAllCorrect = savedQuestion.getAlternatives() != null && savedQuestion.getAlternatives().size() >= 2
+                boolean isAllCorrect = !isDiscursive && savedQuestion.getAlternatives() != null && savedQuestion.getAlternatives().size() >= 2
                         && savedQuestion.getAlternatives().stream().allMatch(a -> Boolean.TRUE.equals(a.getIsCorrect()));
 
                 github.felkng.olha_minha_questao.domain.entity.Alternative correct = null;
-                if (!isAllCorrect) {
+                if (!isDiscursive && !isAllCorrect) {
                     if (qDto.getCorrectAlternativeId() != null) {
                         correct = savedQuestion.getAlternatives().stream()
                                 .filter(a -> qDto.getCorrectAlternativeId().equals(a.getId()))

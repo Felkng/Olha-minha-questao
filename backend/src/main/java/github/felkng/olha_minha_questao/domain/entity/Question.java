@@ -46,6 +46,11 @@ public class Question {
     @Column(length = 50)
     private String identifier;
 
+    @jakarta.persistence.Enumerated(jakarta.persistence.EnumType.STRING)
+    @Column(name = "question_type", nullable = false, length = 20)
+    @Builder.Default
+    private QuestionType questionType = QuestionType.OBJECTIVE;
+
     @Column(nullable = false)
     private Integer year;
 
@@ -76,6 +81,16 @@ public class Question {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "textual_reference_id")
     private TextualReference textualReference;
+
+    @jakarta.persistence.ManyToMany(fetch = FetchType.LAZY)
+    @jakarta.persistence.JoinTable(
+            name = "question_textual_reference",
+            joinColumns = @JoinColumn(name = "question_id"),
+            inverseJoinColumns = @JoinColumn(name = "textual_reference_id")
+    )
+    @OrderBy("id ASC")
+    @Builder.Default
+    private List<TextualReference> textualReferences = new ArrayList<>();
 
     @OneToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "correct_alternative_id")

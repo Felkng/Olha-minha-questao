@@ -28,4 +28,7 @@ public class ParsedExamResponseDTO {
     private List<DuplicateQuestionGroupDTO> duplicateGroups = new ArrayList<>();
 
     private String detectedTitle;
+    private String extractionEngine;
+    private String extractionModel;
+    private String fallbackReason;
 }

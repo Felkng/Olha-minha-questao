@@ -25,12 +25,15 @@ public class QuestionResponseDTO {
     private Long id;
     private String enunciado;
     private String identifier;
+    private github.felkng.olha_minha_questao.domain.entity.QuestionType questionType;
     private Integer year;
     private OriginResponseDTO origin;
     private AreaResponseDTO area;
     private SubjectResponseDTO subject;
     private TestResponseDTO test;
     private github.felkng.olha_minha_questao.dto.reference.TextualReferenceResponseDTO textualReference;
+    @Builder.Default
+    private List<github.felkng.olha_minha_questao.dto.reference.TextualReferenceResponseDTO> textualReferences = new ArrayList<>();
     private UserSummaryDTO createdByUser;
     private Boolean isPublic;
     @Builder.Default

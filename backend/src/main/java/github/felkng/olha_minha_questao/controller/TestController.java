@@ -29,6 +29,7 @@ public class TestController {
     private final github.felkng.olha_minha_questao.service.TestSessionService testSessionService;
     private final github.felkng.olha_minha_questao.service.StatisticsService statisticsService;
     private final github.felkng.olha_minha_questao.service.ExamParserService examParserService;
+    private final github.felkng.olha_minha_questao.service.ExamImportQueueService examImportQueueService;
 
     @GetMapping
     public ResponseEntity<List<TestResponseDTO>> findAll(
@@ -163,6 +164,68 @@ public class TestController {
             @org.springframework.web.bind.annotation.RequestHeader(name = "X-User-Id", required = false) Long userId) {
         TestResponseDTO created = testService.createWithQuestions(dto, userId);
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
+    }
+
+    @GetMapping("/parser-status")
+    public ResponseEntity<github.felkng.olha_minha_questao.dto.parser.ParserStatusDTO> getParserStatus() {
+        return ResponseEntity.ok(examParserService.getParserStatus());
+    }
+
+    @PostMapping(value = "/import-jobs", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<github.felkng.olha_minha_questao.dto.parser.ExamImportJobSummaryDTO> enqueueImportJob(
+            @RequestParam("examFile") org.springframework.web.multipart.MultipartFile examFile,
+            @RequestParam(value = "answerKeyFile", required = false) org.springframework.web.multipart.MultipartFile answerKeyFile,
+            @RequestParam("name") String name,
+            @RequestParam("year") Integer year,
+            @RequestParam(value = "originId", required = false) Long originId,
+            @RequestParam(value = "areaId", required = false) Long areaId,
+            @RequestParam(value = "description", required = false) String description,
+            @RequestParam(value = "isPublic", required = false) Boolean isPublic,
+            @RequestParam(value = "priority", required = false) Integer priority,
+            @RequestHeader(value = "X-User-Id", required = false) Long userId) {
+        var created = examImportQueueService.enqueueJob(
+                examFile, answerKeyFile, name, year, originId, areaId, description, isPublic, priority, userId
+        );
+        return ResponseEntity.status(HttpStatus.ACCEPTED).body(created);
+    }
+
+    @GetMapping("/import-jobs/my")
+    public ResponseEntity<List<github.felkng.olha_minha_questao.dto.parser.ExamImportJobSummaryDTO>> getMyImportJobs(
+            @RequestHeader(value = "X-User-Id", required = false) Long userId) {
+        return ResponseEntity.ok(examImportQueueService.getMyJobs(userId));
+    }
+
+    @GetMapping("/import-jobs/{jobId}")
+    public ResponseEntity<github.felkng.olha_minha_questao.dto.parser.ExamImportJobDetailDTO> getImportJobDetail(
+            @PathVariable Long jobId,
+            @RequestHeader(value = "X-User-Id", required = false) Long userId) {
+        return ResponseEntity.ok(examImportQueueService.getJobDetail(jobId, userId));
+    }
+
+    @org.springframework.web.bind.annotation.PatchMapping("/import-jobs/{jobId}/priority")
+    public ResponseEntity<github.felkng.olha_minha_questao.dto.parser.ExamImportJobSummaryDTO> updateImportJobPriority(
+            @PathVariable Long jobId,
+            @RequestBody java.util.Map<String, Integer> body,
+            @RequestHeader(value = "X-User-Id", required = false) Long userId) {
+        Integer priority = body != null ? body.get("priority") : null;
+        return ResponseEntity.ok(examImportQueueService.updatePriority(jobId, priority, userId));
+    }
+
+    @PostMapping("/import-jobs/{jobId}/complete")
+    public ResponseEntity<github.felkng.olha_minha_questao.dto.parser.ExamImportJobSummaryDTO> completeImportJob(
+            @PathVariable Long jobId,
+            @RequestBody(required = false) java.util.Map<String, Long> body,
+            @RequestHeader(value = "X-User-Id", required = false) Long userId) {
+        Long createdTestId = body != null ? body.get("createdTestId") : null;
+        return ResponseEntity.ok(examImportQueueService.markCompleted(jobId, createdTestId, userId));
+    }
+
+    @DeleteMapping("/import-jobs/{jobId}")
+    public ResponseEntity<Void> cancelOrDeleteImportJob(
+            @PathVariable Long jobId,
+            @RequestHeader(value = "X-User-Id", required = false) Long userId) {
+        examImportQueueService.cancelOrDeleteJob(jobId, userId);
+        return ResponseEntity.noContent().build();
     }
 
     @PostMapping(value = "/parse-exam-pdf", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)

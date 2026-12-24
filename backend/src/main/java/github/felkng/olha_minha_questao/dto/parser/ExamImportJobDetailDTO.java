@@ -1,0 +1,45 @@
+package github.felkng.olha_minha_questao.dto.parser;
+
+import github.felkng.olha_minha_questao.domain.entity.ExamImportJobStatus;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+import java.time.Instant;
+
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
+public class ExamImportJobDetailDTO {
+    private Long id;
+    private Long userId;
+    private String testName;
+    private Integer year;
+    private Long originId;
+    private Long areaId;
+    private String description;
+    private Boolean isPublic;
+    private ExamImportJobStatus status;
+    private Integer priority;
+    private Integer progressPercent;
+    private Integer completedBatches;
+    private Integer totalBatches;
+    private Integer totalPages;
+    private Integer extractedQuestionCount;
+    private String extractionEngine;
+    private String extractionModel;
+    private String fallbackReason;
+    private String examFileName;
+    private String answerKeyFileName;
+    private Boolean hasAnswerKey;
+    private String errorMessage;
+    private Long createdTestId;
+    private ParsedExamResponseDTO partialResult;
+    private ParsedAnswerKeyResponseDTO answerKeyResult;
+    private Instant createdAt;
+    private Instant updatedAt;
+}

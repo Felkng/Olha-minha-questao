@@ -277,7 +277,12 @@ public class QuestionService {
 
     @Transactional
     public QuestionResponseDTO create(QuestionRequestDTO dto, Long userId) {
-        if (dto.getAlternatives() == null || dto.getAlternatives().size() < 2) {
+        var qType = dto.getQuestionType() != null
+                ? dto.getQuestionType()
+                : github.felkng.olha_minha_questao.domain.entity.QuestionType.OBJECTIVE;
+        boolean isDiscursive = qType == github.felkng.olha_minha_questao.domain.entity.QuestionType.DISCURSIVE;
+
+        if (!isDiscursive && (dto.getAlternatives() == null || dto.getAlternatives().size() < 2)) {
             throw new IllegalArgumentException("A questão deve conter no mínimo 2 alternativas.");
         }
 
@@ -329,14 +334,29 @@ public class QuestionService {
         }
 
         Question question = questionMapper.toEntity(dto);
+        question.setQuestionType(qType);
         question.setOrigin(origin);
         question.setArea(area);
         question.setSubject(subject);
         question.setTest(test);
-        question.setTextualReference(textualReference);
+        List<github.felkng.olha_minha_questao.domain.entity.TextualReference> qRefs = new ArrayList<>();
+        if (textualReference != null) {
+            qRefs.add(textualReference);
+        }
+        if (dto.getTextualReferenceIds() != null && !dto.getTextualReferenceIds().isEmpty()) {
+            for (Long refId : dto.getTextualReferenceIds()) {
+                if (refId != null) {
+                    textualReferenceRepository.findById(refId).ifPresent(r -> {
+                        if (!qRefs.contains(r)) qRefs.add(r);
+                    });
+                }
+            }
+        }
+        question.setTextualReference(qRefs.isEmpty() ? null : qRefs.get(0));
+        question.setTextualReferences(qRefs);
         question.setCreatedByUser(creator);
 
-        if (dto.getAlternatives() != null && !dto.getAlternatives().isEmpty()) {
+        if (!isDiscursive && dto.getAlternatives() != null && !dto.getAlternatives().isEmpty()) {
             List<Alternative> alternatives = dto.getAlternatives().stream()
                     .map(altDto -> {
                         Alternative alt = alternativeMapper.toEntity(altDto);
@@ -416,7 +436,13 @@ public class QuestionService {
             }
         }
 
-        if (dto.getAlternatives() != null && dto.getAlternatives().size() < 2) {
+        var effectiveType = dto.getQuestionType() != null
+                ? dto.getQuestionType()
+                : (question.getQuestionType() != null
+                        ? question.getQuestionType()
+                        : github.felkng.olha_minha_questao.domain.entity.QuestionType.OBJECTIVE);
+        if (effectiveType != github.felkng.olha_minha_questao.domain.entity.QuestionType.DISCURSIVE
+                && dto.getAlternatives() != null && dto.getAlternatives().size() < 2) {
             throw new IllegalArgumentException("A questão deve conter no mínimo 2 alternativas.");
         }
 

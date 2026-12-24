@@ -30,4 +30,7 @@ public class ParsedAnswerKeyResponseDTO {
     private Map<String, List<ParsedAnswerKeyDTO>> sectionAnswers = new LinkedHashMap<>();
 
     private String selectedProva;
+    private String extractionEngine;
+    private String extractionModel;
+    private String fallbackReason;
 }

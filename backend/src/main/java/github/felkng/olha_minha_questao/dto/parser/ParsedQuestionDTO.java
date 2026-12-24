@@ -19,11 +19,16 @@ import java.util.List;
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class ParsedQuestionDTO {
     private String identifier;
+    @Builder.Default
+    private String questionType = "OBJECTIVE";
     private String enunciado;
     private String section;
     private Integer textualReferenceIndex;
+    @Builder.Default
+    private List<Integer> textualReferenceIndices = new ArrayList<>();
     @JsonProperty("isDuplicate")
     private Boolean isDuplicate;
+    private Boolean continuesFromPrevious;
     @Builder.Default
     private List<ParsedAlternativeDTO> alternatives = new ArrayList<>();
     @Builder.Default

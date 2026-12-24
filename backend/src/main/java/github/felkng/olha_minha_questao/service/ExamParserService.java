@@ -39,6 +39,28 @@ public class ExamParserService {
                 .build();
     }
 
+    public github.felkng.olha_minha_questao.dto.parser.ParserStatusDTO getParserStatus() {
+        try {
+            github.felkng.olha_minha_questao.dto.parser.ParserStatusDTO status = restClient.get()
+                    .uri("/health")
+                    .retrieve()
+                    .body(github.felkng.olha_minha_questao.dto.parser.ParserStatusDTO.class);
+            if (status != null) {
+                status.setWorkerAvailable(true);
+                return status;
+            }
+        } catch (Exception e) {
+            log.warn("Nao foi possivel consultar /health do worker de PDF: {}", e.getMessage());
+        }
+        return github.felkng.olha_minha_questao.dto.parser.ParserStatusDTO.builder()
+                .status("unavailable")
+                .extractionMode("legacy")
+                .aiEnabled(false)
+                .model(null)
+                .workerAvailable(false)
+                .build();
+    }
+
     public github.felkng.olha_minha_questao.dto.parser.ParsedExamResponseDTO parseExamPdf(MultipartFile file) {
         if (file == null || file.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Arquivo PDF não fornecido ou vazio.");
@@ -116,5 +138,66 @@ public class ExamParserService {
             log.error("Erro ao comunicar com o worker de PDF para gabarito", e);
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Falha na extração do PDF do gabarito via Worker: " + e.getMessage());
         }
+    }
+
+    public github.felkng.olha_minha_questao.dto.parser.PdfInspectionDTO inspectPdf(byte[] pdfBytes, String filename) {
+        MultiValueMap<String, Object> body = new LinkedMultiValueMap<>();
+        String safeName = (filename != null && !filename.isBlank()) ? filename : "prova.pdf";
+        body.add("file", new ByteArrayResource(pdfBytes) {
+            @Override
+            public String getFilename() {
+                return safeName;
+            }
+        });
+        github.felkng.olha_minha_questao.dto.parser.PdfInspectionDTO response = restClient.post()
+                .uri("/inspect-pdf")
+                .contentType(MediaType.MULTIPART_FORM_DATA)
+                .body(body)
+                .retrieve()
+                .body(github.felkng.olha_minha_questao.dto.parser.PdfInspectionDTO.class);
+        return response != null ? response : new github.felkng.olha_minha_questao.dto.parser.PdfInspectionDTO();
+    }
+
+    public github.felkng.olha_minha_questao.dto.parser.ParsedExamResponseDTO parseExamPdfBatch(
+            byte[] pdfBytes, String filename, int startPage, int endPage, int totalPages) {
+        MultiValueMap<String, Object> body = new LinkedMultiValueMap<>();
+        String safeName = (filename != null && !filename.isBlank()) ? filename : "prova.pdf";
+        body.add("file", new ByteArrayResource(pdfBytes) {
+            @Override
+            public String getFilename() {
+                return safeName;
+            }
+        });
+        String uri = "/parse-exam-batch?start_page=" + startPage + "&end_page=" + endPage + "&total_pages=" + totalPages;
+        github.felkng.olha_minha_questao.dto.parser.ParsedExamResponseDTO response = restClient.post()
+                .uri(uri)
+                .contentType(MediaType.MULTIPART_FORM_DATA)
+                .body(body)
+                .retrieve()
+                .body(github.felkng.olha_minha_questao.dto.parser.ParsedExamResponseDTO.class);
+        return response != null ? response : new github.felkng.olha_minha_questao.dto.parser.ParsedExamResponseDTO();
+    }
+
+    public github.felkng.olha_minha_questao.dto.parser.ParsedAnswerKeyResponseDTO parseAnswerKeyPdfBytes(
+            byte[] pdfBytes, String filename, String provaName) {
+        MultiValueMap<String, Object> body = new LinkedMultiValueMap<>();
+        String safeName = (filename != null && !filename.isBlank()) ? filename : "gabarito.pdf";
+        body.add("file", new ByteArrayResource(pdfBytes) {
+            @Override
+            public String getFilename() {
+                return safeName;
+            }
+        });
+        String uri = "/parse-answer-key-pdf";
+        if (provaName != null && !provaName.isBlank()) {
+            uri += "?prova_name=" + java.net.URLEncoder.encode(provaName, java.nio.charset.StandardCharsets.UTF_8);
+        }
+        github.felkng.olha_minha_questao.dto.parser.ParsedAnswerKeyResponseDTO response = restClient.post()
+                .uri(uri)
+                .contentType(MediaType.MULTIPART_FORM_DATA)
+                .body(body)
+                .retrieve()
+                .body(github.felkng.olha_minha_questao.dto.parser.ParsedAnswerKeyResponseDTO.class);
+        return response != null ? response : new github.felkng.olha_minha_questao.dto.parser.ParsedAnswerKeyResponseDTO();
     }
 }

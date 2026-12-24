@@ -28,6 +28,10 @@ public class QuestionRequestDTO {
     @Size(max = 50, message = "O identificador deve ter no máximo 50 caracteres")
     private String identifier;
 
+    @Builder.Default
+    private github.felkng.olha_minha_questao.domain.entity.QuestionType questionType =
+            github.felkng.olha_minha_questao.domain.entity.QuestionType.OBJECTIVE;
+
     @NotNull(message = "O ano da questão é obrigatório")
     @Min(value = 1900, message = "O ano deve ser válido")
     private Integer year;
@@ -44,13 +48,18 @@ public class QuestionRequestDTO {
 
     private Integer textualReferenceIndex;
 
+    @Builder.Default
+    private List<Long> textualReferenceIds = new ArrayList<>();
+
+    @Builder.Default
+    private List<Integer> textualReferenceIndices = new ArrayList<>();
+
     private Long correctAlternativeId;
 
     @Builder.Default
     private Boolean isPublic = true;
 
     @Valid
-    @Size(min = 2, message = "A questão deve conter no mínimo 2 alternativas")
     @Builder.Default
     private List<AlternativeRequestDTO> alternatives = new ArrayList<>();
 
