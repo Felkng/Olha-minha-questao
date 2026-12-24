@@ -1,15 +1,72 @@
-from fastapi import FastAPI, UploadFile, File, HTTPException
-from parser import parse_exam_pdf, parse_answer_key_pdf
+from fastapi import FastAPI, UploadFile, File, HTTPException, Query
+from fastapi.concurrency import run_in_threadpool
+from parser import (
+    inspect_pdf,
+    parse_exam_pdf,
+    parse_exam_pdf_batch,
+    parse_answer_key_pdf,
+)
+from ai.config import get_ai_config, should_use_ai
 import logging
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("pdf-worker")
 
-app = FastAPI(title="Olha Minha Questão - PDF Worker", version="1.0.0")
+app = FastAPI(title="Olha Minha Questão - PDF Worker", version="2.1.0")
 
 @app.get("/health")
 def health():
-    return {"status": "ok"}
+    cfg = get_ai_config()
+    return {
+        "status": "ok",
+        "extractionMode": cfg.extraction_mode,
+        "aiEnabled": should_use_ai(cfg),
+        "model": cfg.model if should_use_ai(cfg) else None,
+    }
+
+@app.post("/inspect-pdf")
+async def inspect_exam_pdf(file: UploadFile = File(...)):
+    if not file.filename.lower().endswith(".pdf"):
+        raise HTTPException(status_code=400, detail="Apenas arquivos PDF são suportados.")
+    try:
+        content = await file.read()
+        return await run_in_threadpool(inspect_pdf, content)
+    except Exception as e:
+        logger.error(f"Error inspecting PDF {file.filename}: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=f"Erro ao inspecionar PDF: {str(e)}")
+
+@app.post("/parse-exam-batch")
+async def parse_exam_batch(
+    file: UploadFile = File(...),
+    start_page: int = Query(..., ge=1),
+    end_page: int = Query(..., ge=1),
+    total_pages: int = Query(None, ge=1),
+):
+    if not file.filename.lower().endswith(".pdf"):
+        raise HTTPException(status_code=400, detail="Apenas arquivos PDF são suportados.")
+    if end_page < start_page:
+        raise HTTPException(status_code=400, detail="end_page deve ser maior ou igual a start_page.")
+    try:
+        content = await file.read()
+        result = await run_in_threadpool(
+            parse_exam_pdf_batch,
+            content,
+            start_page,
+            end_page,
+            total_pages,
+        )
+        logger.info(
+            "Parsed batch %d-%d from %s: %d questions (%s)",
+            start_page,
+            end_page,
+            file.filename,
+            len(result.get("questions", [])),
+            result.get("extractionEngine"),
+        )
+        return result
+    except Exception as e:
+        logger.error(f"Error parsing batch {start_page}-{end_page} of {file.filename}: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=f"Erro ao processar bloco do PDF: {str(e)}")
 
 @app.post("/parse-exam-pdf")
 async def parse_exam(file: UploadFile = File(...)):
@@ -18,7 +75,7 @@ async def parse_exam(file: UploadFile = File(...)):
 
     try:
         content = await file.read()
-        result = parse_exam_pdf(content)
+        result = await run_in_threadpool(parse_exam_pdf, content)
         logger.info(f"Parsed {len(result.get('questions', []))} questions and {len(result.get('textualReferences', []))} references from {file.filename}")
         return result
     except Exception as e:
@@ -35,7 +92,7 @@ async def parse_answer_key(
 
     try:
         content = await file.read()
-        result = parse_answer_key_pdf(content, prova_name=prova_name)
+        result = await run_in_threadpool(parse_answer_key_pdf, content, prova_name=prova_name)
         logger.info(f"Parsed {len(result.get('answers', []))} answers from {file.filename} (prova_name={prova_name})")
         return result
     except Exception as e:

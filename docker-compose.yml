@@ -22,6 +22,14 @@ services:
       context: ./pdfReaderWorker
       dockerfile: Dockerfile
     container_name: olha_minha_questao_worker
+    environment:
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
+      GEMINI_FALLBACK_MODEL: ${GEMINI_FALLBACK_MODEL:-gemini-3.1-flash-lite}
+      EXTRACTION_MODE: ${EXTRACTION_MODE:-auto}
+      AI_PAGES_PER_BATCH: ${AI_PAGES_PER_BATCH:-5}
+      AI_MAX_WORKERS: ${AI_MAX_WORKERS:-3}
+      AI_MIN_REQUEST_INTERVAL_SECONDS: ${AI_MIN_REQUEST_INTERVAL_SECONDS:-1.0}
     ports:
       - "127.0.0.1:8001:8000"
     restart: unless-stopped

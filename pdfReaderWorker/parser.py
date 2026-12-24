@@ -2,6 +2,8 @@ import re
 import io
 import math
 import base64
+import hashlib
+import logging
 from functools import reduce
 from difflib import SequenceMatcher
 import pdfplumber
@@ -13,6 +15,15 @@ from ocr import (
     normalize_big_o_notation,
     format_enunciado_with_code_blocks
 )
+from ai.config import get_ai_config, should_use_ai
+from ai.gemini_extractor import (
+    parse_exam_pdf_ai,
+    parse_exam_pdf_page_range_ai,
+    parse_answer_key_pdf_ai,
+)
+from ai.image_cropper import get_pdf_page_count
+
+logger = logging.getLogger("pdf-worker.parser")
 
 SYMBOL_PUA_MAP = {
     0xF020: ' ', 0xF021: '!', 0xF022: '∀', 0xF023: '#', 0xF024: '∃', 0xF025: '%',
@@ -1540,13 +1551,122 @@ def is_same_question_artifact(q1: Dict[str, Any], q2: Dict[str, Any]) -> bool:
     common = set(alts1) & set(alts2)
     return len(common) >= max(1, min(len(alts1), len(alts2)) // 2)
 
+def _summarize_fallback_reason(exc: Exception) -> str:
+    raw = str(exc).strip()
+    if len(raw) > 220:
+        return raw[:217] + "..."
+    return raw or exc.__class__.__name__
+
+
+def inspect_pdf(pdf_bytes: bytes) -> Dict[str, Any]:
+    """
+    Fast PDF inspection returning page count and SHA-256 hash without invoking AI.
+    """
+    file_hash = hashlib.sha256(pdf_bytes).hexdigest()
+    total_pages = get_pdf_page_count(pdf_bytes)
+    cfg = get_ai_config()
+    return {
+        "totalPages": total_pages,
+        "pagesPerBatch": cfg.pages_per_batch,
+        "fileHash": file_hash,
+    }
+
+
+def parse_exam_pdf_batch(
+    pdf_bytes: bytes,
+    start_page: int,
+    end_page: int,
+    total_pages: Optional[int] = None,
+) -> Dict[str, Any]:
+    """
+    Extracts a page range [start_page, end_page] using the AI pipeline with fallback
+    metadata. If AI is disabled, falls back to legacy extraction on the full PDF only
+    for the first batch (start_page == 1) to avoid duplicating legacy output.
+    """
+    cfg = get_ai_config()
+    fallback_reason: Optional[str] = None
+    if should_use_ai(cfg):
+        try:
+            result = parse_exam_pdf_page_range_ai(
+                pdf_bytes,
+                start_page=start_page,
+                end_page=end_page,
+                total_pages=total_pages,
+                config=cfg,
+            )
+            result.setdefault("extractionEngine", "ai")
+            result.setdefault("extractionModel", cfg.model)
+            result.setdefault("fallbackReason", None)
+            return result
+        except Exception as exc:
+            if cfg.extraction_mode == "ai":
+                raise
+            fallback_reason = _summarize_fallback_reason(exc)
+            logger.warning(
+                "Falha no bloco %d-%d via IA (%s); sinalizando fallback legado.",
+                start_page,
+                end_page,
+                exc,
+            )
+
+    legacy_res = parse_exam_pdf_legacy(pdf_bytes, page_range=(start_page, end_page))
+    legacy_res["extractionEngine"] = "legacy"
+    legacy_res["extractionModel"] = None
+    legacy_res["fallbackReason"] = fallback_reason
+    return legacy_res
+
+
 def parse_exam_pdf(pdf_bytes: bytes) -> Dict[str, Any]:
     """
-    Parses an exam PDF and extracts questions, enunciados, alternatives,
-    textual references (passages), section labels, and duplicate question groups.
-    Automatically falls back to OCR if the PDF is scanned / image-based.
+    Routes exam PDF extraction between the multimodal AI pipeline (Gemini) and the
+    legacy heuristic/OCR parser, with automatic fallback in 'auto' mode.
+    """
+    cfg = get_ai_config()
+    fallback_reason: Optional[str] = None
+    if should_use_ai(cfg):
+        try:
+            result = parse_exam_pdf_ai(pdf_bytes, config=cfg)
+            if result.get("questions") or cfg.extraction_mode == "ai":
+                result.setdefault("extractionEngine", "ai")
+                result.setdefault("extractionModel", cfg.model)
+                result.setdefault("fallbackReason", None)
+                return result
+            fallback_reason = "A IA nao identificou questoes neste PDF."
+            logger.warning(
+                "Extracao por IA retornou 0 questoes em modo 'auto'; executando fallback legado."
+            )
+        except Exception as exc:
+            if cfg.extraction_mode == "ai":
+                raise
+            fallback_reason = _summarize_fallback_reason(exc)
+            logger.warning(
+                "Falha na extracao multimodal da prova (%s); executando fallback legado.",
+                exc,
+            )
+    legacy_res = parse_exam_pdf_legacy(pdf_bytes)
+    legacy_res["extractionEngine"] = "legacy"
+    legacy_res["extractionModel"] = None
+    legacy_res["fallbackReason"] = fallback_reason
+    return legacy_res
+
+
+def parse_exam_pdf_legacy(
+    pdf_bytes: bytes,
+    page_range: Optional[Tuple[int, int]] = None,
+) -> Dict[str, Any]:
+    """
+    Legacy heuristic + OCR exam PDF parser kept as fallback.
+    When page_range=(start_page, end_page) (1-indexed inclusive) is provided,
+    only those pages are parsed so batch fallback never duplicates other batches.
     """
     if is_scanned_pdf(pdf_bytes):
+        if page_range and page_range[0] > 1:
+            return {
+                "questions": [],
+                "textualReferences": [],
+                "detectedTitle": None,
+                "duplicateGroups": [],
+            }
         return extract_exam_from_scanned_pdf(pdf_bytes)
 
     all_questions: List[Dict[str, Any]] = []
@@ -1554,38 +1674,46 @@ def parse_exam_pdf(pdf_bytes: bytes) -> Dict[str, Any]:
     detected_title: Optional[str] = None
 
     with pdfplumber.open(io.BytesIO(pdf_bytes)) as pdf:
-        # Detect exam title from first pages
-        for p in pdf.pages[:3]:
-            raw_p_text = p.extract_text() or ""
-            cleaned_p_lines = []
-            for pl in collapse_repeated_chars(raw_p_text).splitlines():
-                cl = re.sub(r'\(cid:\d+\)', '', pl)
-                cl = sanitize_text_noise(cl).strip()
-                if cl and not re.match(r'(?i)^(?:pcimarkpci|www\.pciconcursos)', cl):
-                    cleaned_p_lines.append(cl)
-            text = '\n'.join(cleaned_p_lines)
+        if page_range is not None:
+            s_idx = max(0, page_range[0] - 1)
+            e_idx = min(len(pdf.pages), page_range[1])
+            target_pages = pdf.pages[s_idx:e_idx]
+        else:
+            target_pages = pdf.pages
 
-            m_title = re.search(r'(?i)(PROVA\s*\d+\s*[-–]\s*[^\n]+)', text)
-            if m_title:
-                detected_title = _clean_detected_title(m_title.group(1))
-                if detected_title:
-                    break
-            m_cargo = re.search(r'(?i)(AN[ÁA]LIS[ET]\s+DE\s+SISTEMAS[^\n]*(?:\n\(?1a\s+FASE\)?|\n[^\n]+)?)', text)
-            if m_cargo:
-                lines_m = [ln.strip() for ln in m_cargo.group(1).splitlines() if ln.strip()]
-                if len(lines_m) >= 2 and re.search(r'(?i)(?:leia\s+atentamente|o\s+banco\s+do|novembro|outubro|\d{4})', lines_m[1]):
-                    lines_m = lines_m[:1]
-                cargo_text = ' - '.join(lines_m)
-                detected_title = _clean_detected_title(cargo_text)
-                if detected_title:
-                    break
+        # Detect exam title from first pages (only when parsing from start of PDF)
+        if page_range is None or page_range[0] <= 3:
+            for p in pdf.pages[:3]:
+                raw_p_text = p.extract_text() or ""
+                cleaned_p_lines = []
+                for pl in collapse_repeated_chars(raw_p_text).splitlines():
+                    cl = re.sub(r'\(cid:\d+\)', '', pl)
+                    cl = sanitize_text_noise(cl).strip()
+                    if cl and not re.match(r'(?i)^(?:pcimarkpci|www\.pciconcursos)', cl):
+                        cleaned_p_lines.append(cl)
+                text = '\n'.join(cleaned_p_lines)
+
+                m_title = re.search(r'(?i)(PROVA\s*\d+\s*[-–]\s*[^\n]+)', text)
+                if m_title:
+                    detected_title = _clean_detected_title(m_title.group(1))
+                    if detected_title:
+                        break
+                m_cargo = re.search(r'(?i)(AN[ÁA]LIS[ET]\s+DE\s+SISTEMAS[^\n]*(?:\n\(?1a\s+FASE\)?|\n[^\n]+)?)', text)
+                if m_cargo:
+                    lines_m = [ln.strip() for ln in m_cargo.group(1).splitlines() if ln.strip()]
+                    if len(lines_m) >= 2 and re.search(r'(?i)(?:leia\s+atentamente|o\s+banco\s+do|novembro|outubro|\d{4})', lines_m[1]):
+                        lines_m = lines_m[:1]
+                    cargo_text = ' - '.join(lines_m)
+                    detected_title = _clean_detected_title(cargo_text)
+                    if detected_title:
+                        break
 
         # Extract questions and textual references via unified continuous stream across pages and columns
         noise_pattern = re.compile(
             r'(?i)^(?:pcimarkpci.*|transpetro|enem\s+\d{4}|vestibular|caderno\s+de\s+quest.*|confidencial|www\.pciconcursos.*|terra\s+prova|petro|transp|terra|prova\s*\d+\s*[-–].*|.*(?:analista|t[ée]cnico|engenheiro|m[ée]dico|administrador|advogado|contador|economista|enfermeiro|profissional)\s+.*prova\s*\d+.*|[-–—\s]*infraestrutura|[-–—\s]*[áa]rea\s+infraestrutura)$'
         )
         flat_exam_lines = []
-        for p in pdf.pages:
+        for p in target_pages:
             p_text = decode_symbols(p.extract_text() or "")
             if re.search(r'(?i)LEIA ATENTAMENTE AS INSTRU[ÇC][ÕO]ES', p_text):
                 continue
@@ -1957,10 +2085,41 @@ def _parse_sectioned_and_multicolumn_answer_key(
 
 def parse_answer_key_pdf(pdf_bytes: bytes, prova_name: Optional[str] = None) -> Dict[str, Any]:
     """
-    Parses an answer key PDF (gabarito) and maps question identifiers to correct alternatives.
-    Identifies all available provas/areas/colors/formações in the gabarito, supports flexible filtering
-    by prova_name, and populates sectionAnswers for multi-language / sectioned exams.
-    Automatically falls back to OCR if the PDF is scanned / image-based.
+    Routes answer key PDF extraction between the multimodal AI pipeline (Gemini) and
+    the legacy table/regex/OCR parser, with automatic fallback in 'auto' mode.
+    """
+    cfg = get_ai_config()
+    fallback_reason: Optional[str] = None
+    if should_use_ai(cfg):
+        try:
+            result = parse_answer_key_pdf_ai(pdf_bytes, prova_name=prova_name, config=cfg)
+            if result.get("answers") or result.get("sectionAnswers") or cfg.extraction_mode == "ai":
+                result.setdefault("extractionEngine", "ai")
+                result.setdefault("extractionModel", cfg.model)
+                result.setdefault("fallbackReason", None)
+                return result
+            fallback_reason = "A IA nao identificou respostas neste gabarito."
+            logger.warning(
+                "Extracao por IA retornou 0 respostas do gabarito em modo 'auto'; executando fallback legado."
+            )
+        except Exception as exc:
+            if cfg.extraction_mode == "ai":
+                raise
+            fallback_reason = _summarize_fallback_reason(exc)
+            logger.warning(
+                "Falha na extracao multimodal do gabarito (%s); executando fallback legado.",
+                exc,
+            )
+    legacy_res = parse_answer_key_pdf_legacy(pdf_bytes, prova_name=prova_name)
+    legacy_res["extractionEngine"] = "legacy"
+    legacy_res["extractionModel"] = None
+    legacy_res["fallbackReason"] = fallback_reason
+    return legacy_res
+
+
+def parse_answer_key_pdf_legacy(pdf_bytes: bytes, prova_name: Optional[str] = None) -> Dict[str, Any]:
+    """
+    Legacy heuristic + OCR answer key PDF parser kept as fallback.
     """
     if is_scanned_pdf(pdf_bytes):
         return extract_answer_key_from_scanned_pdf(pdf_bytes, prova_name=prova_name)

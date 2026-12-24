@@ -6,3 +6,4 @@ pydantic==2.6.4
 pytesseract==0.3.13
 pypdfium2==5.13.0
 Pillow==12.3.0
+google-genai>=1.10.0
