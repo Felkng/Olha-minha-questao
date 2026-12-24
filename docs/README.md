@@ -35,7 +35,7 @@ flowchart TD
 | **Fase 2** | [fase-2-ui-flutuante-e-estrela-ia.md](./fase-2-ui-flutuante-e-estrela-ia.md) | `AISparkleIcon` (MUI animado), `ExamImportContext`, menu flutuante global, modal com questões ao vivo e wizard assíncrono | [x] Concluída |
 | **Fase 2.5** | [fase-2.5-questoes-discursivas.md](./fase-2.5-questoes-discursivas.md) | Ajuste de recorte para 1%, questões discursivas (IA + backend + frontend) e vínculo com múltiplos textos de apoio | [x] Concluída |
 | **Fase 3** | [fase-3-gabaritos-compartilhados-e-cache.md](./fase-3-gabaritos-compartilhados-e-cache.md) | Prompt de gabarito com contexto da prova, extração de todos os cargos em 1 chamada, `answer_key_cache` e troca instantânea | [x] Concluída |
-| **Fase 4** | [fase-4-soft-delete-e-match-fuzzy.md](./fase-4-soft-delete-e-match-fuzzy.md) | Soft-delete em `test`/`question`, `fingerprint.py` por regex, `ExamSimilarityService` fuzzy e clonagem instantânea | [ ] Pendente |
+| **Fase 4** | [fase-4-soft-delete-e-match-fuzzy.md](./fase-4-soft-delete-e-match-fuzzy.md) | Soft-delete em `test`/`question`, `fingerprint.py` por regex, `ExamSimilarityService` fuzzy e clonagem instantânea | [x] Concluída |
 
 ## Como Utilizar esta Documentação
 

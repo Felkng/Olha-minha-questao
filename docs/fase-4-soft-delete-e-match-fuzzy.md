@@ -87,13 +87,13 @@ Integrado no endpoint `POST /inspect-pdf` do `pdfReaderWorker`.
 
 ## Checklist da Fase 4
 
-- [ ] Criar migration `V77__add_soft_delete_and_fingerprint_to_test_and_question.sql`.
-- [ ] Atualizar entidades `Test` e `Question` e migrar `TestService.delete` / repositórios para soft-delete (`deleted = false` nas queries ativas).
-- [ ] Criar `pdfReaderWorker/fingerprint.py` e integrá-lo ao `/inspect-pdf`.
-- [ ] Implementar `ExamSimilarityService.java` (match exato + fuzzy + clonagem segura de provas ativas, deletadas ou privadas).
-- [ ] Expor `POST /api/v1/tests/check-similar` e `POST /api/v1/tests/{sourceTestId}/clone` no `TestController`.
-- [ ] Integrar o card de prova similar + opção de forçar IA no Step 0 do `CreateTestWizardModal.tsx`.
-- [ ] Escrever testes unitários (`test_fingerprint.py`, `ExamSimilarityServiceTest`, atualização de `TestServiceTest`).
+- [x] Criar migration `V77__add_soft_delete_and_fingerprint_to_test_and_question.sql`.
+- [x] Atualizar entidades `Test` e `Question` e migrar `TestService.delete` / repositórios para soft-delete (`deleted = false` nas queries ativas).
+- [x] Criar `pdfReaderWorker/fingerprint.py` e integrá-lo ao `/inspect-pdf`.
+- [x] Implementar `ExamSimilarityService.java` (match exato + fuzzy + clonagem segura de provas ativas, deletadas ou privadas).
+- [x] Expor `POST /api/v1/tests/check-similar` e `POST /api/v1/tests/{sourceTestId}/clone` no `TestController`.
+- [x] Integrar o card de prova similar + opção de forçar IA no Step 0 do `CreateTestWizardModal.tsx`.
+- [x] Escrever testes unitários (`test_fingerprint.py`, `ExamSimilarityServiceTest`).
 
 ## Critérios de Aceite
 
