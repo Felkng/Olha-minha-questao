@@ -41,20 +41,33 @@ import EditIcon from '@mui/icons-material/Edit';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import ImageIcon from '@mui/icons-material/Image';
-import { Area, Origin, TextualReference, AvailableProvaOption } from '../../types';
+import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
+import DescriptionIcon from '@mui/icons-material/Description';
+import {
+  Area,
+  Origin,
+  TextualReference,
+  AvailableProvaOption,
+  ParserStatus,
+  ExamImportJobDetail,
+  ParsedAnswerKeyResponse,
+  QuestionType,
+} from '../../types';
 import {
   getAreas,
   getOrigins,
   createTestWithQuestions,
-  parseExamPdf,
+  getParserStatus,
   parseAnswerKeyPdf,
 } from '../../services/api';
+import { useExamImport } from '../../context/ExamImportContext';
+import { AISparkleIcon } from '../common/AISparkleIcon';
 import { PALETTE_COLORS } from '../../theme/theme';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { CreateOriginModal } from './CreateOriginModal';
 import { CreateAreaModal } from './CreateAreaModal';
 import { sortQuestionsByIdentifier } from '../../utils/questionUtils';
-import { stripRichTextMarkup } from '../common/FormattedText';
+import { FormattedText, stripRichTextMarkup } from '../common/FormattedText';
 import { QuestionFormFields } from './QuestionFormFields';
 import {
   serializeAlternativesForApi,
@@ -66,6 +79,7 @@ interface CreateTestWizardModalProps {
   open: boolean;
   onClose: () => void;
   onCreated?: () => void;
+  initialJob?: ExamImportJobDetail | null;
 }
 
 interface QuestionAltForm {
@@ -79,10 +93,12 @@ interface QuestionForm {
   id: string; // temp unique client id
   identifier: string;
   originalIdentifier?: string;
+  questionType: QuestionType;
   section?: string;
   enunciado: string;
   images?: string[];
   textualReferenceIndex?: number | null;
+  textualReferenceIndices: number[];
   alternatives: QuestionAltForm[];
 }
 
@@ -97,7 +113,9 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
   open,
   onClose,
   onCreated,
+  initialJob = null,
 }) => {
+  const { enqueueJob, markJobCompleted } = useExamImport();
   // Wizard state
   const [activeStep, setActiveStep] = useState(0);
 
@@ -110,6 +128,7 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
   const [isPublic, setIsPublic] = useState<boolean>(true);
   const [creationMode, setCreationMode] = useState<'manual' | 'pdf'>('manual');
   const [examPdfFile, setExamPdfFile] = useState<File | null>(null);
+  const [step0AnswerKeyFile, setStep0AnswerKeyFile] = useState<File | null>(null);
 
   // Submodals for creating origin and area
   const [openCreateOrigin, setOpenCreateOrigin] = useState(false);
@@ -119,6 +138,12 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
   const [questions, setQuestions] = useState<QuestionForm[]>([]);
   const [parsingExam, setParsingExam] = useState(false);
   const [activeQuestionIndex, setActiveQuestionIndex] = useState<number | null>(null);
+  const [parserStatus, setParserStatus] = useState<ParserStatus | null>(null);
+  const [examExtractionInfo, setExamExtractionInfo] = useState<{
+    engine: 'ai' | 'legacy';
+    model?: string | null;
+    fallbackReason?: string | null;
+  } | null>(null);
 
   // Step 2: Answer key
   const [answerKeyPdfFile, setAnswerKeyPdfFile] = useState<File | null>(null);
@@ -126,6 +151,11 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
   const [matchedCount, setMatchedCount] = useState<number | null>(null);
   const [availableProvas, setAvailableProvas] = useState<AvailableProvaOption[]>([]);
   const [selectedProvaId, setSelectedProvaId] = useState<string>('');
+  const [answerKeyExtractionInfo, setAnswerKeyExtractionInfo] = useState<{
+    engine: 'ai' | 'legacy';
+    model?: string | null;
+    fallbackReason?: string | null;
+  } | null>(null);
 
   // Textual References state
   const [textualReferences, setTextualReferences] = useState<TextualReference[]>([]);
@@ -149,21 +179,176 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  const applyAnswerKeyResponseToQuestions = (
+    baseQuestions: QuestionForm[],
+    res: ParsedAnswerKeyResponse
+  ): { updated: QuestionForm[]; matches: number } => {
+    const answers = res.answers || [];
+    const ansMap: Record<string, string> = {};
+    answers.forEach((ans) => {
+      const iden = (ans.identifier || '').trim().toLowerCase();
+      if (iden) {
+        ansMap[iden] = ans.correctAlternative.toUpperCase();
+      }
+    });
+    const sectionAnswers = res.sectionAnswers || {};
+
+    let matches = 0;
+    const updated = baseQuestions.map((q) => {
+      const qIden = (q.identifier || '').trim().toLowerCase();
+      const origIden = (q.originalIdentifier || q.identifier || '').trim().toLowerCase();
+
+      let correctLetter: string | undefined = undefined;
+      if (q.section && Object.keys(sectionAnswers).length > 0) {
+        const qSecLower = q.section.toLowerCase();
+        for (const [secKey, sList] of Object.entries(sectionAnswers)) {
+          const secKeyLower = secKey.toLowerCase();
+          if (
+            secKeyLower === qSecLower ||
+            (qSecLower.includes('ingl') && secKeyLower.includes('ingl')) ||
+            (qSecLower.includes('espanh') && secKeyLower.includes('espanh')) ||
+            (qSecLower.includes('franc') && secKeyLower.includes('franc'))
+          ) {
+            const found = sList.find(
+              (item) =>
+                (item.identifier || '').trim().toLowerCase() === origIden ||
+                (item.identifier || '').trim().toLowerCase() === qIden
+            );
+            if (found) {
+              correctLetter = found.correctAlternative.toUpperCase();
+              break;
+            }
+          }
+        }
+      }
+      if (!correctLetter) {
+        correctLetter = ansMap[origIden] || ansMap[qIden];
+      }
+      if (correctLetter) {
+        matches++;
+        const isAnnulled = correctLetter === 'X' || correctLetter === 'ANULADA';
+        return {
+          ...q,
+          alternatives: q.alternatives.map((alt) => ({
+            ...alt,
+            isCorrect: isAnnulled ? true : alt.identifier.toUpperCase() === correctLetter,
+          })),
+        };
+      }
+      return q;
+    });
+    return { updated, matches };
+  };
+
   useEffect(() => {
     if (open) {
       loadOptions();
-      resetForm();
+      if (initialJob) {
+        resetForm();
+        setName(initialJob.testName || '');
+        setYear(initialJob.year || new Date().getFullYear());
+        setOriginId(initialJob.originId ?? '');
+        setAreaId(initialJob.areaId ?? '');
+        setDescription(initialJob.description || '');
+        setIsPublic(initialJob.isPublic ?? true);
+        setCreationMode('pdf');
+
+        const parsed = initialJob.partialResult;
+        setExamExtractionInfo({
+          engine: initialJob.extractionEngine === 'ai' ? 'ai' : 'legacy',
+          model: initialJob.extractionModel,
+          fallbackReason: initialJob.fallbackReason,
+        });
+        setTextualReferences(parsed?.textualReferences || []);
+
+        let formattedQuestions: QuestionForm[] = (parsed?.questions || []).map((pq, idx) => {
+          const qType: QuestionType = pq.questionType === 'DISCURSIVE' ? 'DISCURSIVE' : 'OBJECTIVE';
+          const refIndices: number[] = Array.isArray(pq.textualReferenceIndices)
+            ? pq.textualReferenceIndices.filter((n) => typeof n === 'number' && n >= 0)
+            : [];
+          if (
+            pq.textualReferenceIndex !== undefined &&
+            pq.textualReferenceIndex !== null &&
+            !refIndices.includes(pq.textualReferenceIndex)
+          ) {
+            refIndices.unshift(pq.textualReferenceIndex);
+          }
+          return {
+            id: `q_${Date.now()}_${idx}`,
+            identifier: pq.identifier || (qType === 'DISCURSIVE' ? 'Discursiva' : `${idx + 1}`),
+            originalIdentifier: pq.identifier || (qType === 'DISCURSIVE' ? 'Discursiva' : `${idx + 1}`),
+            questionType: qType,
+            section: pq.section,
+            enunciado: pq.enunciado || '',
+            images: pq.images || [],
+            textualReferenceIndex: refIndices.length > 0 ? refIndices[0] : null,
+            textualReferenceIndices: refIndices,
+            alternatives:
+              qType === 'DISCURSIVE'
+                ? []
+                : pq.alternatives && pq.alternatives.length > 0
+                  ? pq.alternatives.map((alt) => {
+                      const extractedImages: string[] = [];
+                      const cleanText = (alt.text || '')
+                        .replace(/!\[.*?\]\((data:image\/[^)]+|https?:\/\/[^)]+)\)/g, (_, url) => {
+                          extractedImages.push(url);
+                          return '';
+                        })
+                        .trim();
+                      const combinedImages = [...((alt as any).images || []), ...extractedImages];
+                      return {
+                        identifier: alt.identifier,
+                        text: cleanText,
+                        images: combinedImages,
+                        isCorrect: false,
+                      };
+                    })
+                  : [
+                      { identifier: 'A', text: '', images: [], isCorrect: false },
+                      { identifier: 'B', text: '', images: [], isCorrect: false },
+                      { identifier: 'C', text: '', images: [], isCorrect: false },
+                      { identifier: 'D', text: '', images: [], isCorrect: false },
+                      { identifier: 'E', text: '', images: [], isCorrect: false },
+                    ],
+          };
+        });
+
+        if (initialJob.answerKeyResult) {
+          const ak = initialJob.answerKeyResult;
+          setAnswerKeyExtractionInfo({
+            engine: ak.extractionEngine === 'ai' ? 'ai' : 'legacy',
+            model: ak.extractionModel,
+            fallbackReason: ak.fallbackReason,
+          });
+          setAvailableProvas(ak.availableProvas || []);
+          if (ak.selectedProva) {
+            setSelectedProvaId(ak.selectedProva);
+          } else if (ak.availableProvas && ak.availableProvas.length > 0) {
+            setSelectedProvaId(ak.availableProvas[0].id);
+          }
+          const applied = applyAnswerKeyResponseToQuestions(formattedQuestions, ak);
+          formattedQuestions = applied.updated;
+          setMatchedCount(applied.matches);
+        }
+
+        setQuestions(formattedQuestions);
+        setActiveStep(1);
+      } else {
+        resetForm();
+      }
     }
-  }, [open]);
+  }, [open, initialJob]);
 
   const loadOptions = async () => {
     try {
-      const [oList, aList] = await Promise.all([
+      const [oList, aList, status] = await Promise.all([
         getOrigins(),
         getAreas(),
+        getParserStatus(),
       ]);
       setOrigins(oList);
       setAreas(aList);
+      setParserStatus(status);
     } catch (err) {
       console.error('Erro ao carregar opções:', err);
     }
@@ -178,12 +363,15 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
     setDescription('');
     setCreationMode('manual');
     setExamPdfFile(null);
+    setStep0AnswerKeyFile(null);
     setQuestions([]);
     setTextualReferences([]);
     setAvailableProvas([]);
     setSelectedProvaId('');
     setAnswerKeyPdfFile(null);
     setMatchedCount(null);
+    setExamExtractionInfo(null);
+    setAnswerKeyExtractionInfo(null);
     setErrorMessage(null);
     setSubmitting(false);
   };
@@ -288,58 +476,27 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
     }
     setErrorMessage(null);
 
-    if (creationMode === 'pdf' && examPdfFile) {
+    if (creationMode === 'pdf') {
+      if (!examPdfFile) {
+        setErrorMessage('Selecione o arquivo PDF da prova para iniciar o processamento.');
+        return;
+      }
       setParsingExam(true);
       try {
-        const parsed = await parseExamPdf(examPdfFile);
-        const parsedQuestions = parsed.questions || [];
-        if (parsedQuestions.length === 0) {
-          setErrorMessage('Nenhuma questão pôde ser identificada no PDF. Verifique o arquivo ou prossiga manualmente.');
-          setParsingExam(false);
-          return;
-        }
-
-        setTextualReferences(parsed.textualReferences || []);
-
-        const formattedQuestions: QuestionForm[] = parsedQuestions.map((pq, idx) => ({
-          id: `q_${Date.now()}_${idx}`,
-          identifier: pq.identifier || `${idx + 1}`,
-          originalIdentifier: pq.identifier || `${idx + 1}`,
-          section: pq.section,
-          enunciado: pq.enunciado || '',
-          images: pq.images || [],
-          textualReferenceIndex: pq.textualReferenceIndex !== undefined && pq.textualReferenceIndex !== null ? pq.textualReferenceIndex : null,
-          alternatives: (pq.alternatives && pq.alternatives.length > 0)
-            ? pq.alternatives.map((alt) => {
-                const extractedImages: string[] = [];
-                const cleanText = (alt.text || '')
-                  .replace(/!\[.*?\]\((data:image\/[^)]+|https?:\/\/[^)]+)\)/g, (_, url) => {
-                    extractedImages.push(url);
-                    return '';
-                  })
-                  .trim();
-                const combinedImages = [...((alt as any).images || []), ...extractedImages];
-                return {
-                  identifier: alt.identifier,
-                  text: cleanText,
-                  images: combinedImages,
-                  isCorrect: false,
-                };
-              })
-            : [
-                { identifier: 'A', text: '', images: [], isCorrect: false },
-                { identifier: 'B', text: '', images: [], isCorrect: false },
-                { identifier: 'C', text: '', images: [], isCorrect: false },
-                { identifier: 'D', text: '', images: [], isCorrect: false },
-                { identifier: 'E', text: '', images: [], isCorrect: false },
-              ],
-        }));
-
-        setQuestions(formattedQuestions);
-        setActiveStep(1);
+        await enqueueJob({
+          examFile: examPdfFile,
+          answerKeyFile: step0AnswerKeyFile,
+          name: name.trim(),
+          year: Number(year),
+          originId: originId ? Number(originId) : null,
+          areaId: areaId ? Number(areaId) : null,
+          description: description.trim() || undefined,
+          isPublic,
+        });
+        onClose();
       } catch (err: any) {
-        console.error('Erro ao processar PDF da prova:', err);
-        setErrorMessage('Falha ao processar o PDF da prova. Verifique se o Worker está ativo e o formato do PDF é legível.');
+        console.error('Erro ao enfileirar PDF da prova:', err);
+        setErrorMessage('Não foi possível iniciar o processamento do PDF. Verifique o arquivo e tente novamente.');
       } finally {
         setParsingExam(false);
       }
@@ -358,8 +515,11 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
     const newQ: QuestionForm = {
       id: `q_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
       identifier: `${nextNum}`,
+      questionType: 'OBJECTIVE',
       enunciado: '',
       images: [],
+      textualReferenceIndex: null,
+      textualReferenceIndices: [],
       alternatives: [
         { identifier: 'A', text: '', images: [], isCorrect: false },
         { identifier: 'B', text: '', images: [], isCorrect: false },
@@ -367,6 +527,23 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
         { identifier: 'D', text: '', images: [], isCorrect: false },
         { identifier: 'E', text: '', images: [], isCorrect: false },
       ],
+    };
+    setQuestions((prev) => [...prev, newQ]);
+    setActiveQuestionIndex(questions.length);
+  };
+
+  const handleAddDiscursiveQuestion = () => {
+    const discursiveCount = questions.filter((q) => q.questionType === 'DISCURSIVE').length;
+    const newQ: QuestionForm = {
+      id: `q_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+      identifier: discursiveCount === 0 ? 'Discursiva' : `Discursiva ${discursiveCount + 1}`,
+      questionType: 'DISCURSIVE',
+      section: 'PROVA DISCURSIVA',
+      enunciado: '',
+      images: [],
+      textualReferenceIndex: null,
+      textualReferenceIndices: [],
+      alternatives: [],
     };
     setQuestions((prev) => [...prev, newQ]);
     setActiveQuestionIndex(questions.length);
@@ -385,9 +562,48 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
   };
 
   // Update question field
-  const handleUpdateQuestion = (index: number, field: 'identifier' | 'enunciado' | 'textualReferenceIndex', val: any) => {
+  const handleUpdateQuestion = (
+    index: number,
+    field: 'identifier' | 'enunciado' | 'textualReferenceIndex' | 'textualReferenceIndices' | 'questionType',
+    val: any
+  ) => {
     const updated = [...questions];
-    updated[index] = { ...updated[index], [field]: val };
+    const current = updated[index];
+    if (field === 'textualReferenceIndices') {
+      const list: number[] = Array.isArray(val) ? val : [];
+      updated[index] = {
+        ...current,
+        textualReferenceIndices: list,
+        textualReferenceIndex: list.length > 0 ? list[0] : null,
+      };
+    } else if (field === 'textualReferenceIndex') {
+      const idxVal = val !== null && val !== undefined && val !== '' ? Number(val) : null;
+      updated[index] = {
+        ...current,
+        textualReferenceIndex: idxVal,
+        textualReferenceIndices: idxVal !== null ? [idxVal] : [],
+      };
+    } else if (field === 'questionType') {
+      const nextType: QuestionType = val === 'DISCURSIVE' ? 'DISCURSIVE' : 'OBJECTIVE';
+      updated[index] = {
+        ...current,
+        questionType: nextType,
+        alternatives:
+          nextType === 'DISCURSIVE'
+            ? []
+            : current.alternatives.length >= 2
+              ? current.alternatives
+              : [
+                  { identifier: 'A', text: '', images: [], isCorrect: false },
+                  { identifier: 'B', text: '', images: [], isCorrect: false },
+                  { identifier: 'C', text: '', images: [], isCorrect: false },
+                  { identifier: 'D', text: '', images: [], isCorrect: false },
+                  { identifier: 'E', text: '', images: [], isCorrect: false },
+                ],
+      };
+    } else {
+      updated[index] = { ...current, [field]: val };
+    }
     setQuestions(updated);
   };
 
@@ -468,6 +684,11 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
     try {
       const targetProva = isNewFile ? undefined : (provaToSelect || selectedProvaId || undefined);
       const res = await parseAnswerKeyPdf(file, targetProva);
+      setAnswerKeyExtractionInfo({
+        engine: res.extractionEngine === 'ai' ? 'ai' : 'legacy',
+        model: res.extractionModel,
+        fallbackReason: res.fallbackReason,
+      });
       const answers = res.answers || [];
       const provas = res.availableProvas || [];
       setAvailableProvas(provas);
@@ -579,9 +800,10 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
       return;
     }
 
-    // Validate minimum alternatives
+    // Validate minimum alternatives (only for objective questions)
     for (let i = 0; i < questions.length; i++) {
-      if (questions[i].alternatives.length < 2) {
+      const isDiscursive = questions[i].questionType === 'DISCURSIVE';
+      if (!isDiscursive && questions[i].alternatives.length < 2) {
         setErrorMessage(`A questão ${questions[i].identifier || i + 1} deve conter no mínimo 2 alternativas.`);
         return;
       }
@@ -596,7 +818,7 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
 
     try {
       const sortedQuestions = sortQuestionsByIdentifier(questions);
-      await createTestWithQuestions({
+      const createdTest = await createTestWithQuestions({
         name: name.trim(),
         year: Number(year),
         originId: originId ? Number(originId) : null,
@@ -621,20 +843,31 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
             mediaUrl: ref.mediaUrl?.trim() || undefined,
           };
         }),
-        questions: sortedQuestions.map((q) => ({
-          identifier: q.identifier.trim(),
-          enunciado: q.enunciado.trim(),
-          images: q.images || [],
-          year: Number(year),
-          originId: originId ? Number(originId) : null,
-          areaId: areaId ? Number(areaId) : null,
-          textualReferenceIndex:
-            q.textualReferenceIndex !== undefined && q.textualReferenceIndex !== null
-              ? Number(q.textualReferenceIndex)
-              : null,
-          alternatives: serializeAlternativesForApi(q.alternatives),
-        })),
+        questions: sortedQuestions.map((q) => {
+          const isDiscursive = q.questionType === 'DISCURSIVE';
+          const refIndices = q.textualReferenceIndices && q.textualReferenceIndices.length > 0
+            ? q.textualReferenceIndices
+            : q.textualReferenceIndex !== undefined && q.textualReferenceIndex !== null
+              ? [Number(q.textualReferenceIndex)]
+              : [];
+          return {
+            identifier: q.identifier.trim(),
+            questionType: q.questionType || 'OBJECTIVE',
+            enunciado: q.enunciado.trim(),
+            images: q.images || [],
+            year: Number(year),
+            originId: originId ? Number(originId) : null,
+            areaId: areaId ? Number(areaId) : null,
+            textualReferenceIndex: refIndices.length > 0 ? refIndices[0] : null,
+            textualReferenceIndices: refIndices,
+            alternatives: isDiscursive ? [] : serializeAlternativesForApi(q.alternatives),
+          };
+        }),
       });
+
+      if (initialJob) {
+        await markJobCompleted(initialJob.id, createdTest?.id ?? null);
+      }
 
       onClose();
       if (onCreated) onCreated();
@@ -819,6 +1052,33 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
 
               {creationMode === 'pdf' && (
                 <Box sx={{ mt: 2, p: 2, border: '1px dashed #ccc', borderRadius: 2, textAlign: 'center' }}>
+                  {parserStatus && (
+                    <Box sx={{ mb: 1.5, display: 'flex', justifyContent: 'center' }}>
+                      {parserStatus.aiEnabled ? (
+                        <Chip
+                          icon={<AISparkleIcon fontSize="small" />}
+                          label="Leitura por IA ativa"
+                          size="small"
+                          sx={{
+                            fontWeight: 700,
+                            bgcolor: isDark ? 'rgba(139, 92, 246, 0.2)' : 'rgba(124, 58, 237, 0.1)',
+                            color: isDark ? '#c4b5fd' : '#6d28d9',
+                            border: '1px solid',
+                            borderColor: isDark ? 'rgba(167, 139, 250, 0.45)' : 'rgba(124, 58, 237, 0.3)',
+                            '& .MuiChip-icon': { color: 'inherit' },
+                          }}
+                        />
+                      ) : (
+                        <Chip
+                          icon={<DescriptionIcon fontSize="small" />}
+                          label="Leitor Clássico"
+                          size="small"
+                          variant="outlined"
+                          sx={{ fontWeight: 600 }}
+                        />
+                      )}
+                    </Box>
+                  )}
                   <input
                     type="file"
                     accept=".pdf"
@@ -843,19 +1103,118 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
                   </label>
                   {examPdfFile && (
                     <Typography variant="body2" color="primary" sx={{ fontWeight: 600 }}>
-                      Arquivo selecionado: {examPdfFile.name} ({(examPdfFile.size / 1024 / 1024).toFixed(2)} MB)
+                      Prova selecionada: {examPdfFile.name} ({(examPdfFile.size / 1024 / 1024).toFixed(2)} MB)
                     </Typography>
                   )}
+
+                  <Box sx={{ mt: 2, pt: 1.5, borderTop: '1px dashed', borderColor: 'divider' }}>
+                    <input
+                      type="file"
+                      accept=".pdf"
+                      id="step0-answer-key-pdf-upload"
+                      style={{ display: 'none' }}
+                      onChange={(e) => {
+                        if (e.target.files && e.target.files[0]) {
+                          setStep0AnswerKeyFile(e.target.files[0]);
+                        }
+                      }}
+                    />
+                    <label htmlFor="step0-answer-key-pdf-upload">
+                      <Button
+                        variant="text"
+                        component="span"
+                        startIcon={<UploadFileIcon />}
+                        size="small"
+                      >
+                        {step0AnswerKeyFile
+                          ? 'Alterar PDF do Gabarito (Opcional)'
+                          : 'Anexar PDF do Gabarito (Opcional)'}
+                      </Button>
+                    </label>
+                    {step0AnswerKeyFile && (
+                      <Stack direction="row" spacing={1} justifyContent="center" alignItems="center" sx={{ mt: 0.5 }}>
+                        <Typography variant="caption" color="success.main" sx={{ fontWeight: 600 }}>
+                          Gabarito selecionado: {step0AnswerKeyFile.name}
+                        </Typography>
+                        <Button
+                          size="small"
+                          color="inherit"
+                          onClick={() => setStep0AnswerKeyFile(null)}
+                          sx={{ minWidth: 0, p: 0.25, fontSize: '0.7rem' }}
+                        >
+                          Remover
+                        </Button>
+                      </Stack>
+                    )}
+                    <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.75 }}>
+                      O processamento acontece em segundo plano: você poderá acompanhar o progresso e as questões ao vivo pelo menu flutuante.
+                    </Typography>
+                  </Box>
                 </Box>
               )}
             </Paper>
 
             {parsingExam && (
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, p: 2, bgcolor: 'action.hover', borderRadius: 2 }}>
-                <CircularProgress size={24} />
-                <Typography variant="body2" color="text.secondary">
-                  Processando o PDF da prova e extraindo questões... Por favor, aguarde.
-                </Typography>
+              <Box
+                sx={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 2,
+                  p: 2,
+                  borderRadius: 2,
+                  border: '1.5px solid',
+                  borderColor: parserStatus?.aiEnabled
+                    ? isDark
+                      ? 'rgba(167, 139, 250, 0.5)'
+                      : 'rgba(124, 58, 237, 0.35)'
+                    : 'divider',
+                  bgcolor: parserStatus?.aiEnabled
+                    ? isDark
+                      ? 'rgba(139, 92, 246, 0.14)'
+                      : 'rgba(124, 58, 237, 0.06)'
+                    : 'action.hover',
+                }}
+              >
+                <CircularProgress
+                  size={24}
+                  sx={
+                    parserStatus?.aiEnabled
+                      ? { color: isDark ? '#c4b5fd' : '#7c3aed' }
+                      : undefined
+                  }
+                />
+                <Box>
+                  <Stack direction="row" spacing={0.75} alignItems="center">
+                    {parserStatus?.aiEnabled ? (
+                      <AutoAwesomeIcon
+                        fontSize="small"
+                        sx={{ color: isDark ? '#c4b5fd' : '#7c3aed' }}
+                      />
+                    ) : (
+                      <DescriptionIcon fontSize="small" color="action" />
+                    )}
+                    <Typography
+                      variant="body2"
+                      sx={{
+                        fontWeight: 700,
+                        color: parserStatus?.aiEnabled
+                          ? isDark
+                            ? '#ddd6fe'
+                            : '#5b21b6'
+                          : 'text.primary',
+                      }}
+                    >
+                      {parserStatus?.aiEnabled
+                        ? 'Analisando a prova com IA...'
+                        : 'Processando o PDF no leitor clássico...'}
+                    </Typography>
+                  </Stack>
+                  <Typography variant="caption" color="text.secondary">
+                    {parserStatus?.aiEnabled
+                      ? 'Identificando questões, tabelas, blocos de código, símbolos lógicos e recortando figuras.'
+                      : 'Extraindo texto e estrutura da prova pelo modo tradicional. Por favor, aguarde.'}
+                  </Typography>
+                </Box>
               </Box>
             )}
           </Stack>
@@ -864,6 +1223,32 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
         {/* STEP 1: QUESTÕES */}
         {activeStep === 1 && (
           <Stack spacing={2} sx={{ minWidth: 0, width: '100%' }}>
+            {examExtractionInfo && (
+              examExtractionInfo.engine === 'ai' ? (
+                <Alert
+                  severity="info"
+                  icon={<AutoAwesomeIcon fontSize="small" />}
+                  sx={{
+                    py: 0.5,
+                    bgcolor: isDark ? 'rgba(139, 92, 246, 0.14)' : 'rgba(124, 58, 237, 0.08)',
+                    color: isDark ? '#ddd6fe' : '#5b21b6',
+                    border: '1px solid',
+                    borderColor: isDark ? 'rgba(167, 139, 250, 0.4)' : 'rgba(124, 58, 237, 0.25)',
+                    '& .MuiAlert-icon': { color: isDark ? '#c4b5fd' : '#7c3aed' },
+                  }}
+                >
+                  Prova analisada com <strong>IA</strong>.
+                </Alert>
+              ) : examExtractionInfo.fallbackReason ? (
+                <Alert severity="warning" sx={{ py: 0.5 }}>
+                  <strong>Leitor Clássico utilizado:</strong> a leitura por IA não estava disponível neste envio, então utilizamos o formato clássico.
+                </Alert>
+              ) : (
+                <Alert severity="info" icon={<DescriptionIcon fontSize="small" />} sx={{ py: 0.5 }}>
+                  Prova extraída no <strong>Leitor Clássico</strong>.
+                </Alert>
+              )
+            )}
             {duplicates.length > 0 && (
               <Paper
                 elevation={0}
@@ -1084,7 +1469,7 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
                                 ref.caption ? `Legenda: ${ref.caption}` : null,
                               ]
                                 .filter(Boolean)
-                                .join(' • ') || (ref.content ? ref.content.substring(0, 80) + '...' : 'Sem conteúdo adicional')}
+                                .join(' • ') || (ref.content ? stripRichTextMarkup(ref.content).substring(0, 80) + '...' : 'Sem conteúdo adicional')}
                             </Typography>
                           </Box>
 
@@ -1115,12 +1500,14 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
                                   setTextualReferences(updated);
                                   setQuestions((prev) =>
                                     prev.map((q) => {
-                                      if (q.textualReferenceIndex === rIdx) {
-                                        return { ...q, textualReferenceIndex: null };
-                                      } else if (q.textualReferenceIndex !== undefined && q.textualReferenceIndex !== null && q.textualReferenceIndex > rIdx) {
-                                        return { ...q, textualReferenceIndex: q.textualReferenceIndex - 1 };
-                                      }
-                                      return q;
+                                      const nextIndices = (q.textualReferenceIndices || [])
+                                        .filter((idx) => idx !== rIdx)
+                                        .map((idx) => (idx > rIdx ? idx - 1 : idx));
+                                      return {
+                                        ...q,
+                                        textualReferenceIndices: nextIndices,
+                                        textualReferenceIndex: nextIndices.length > 0 ? nextIndices[0] : null,
+                                      };
                                     })
                                   );
                                 }}
@@ -1146,10 +1533,8 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
                         )}
 
                         {ref.content && (
-                          <Paper variant="outlined" sx={{ p: 2, bgcolor: isDark ? 'rgba(0,0,0,0.2)' : '#fff', borderRadius: 1.5, maxHeight: 300, overflowY: 'auto', wordBreak: 'break-word' }}>
-                            <Typography variant="body2" sx={{ whiteSpace: 'pre-line', lineHeight: 1.7, wordBreak: 'break-word' }}>
-                              {ref.content}
-                            </Typography>
+                          <Paper variant="outlined" sx={{ p: 2, bgcolor: isDark ? 'rgba(0,0,0,0.2)' : '#fff', borderRadius: 1.5, maxHeight: 360, overflowY: 'auto', wordBreak: 'break-word' }}>
+                            <FormattedText text={ref.content} fontSize="0.92rem" lineHeight={1.65} />
                           </Paper>
                         )}
 
@@ -1186,18 +1571,29 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
               )}
             </Paper>
 
-            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
               <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
                 Questões da Prova ({questions.length})
               </Typography>
-              <Button
-                variant="outlined"
-                size="small"
-                startIcon={<AddIcon />}
-                onClick={handleAddManualQuestion}
-              >
-                Adicionar Questão
-              </Button>
+              <Stack direction="row" spacing={1}>
+                <Button
+                  variant="outlined"
+                  size="small"
+                  color="secondary"
+                  startIcon={<AddIcon />}
+                  onClick={handleAddDiscursiveQuestion}
+                >
+                  Adicionar Discursiva
+                </Button>
+                <Button
+                  variant="outlined"
+                  size="small"
+                  startIcon={<AddIcon />}
+                  onClick={handleAddManualQuestion}
+                >
+                  Adicionar Objetiva
+                </Button>
+              </Stack>
             </Box>
 
             {(filterOnlyDuplicates
@@ -1322,25 +1718,35 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
                         {q.enunciado ? stripRichTextMarkup(q.enunciado).substring(0, 100) + '...' : 'Questão sem enunciado'}
                       </Typography>
 
-                      {/* Quick Textual Reference Selector in Header */}
+                      {q.questionType === 'DISCURSIVE' && (
+                        <Chip
+                          label="Discursiva"
+                          size="small"
+                          color="secondary"
+                          sx={{ height: 22, fontSize: '0.72rem', fontWeight: 700, flexShrink: 0 }}
+                        />
+                      )}
+
+                      {/* Quick Textual Reference Multi-Selector in Header */}
                       {textualReferences.length > 0 && (
                         <Box
                           onClick={(e) => e.stopPropagation()}
                           sx={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 0.5 }}
                         >
-                          <FormControl size="small" sx={{ minWidth: 140, maxWidth: 200 }}>
+                          <FormControl size="small" sx={{ minWidth: 145, maxWidth: 220 }}>
                             <Select
-                              value={q.textualReferenceIndex !== undefined && q.textualReferenceIndex !== null ? q.textualReferenceIndex : ''}
+                              multiple
+                              value={q.textualReferenceIndices || []}
                               displayEmpty
                               size="small"
                               sx={{
                                 height: 30,
                                 fontSize: '0.78rem',
                                 borderRadius: '8px',
-                                bgcolor: q.textualReferenceIndex != null
+                                bgcolor: (q.textualReferenceIndices?.length || 0) > 0
                                   ? (isDark ? 'rgba(217, 183, 99, 0.15)' : 'rgba(217, 183, 99, 0.2)')
                                   : 'action.hover',
-                                fontWeight: q.textualReferenceIndex != null ? 700 : 500,
+                                fontWeight: (q.textualReferenceIndices?.length || 0) > 0 ? 700 : 500,
                                 '& .MuiSelect-select': {
                                   py: 0.5,
                                   pr: '24px !important',
@@ -1350,25 +1756,37 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
                                 },
                               }}
                               onChange={(e) => {
-                                const val = e.target.value;
-                                handleUpdateQuestion(qIndex, 'textualReferenceIndex', val === '' ? null : Number(val));
+                                const raw = e.target.value;
+                                const list = (Array.isArray(raw) ? raw : [raw])
+                                  .filter((v) => v !== '' && v !== null && v !== undefined)
+                                  .map(Number);
+                                handleUpdateQuestion(qIndex, 'textualReferenceIndices', list);
                               }}
                               renderValue={(selected) => {
-                                if (typeof selected !== 'number') {
+                                const arr = Array.isArray(selected) ? selected : [];
+                                if (arr.length === 0) {
                                   return (
                                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, color: 'text.secondary' }}>
                                       <MenuBookIcon sx={{ fontSize: '0.95rem' }} />
-                                      <span style={{ fontSize: '0.75rem' }}>+ Texto</span>
+                                      <span style={{ fontSize: '0.75rem' }}>+ Textos</span>
                                     </Box>
                                   );
                                 }
-                                const ref = textualReferences[selected];
+                                if (arr.length === 1) {
+                                  const ref = textualReferences[arr[0]];
+                                  return (
+                                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, color: PALETTE_COLORS.primary }}>
+                                      <MenuBookIcon sx={{ fontSize: '0.95rem' }} />
+                                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 120 }}>
+                                        {ref?.title || ref?.subtitle || `Texto ${arr[0] + 1}`}
+                                      </span>
+                                    </Box>
+                                  );
+                                }
                                 return (
                                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, color: PALETTE_COLORS.primary }}>
                                     <MenuBookIcon sx={{ fontSize: '0.95rem' }} />
-                                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 120 }}>
-                                      {ref?.title || ref?.subtitle || `Texto ${Number(selected) + 1}`}
-                                    </span>
+                                    <span>{arr.length} textos</span>
                                   </Box>
                                 );
                               }}
@@ -1409,7 +1827,27 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
                     </Box>
                   </AccordionSummary>
                   <AccordionDetails>
+                    <Box sx={{ mb: 2, display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
+                      <FormControl size="small" sx={{ minWidth: 190 }}>
+                        <InputLabel>Tipo da Questão</InputLabel>
+                        <Select
+                          value={q.questionType || 'OBJECTIVE'}
+                          label="Tipo da Questão"
+                          onChange={(e) => handleUpdateQuestion(qIndex, 'questionType', e.target.value)}
+                        >
+                          <MenuItem value="OBJECTIVE">Objetiva (Alternativas)</MenuItem>
+                          <MenuItem value="DISCURSIVE">Discursiva (Sem alternativas)</MenuItem>
+                        </Select>
+                      </FormControl>
+                      {q.questionType === 'DISCURSIVE' && (
+                        <Typography variant="caption" color="text.secondary">
+                          Questões discursivas não precisam de alternativas ou gabarito objetivo.
+                        </Typography>
+                      )}
+                    </Box>
+
                     <QuestionFormFields
+                      hideAlternatives={q.questionType === 'DISCURSIVE'}
                       identifier={q.identifier}
                       onIdentifierChange={(val) => handleUpdateQuestion(qIndex, 'identifier', val)}
                       identifierError={isDuplicate}
@@ -1467,6 +1905,10 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
                       onTextualReferenceChange={(val) =>
                         handleUpdateQuestion(qIndex, 'textualReferenceIndex', val)
                       }
+                      textualReferenceValues={q.textualReferenceIndices || []}
+                      onTextualReferencesChange={(vals) =>
+                        handleUpdateQuestion(qIndex, 'textualReferenceIndices', vals)
+                      }
                       showMetadata={false}
                     />
                   </AccordionDetails>
@@ -1520,9 +1962,36 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
                 </label>
                 {parsingAnswerKey && (
                   <Stack direction="row" spacing={1} alignItems="center">
-                    <CircularProgress size={18} />
-                    <Typography variant="caption" color="text.secondary">
-                      Extraindo respostas...
+                    <CircularProgress
+                      size={18}
+                      sx={
+                        parserStatus?.aiEnabled
+                          ? { color: isDark ? '#c4b5fd' : '#7c3aed' }
+                          : undefined
+                      }
+                    />
+                    {parserStatus?.aiEnabled ? (
+                      <AutoAwesomeIcon
+                        fontSize="small"
+                        sx={{ color: isDark ? '#c4b5fd' : '#7c3aed' }}
+                      />
+                    ) : (
+                      <DescriptionIcon fontSize="small" color="action" />
+                    )}
+                    <Typography
+                      variant="caption"
+                      sx={{
+                        fontWeight: 600,
+                        color: parserStatus?.aiEnabled
+                          ? isDark
+                            ? '#ddd6fe'
+                            : '#5b21b6'
+                          : 'text.secondary',
+                      }}
+                    >
+                      {parserStatus?.aiEnabled
+                        ? 'Analisando gabarito com IA...'
+                        : 'Extraindo respostas no leitor clássico...'}
                     </Typography>
                   </Stack>
                 )}
@@ -1531,7 +2000,40 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
                     {matchedCount} questões associadas ao gabarito!
                   </Alert>
                 )}
+                {answerKeyExtractionInfo && !parsingAnswerKey && (
+                  answerKeyExtractionInfo.engine === 'ai' ? (
+                    <Chip
+                      icon={<AutoAwesomeIcon fontSize="small" />}
+                      label="Gabarito lido com IA"
+                      size="small"
+                      sx={{
+                        fontWeight: 700,
+                        bgcolor: isDark ? 'rgba(139, 92, 246, 0.2)' : 'rgba(124, 58, 237, 0.1)',
+                        color: isDark ? '#c4b5fd' : '#6d28d9',
+                        '& .MuiChip-icon': { color: 'inherit' },
+                      }}
+                    />
+                  ) : (
+                    <Chip
+                      icon={<DescriptionIcon fontSize="small" />}
+                      label={
+                        answerKeyExtractionInfo.fallbackReason
+                          ? 'Gabarito via Leitor Clássico (automático)'
+                          : 'Gabarito via Leitor Clássico'
+                      }
+                      color={answerKeyExtractionInfo.fallbackReason ? 'warning' : 'default'}
+                      size="small"
+                      variant="outlined"
+                    />
+                  )
+                )}
               </Stack>
+
+              {answerKeyExtractionInfo?.engine === 'legacy' && answerKeyExtractionInfo.fallbackReason && !parsingAnswerKey && (
+                <Alert severity="warning" sx={{ mt: 1.5, py: 0.5 }}>
+                  <strong>Leitor Clássico utilizado no gabarito:</strong> a leitura por IA não estava disponível neste envio, então utilizamos o formato clássico.
+                </Alert>
+              )}
 
               {availableProvas.length > 0 && (
                 <Box sx={{ mt: 2 }}>
@@ -1742,16 +2244,26 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
                           />
                         ) : null;
                       })()}
-                      {q.textualReferenceIndex !== undefined && q.textualReferenceIndex !== null && textualReferences[q.textualReferenceIndex] && (
-                        <Chip
-                          icon={<MenuBookIcon fontSize="small" />}
-                          label={textualReferences[q.textualReferenceIndex].title || 'Texto'}
-                          size="small"
-                          variant="outlined"
-                          color="primary"
-                        />
+                      {(q.textualReferenceIndices || []).map((rIdx) =>
+                        textualReferences[rIdx] ? (
+                          <Chip
+                            key={rIdx}
+                            icon={<MenuBookIcon fontSize="small" />}
+                            label={textualReferences[rIdx].title || `Texto ${rIdx + 1}`}
+                            size="small"
+                            variant="outlined"
+                            color="primary"
+                          />
+                        ) : null
                       )}
-                      {isAnnulled ? (
+                      {q.questionType === 'DISCURSIVE' ? (
+                        <Chip
+                          label="Discursiva"
+                          size="small"
+                          color="secondary"
+                          sx={{ fontWeight: 700 }}
+                        />
+                      ) : isAnnulled ? (
                         <Chip
                           label="Anulada"
                           size="small"
@@ -1806,10 +2318,17 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
                   setActiveStep(3);
                 }
               }}
-              disabled={parsingExam || (activeStep === 0 && (!name.trim() || !year))}
+              disabled={
+                parsingExam ||
+                (activeStep === 0 && (!name.trim() || !year || (creationMode === 'pdf' && !examPdfFile)))
+              }
               sx={{ fontWeight: 700, backgroundColor: PALETTE_COLORS.primary }}
             >
-              {parsingExam ? 'Processando PDF...' : 'Próximo'}
+              {parsingExam
+                ? 'Enviando para fila...'
+                : activeStep === 0 && creationMode === 'pdf'
+                  ? 'Iniciar Processamento'
+                  : 'Próximo'}
             </Button>
           ) : (
             <Button

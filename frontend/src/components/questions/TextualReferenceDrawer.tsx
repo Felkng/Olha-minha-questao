@@ -20,6 +20,7 @@ import { TextualReference } from '../../types';
 import { PALETTE_COLORS } from '../../theme/theme';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { FormattedText, flattenRichTextLeaves, RichTextLeaf } from '../common/FormattedText';
+import { ZoomableImage } from '../common/ZoomableImage';
 
 export interface TextAnnotation {
   id: string;
@@ -191,7 +192,10 @@ export const TextualReferenceDrawer: React.FC<TextualReferenceDrawerProps> = ({
     const rawContent = reference?.content || '';
     if (!rawContent) return null;
 
-    const hasBlockStructures = rawContent.includes('```') || /\n\s*\|.+\|\s*\n/.test(rawContent);
+    const hasBlockStructures =
+      rawContent.includes('```') ||
+      /\n\s*\|.+\|\s*\n/.test(rawContent) ||
+      /!\s*\[[^\]]*\]\((?:data:image\/|https?:\/\/|\/)/.test(rawContent);
     if (annotations.length === 0 && hasBlockStructures) {
       return (
         <FormattedText
@@ -539,6 +543,16 @@ export const TextualReferenceDrawer: React.FC<TextualReferenceDrawerProps> = ({
           }}
         >
           {renderedText}
+          {reference.mediaUrl &&
+            !(reference.content || '').includes(reference.mediaUrl) && (
+              <Box sx={{ mt: renderedText ? 2 : 0, display: 'flex', justifyContent: 'center' }}>
+                <ZoomableImage
+                  src={reference.mediaUrl}
+                  alt={reference.title || 'Imagem do texto de apoio'}
+                  maxHeight={420}
+                />
+              </Box>
+            )}
         </Box>
 
         {/* Reference Footer: Author & Source */}

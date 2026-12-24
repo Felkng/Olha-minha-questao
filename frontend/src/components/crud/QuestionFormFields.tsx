@@ -27,6 +27,7 @@ import CloseIcon from '@mui/icons-material/Close';
 import { Area, Origin, Subject, Test } from '../../types';
 import { PALETTE_COLORS } from '../../theme/theme';
 import { ZoomableImage } from '../common/ZoomableImage';
+import { FormattedText } from '../common/FormattedText';
 import {
   FormAlternative,
   extractImagesFromDataTransfer,
@@ -71,6 +72,7 @@ export interface QuestionFormFieldsProps {
   onImagesChange: (updater: string[] | ((prev: string[]) => string[])) => void;
 
   // Alternativas
+  hideAlternatives?: boolean;
   alternatives: FormAlternative[];
   onAlternativesChange: (updater: FormAlternative[] | ((prev: FormAlternative[]) => FormAlternative[])) => void;
 
@@ -85,6 +87,8 @@ export interface QuestionFormFieldsProps {
   textualReferences?: { id?: number; title?: string; content?: string }[];
   textualReferenceValue?: number | string | null;
   onTextualReferenceChange?: (val: number | null) => void;
+  textualReferenceValues?: number[];
+  onTextualReferencesChange?: (vals: number[]) => void;
 
   // Metadados adicionais
   metadata?: QuestionMetadataProps;
@@ -105,6 +109,7 @@ export const QuestionFormFields: React.FC<QuestionFormFieldsProps> = ({
   images = [],
   onImagesChange,
 
+  hideAlternatives = false,
   alternatives = [],
   onAlternativesChange,
 
@@ -118,6 +123,8 @@ export const QuestionFormFields: React.FC<QuestionFormFieldsProps> = ({
   textualReferences = [],
   textualReferenceValue = null,
   onTextualReferenceChange,
+  textualReferenceValues,
+  onTextualReferencesChange,
 
   metadata,
   showMetadata = false,
@@ -570,56 +577,127 @@ export const QuestionFormFields: React.FC<QuestionFormFieldsProps> = ({
       </Box>
 
       {/* 5. REFERÊNCIA TEXTUAL (se houver opções fornecidas) */}
-      {textualReferences && textualReferences.length > 0 && onTextualReferenceChange && (
+      {textualReferences && textualReferences.length > 0 && (onTextualReferencesChange || onTextualReferenceChange) && (
         <Box sx={{ mt: 0.5, mb: 0.5 }}>
-          <FormControl fullWidth size="small">
-            <InputLabel>Texto de Apoio / Referência Textual (Opcional)</InputLabel>
-            <Select
-              value={textualReferenceValue !== undefined && textualReferenceValue !== null ? textualReferenceValue : ''}
-              label="Texto de Apoio / Referência Textual (Opcional)"
-              onChange={(e) => {
-                const val = e.target.value;
-                onTextualReferenceChange(val === '' ? null : Number(val));
-              }}
-            >
-              <MenuItem value="">
-                <em>Nenhum texto de apoio</em>
-              </MenuItem>
-              {textualReferences.map((ref, rIdx) => (
-                <MenuItem key={ref.id || rIdx} value={ref.id !== undefined ? ref.id : rIdx}>
-                  {ref.title || `Texto ${rIdx + 1}`}
-                </MenuItem>
-              ))}
-            </Select>
-          </FormControl>
-          {textualReferenceValue !== null && textualReferenceValue !== undefined && textualReferences[Number(textualReferenceValue)] && (
-            <Paper variant="outlined" sx={{ p: 1.5, mt: 1, bgcolor: 'action.hover', borderRadius: 1.5 }}>
-              <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 0.5 }}>
-                <MenuBookIcon fontSize="small" color="primary" />
-                <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-                  {textualReferences[Number(textualReferenceValue)].title || `Texto ${Number(textualReferenceValue) + 1}`}
-                </Typography>
-              </Stack>
-              {textualReferences[Number(textualReferenceValue)].content && (
-                <Typography
-                  variant="caption"
-                  color="text.secondary"
-                  sx={{
-                    display: '-webkit-box',
-                    WebkitLineClamp: 2,
-                    WebkitBoxOrient: 'vertical',
-                    overflow: 'hidden',
+          {onTextualReferencesChange ? (
+            <>
+              <FormControl fullWidth size="small">
+                <InputLabel>Textos de Apoio / Referências Textuais (Opcional)</InputLabel>
+                <Select
+                  multiple
+                  value={textualReferenceValues || []}
+                  label="Textos de Apoio / Referências Textuais (Opcional)"
+                  onChange={(e) => {
+                    const raw = e.target.value;
+                    const list = (Array.isArray(raw) ? raw : [raw])
+                      .filter((v) => v !== '' && v !== null && v !== undefined)
+                      .map(Number);
+                    onTextualReferencesChange(list);
+                  }}
+                  renderValue={(selected) => {
+                    const arr = Array.isArray(selected) ? selected : [];
+                    if (arr.length === 0) return <em>Nenhum texto de apoio</em>;
+                    return (
+                      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
+                        {arr.map((val) => {
+                          const ref = textualReferences.find((r, idx) => (r.id !== undefined ? r.id : idx) === val) || textualReferences[val];
+                          return (
+                            <Chip
+                              key={val}
+                              size="small"
+                              icon={<MenuBookIcon sx={{ fontSize: '0.85rem !important' }} />}
+                              label={ref?.title || `Texto ${val + 1}`}
+                              sx={{ height: 22 }}
+                            />
+                          );
+                        })}
+                      </Box>
+                    );
                   }}
                 >
-                  {textualReferences[Number(textualReferenceValue)].content}
-                </Typography>
+                  {textualReferences.map((ref, rIdx) => {
+                    const itemVal = ref.id !== undefined ? ref.id : rIdx;
+                    return (
+                      <MenuItem key={itemVal} value={itemVal}>
+                        {ref.title || `Texto ${rIdx + 1}`}
+                      </MenuItem>
+                    );
+                  })}
+                </Select>
+              </FormControl>
+
+              {(textualReferenceValues || []).length > 0 && (
+                <Stack spacing={1} sx={{ mt: 1 }}>
+                  {(textualReferenceValues || []).map((val) => {
+                    const ref = textualReferences.find((r, idx) => (r.id !== undefined ? r.id : idx) === val) || textualReferences[val];
+                    if (!ref) return null;
+                    return (
+                      <Paper key={val} variant="outlined" sx={{ p: 1.5, bgcolor: 'action.hover', borderRadius: 1.5 }}>
+                        <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 0.75 }}>
+                          <MenuBookIcon fontSize="small" color="primary" />
+                          <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+                            {ref.title || `Texto ${val + 1}`}
+                          </Typography>
+                        </Stack>
+                        {ref.content && (
+                          <Box sx={{ maxHeight: 240, overflowY: 'auto' }}>
+                            <FormattedText text={ref.content} fontSize="0.85rem" lineHeight={1.55} />
+                          </Box>
+                        )}
+                      </Paper>
+                    );
+                  })}
+                </Stack>
               )}
-            </Paper>
+            </>
+          ) : (
+            <>
+              <FormControl fullWidth size="small">
+                <InputLabel>Texto de Apoio / Referência Textual (Opcional)</InputLabel>
+                <Select
+                  value={textualReferenceValue !== undefined && textualReferenceValue !== null ? textualReferenceValue : ''}
+                  label="Texto de Apoio / Referência Textual (Opcional)"
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    onTextualReferenceChange!(val === '' ? null : Number(val));
+                  }}
+                >
+                  <MenuItem value="">
+                    <em>Nenhum texto de apoio</em>
+                  </MenuItem>
+                  {textualReferences.map((ref, rIdx) => (
+                    <MenuItem key={ref.id || rIdx} value={ref.id !== undefined ? ref.id : rIdx}>
+                      {ref.title || `Texto ${rIdx + 1}`}
+                    </MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+              {textualReferenceValue !== null && textualReferenceValue !== undefined && textualReferences[Number(textualReferenceValue)] && (
+                <Paper variant="outlined" sx={{ p: 1.5, mt: 1, bgcolor: 'action.hover', borderRadius: 1.5 }}>
+                  <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 0.75 }}>
+                    <MenuBookIcon fontSize="small" color="primary" />
+                    <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+                      {textualReferences[Number(textualReferenceValue)].title || `Texto ${Number(textualReferenceValue) + 1}`}
+                    </Typography>
+                  </Stack>
+                  {textualReferences[Number(textualReferenceValue)].content && (
+                    <Box sx={{ maxHeight: 240, overflowY: 'auto' }}>
+                      <FormattedText
+                        text={textualReferences[Number(textualReferenceValue)].content || ''}
+                        fontSize="0.85rem"
+                        lineHeight={1.55}
+                      />
+                    </Box>
+                  )}
+                </Paper>
+              )}
+            </>
           )}
         </Box>
       )}
 
       {/* 6. SEÇÃO DE ALTERNATIVAS DA QUESTÃO */}
+      {!hideAlternatives && (
       <Box>
         <Typography variant="subtitle2" sx={{ fontWeight: 800, mb: 1 }}>
           ALTERNATIVAS DA QUESTÃO{' '}
@@ -821,6 +899,7 @@ export const QuestionFormFields: React.FC<QuestionFormFieldsProps> = ({
           Adicionar Alternativa
         </Button>
       </Box>
+      )}
     </Stack>
   );
 };

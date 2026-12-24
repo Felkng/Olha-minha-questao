@@ -465,6 +465,23 @@ export const createTestWithQuestions = async (
   return response.data;
 };
 
+export const getParserStatus = async (): Promise<import('../types').ParserStatus> => {
+  try {
+    const response = await apiClient.get<import('../types').ParserStatus>('/tests/parser-status', {
+      timeout: 5000,
+    });
+    return response.data;
+  } catch {
+    return {
+      status: 'unavailable',
+      extractionMode: 'legacy',
+      aiEnabled: false,
+      model: null,
+      workerAvailable: false,
+    };
+  }
+};
+
 export const parseExamPdf = async (file: File): Promise<ParsedExamResponse> => {
   const formData = new FormData();
   formData.append('file', file);
@@ -479,6 +496,9 @@ export const parseExamPdf = async (file: File): Promise<ParsedExamResponse> => {
     textualReferences: Array.isArray(response.data?.textualReferences) ? response.data.textualReferences : [],
     detectedTitle: response.data?.detectedTitle,
     duplicateGroups: Array.isArray(response.data?.duplicateGroups) ? response.data.duplicateGroups : [],
+    extractionEngine: response.data?.extractionEngine,
+    extractionModel: response.data?.extractionModel,
+    fallbackReason: response.data?.fallbackReason,
   };
 };
 
@@ -500,7 +520,99 @@ export const parseAnswerKeyPdf = async (file: File, provaName?: string): Promise
     availableProvas: Array.isArray(response.data?.availableProvas) ? response.data.availableProvas : [],
     selectedProva: response.data?.selectedProva,
     sectionAnswers: response.data?.sectionAnswers || undefined,
+    extractionEngine: response.data?.extractionEngine,
+    extractionModel: response.data?.extractionModel,
+    fallbackReason: response.data?.fallbackReason,
   };
+};
+
+export interface EnqueueExamImportPayload {
+  examFile: File;
+  answerKeyFile?: File | null;
+  name: string;
+  year: number;
+  originId?: number | null;
+  areaId?: number | null;
+  description?: string;
+  isPublic?: boolean;
+  priority?: number;
+}
+
+export const enqueueExamImportJob = async (
+  payload: EnqueueExamImportPayload
+): Promise<import('../types').ExamImportJobSummary> => {
+  const formData = new FormData();
+  formData.append('examFile', payload.examFile);
+  if (payload.answerKeyFile) {
+    formData.append('answerKeyFile', payload.answerKeyFile);
+  }
+  formData.append('name', payload.name);
+  formData.append('year', String(payload.year));
+  if (payload.originId !== undefined && payload.originId !== null) {
+    formData.append('originId', String(payload.originId));
+  }
+  if (payload.areaId !== undefined && payload.areaId !== null) {
+    formData.append('areaId', String(payload.areaId));
+  }
+  if (payload.description) {
+    formData.append('description', payload.description);
+  }
+  if (payload.isPublic !== undefined) {
+    formData.append('isPublic', String(payload.isPublic));
+  }
+  if (payload.priority !== undefined) {
+    formData.append('priority', String(payload.priority));
+  }
+
+  const response = await apiClient.post<import('../types').ExamImportJobSummary>(
+    '/tests/import-jobs',
+    formData,
+    {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+      timeout: 60000,
+    }
+  );
+  return response.data;
+};
+
+export const getMyExamImportJobs = async (): Promise<import('../types').ExamImportJobSummary[]> => {
+  const response = await apiClient.get<import('../types').ExamImportJobSummary[]>('/tests/import-jobs/my');
+  return Array.isArray(response.data) ? response.data : [];
+};
+
+export const getExamImportJobDetail = async (
+  jobId: number
+): Promise<import('../types').ExamImportJobDetail> => {
+  const response = await apiClient.get<import('../types').ExamImportJobDetail>(`/tests/import-jobs/${jobId}`);
+  return response.data;
+};
+
+export const updateExamImportJobPriority = async (
+  jobId: number,
+  priority: number
+): Promise<import('../types').ExamImportJobSummary> => {
+  const response = await apiClient.patch<import('../types').ExamImportJobSummary>(
+    `/tests/import-jobs/${jobId}/priority`,
+    { priority }
+  );
+  return response.data;
+};
+
+export const completeExamImportJob = async (
+  jobId: number,
+  createdTestId?: number | null
+): Promise<import('../types').ExamImportJobSummary> => {
+  const response = await apiClient.post<import('../types').ExamImportJobSummary>(
+    `/tests/import-jobs/${jobId}/complete`,
+    createdTestId ? { createdTestId } : {}
+  );
+  return response.data;
+};
+
+export const cancelOrDeleteExamImportJob = async (jobId: number): Promise<void> => {
+  await apiClient.delete(`/tests/import-jobs/${jobId}`);
 };
 
 export const getTestEvaluation = async (testId: number): Promise<TestEvaluation> => {

@@ -95,6 +95,16 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
   const [hasAttemptedBefore, setHasAttemptedBefore] = useState<boolean>(false);
   const [copiedToastOpen, setCopiedToastOpen] = useState<boolean>(false);
   const [isTextualDrawerOpen, setIsTextualDrawerOpen] = useState<boolean>(false);
+  const [activeTextualRefIndex, setActiveTextualRefIndex] = useState<number>(0);
+
+  const isDiscursive = question.questionType === 'DISCURSIVE';
+  const linkedReferences =
+    question.textualReferences && question.textualReferences.length > 0
+      ? question.textualReferences
+      : question.textualReference
+        ? [question.textualReference]
+        : [];
+  const activeReference = linkedReferences[activeTextualRefIndex] || linkedReferences[0];
 
   // Redefine seleção e carrega alternativas descartadas quando o ID da questão mudar
   useEffect(() => {
@@ -443,6 +453,15 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
             />
           )}
 
+          {isDiscursive && (
+            <Chip
+              size="small"
+              label="Discursiva"
+              color="secondary"
+              sx={{ fontWeight: 700 }}
+            />
+          )}
+
           {isPublicState !== undefined && (
             <Tooltip title={canEdit ? "Clique para alternar visibilidade (Pública/Privada)" : (isPublicState ? "Questão pública" : "Questão privada")}>
               <Chip
@@ -589,77 +608,87 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
         </Box>
       )}
 
-      {/* Textual Reference (Texto de Apoio) */}
-      {question.textualReference && (
+      {/* Textual References (Textos de Apoio) */}
+      {linkedReferences.length > 0 && (
         <>
-          <Box
-            onClick={() => setIsTextualDrawerOpen(true)}
-            sx={{
-              mb: 2.5,
-              p: 1.25,
-              px: 2,
-              border: `1px solid ${isDark ? 'rgba(217, 183, 99, 0.3)' : 'rgba(217, 183, 99, 0.4)'}`,
-              borderRadius: '8px',
-              backgroundColor: isDark ? 'rgba(217, 183, 99, 0.08)' : 'rgba(217, 183, 99, 0.1)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              cursor: 'pointer',
-              flexWrap: 'wrap',
-              gap: 1.5,
-              transition: 'all 0.2s ease',
-              '&:hover': {
-                backgroundColor: isDark ? 'rgba(217, 183, 99, 0.15)' : 'rgba(217, 183, 99, 0.18)',
-                borderColor: PALETTE_COLORS.primary,
-              },
-            }}
-          >
-            <Box
-              sx={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 1,
-                flexGrow: 1,
-              }}
-            >
-              <MenuBookIcon sx={{ color: PALETTE_COLORS.primary, fontSize: '1.2rem' }} />
-              <Typography variant="subtitle2" sx={{ fontWeight: 700, color: 'text.primary' }}>
-                Texto de Apoio: {question.textualReference.title || question.textualReference.subtitle || 'Referência Textual'}
-              </Typography>
-            </Box>
+          <Stack spacing={1} sx={{ mb: 2.5 }}>
+            {linkedReferences.map((refItem, refIdx) => (
+              <Box
+                key={refItem.id ?? refIdx}
+                onClick={() => {
+                  setActiveTextualRefIndex(refIdx);
+                  setIsTextualDrawerOpen(true);
+                }}
+                sx={{
+                  p: 1.25,
+                  px: 2,
+                  border: `1px solid ${isDark ? 'rgba(217, 183, 99, 0.3)' : 'rgba(217, 183, 99, 0.4)'}`,
+                  borderRadius: '8px',
+                  backgroundColor: isDark ? 'rgba(217, 183, 99, 0.08)' : 'rgba(217, 183, 99, 0.1)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  cursor: 'pointer',
+                  flexWrap: 'wrap',
+                  gap: 1.5,
+                  transition: 'all 0.2s ease',
+                  '&:hover': {
+                    backgroundColor: isDark ? 'rgba(217, 183, 99, 0.15)' : 'rgba(217, 183, 99, 0.18)',
+                    borderColor: PALETTE_COLORS.primary,
+                  },
+                }}
+              >
+                <Box
+                  sx={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 1,
+                    flexGrow: 1,
+                  }}
+                >
+                  <MenuBookIcon sx={{ color: PALETTE_COLORS.primary, fontSize: '1.2rem' }} />
+                  <Typography variant="subtitle2" sx={{ fontWeight: 700, color: 'text.primary' }}>
+                    Texto de Apoio: {refItem.title || refItem.subtitle || `Referência Textual ${refIdx + 1}`}
+                  </Typography>
+                </Box>
 
-            <Button
-              size="small"
-              variant="contained"
-              startIcon={<BorderColorIcon sx={{ fontSize: '0.9rem' }} />}
-              onClick={(e) => {
-                e.stopPropagation();
-                setIsTextualDrawerOpen(true);
-              }}
-              sx={{
-                backgroundColor: PALETTE_COLORS.primary,
-                color: '#1a1e24',
-                fontWeight: 700,
-                textTransform: 'none',
-                fontSize: '0.8rem',
-                borderRadius: '6px',
-                py: 0.4,
-                px: 1.8,
-                '&:hover': {
-                  backgroundColor: isDark ? '#ffd700' : '#d4af37',
-                },
-              }}
-            >
-              Abrir no Drawer Lateral (Anotações)
-            </Button>
-          </Box>
+                <Button
+                  size="small"
+                  variant="contained"
+                  startIcon={<BorderColorIcon sx={{ fontSize: '0.9rem' }} />}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setActiveTextualRefIndex(refIdx);
+                    setIsTextualDrawerOpen(true);
+                  }}
+                  sx={{
+                    backgroundColor: PALETTE_COLORS.primary,
+                    color: '#1a1e24',
+                    fontWeight: 700,
+                    textTransform: 'none',
+                    fontSize: '0.8rem',
+                    borderRadius: '6px',
+                    py: 0.4,
+                    px: 1.8,
+                    '&:hover': {
+                      backgroundColor: isDark ? '#ffd700' : '#d4af37',
+                    },
+                  }}
+                >
+                  Abrir Texto
+                </Button>
+              </Box>
+            ))}
+          </Stack>
 
-          <TextualReferenceDrawer
-            open={isTextualDrawerOpen}
-            onClose={() => setIsTextualDrawerOpen(false)}
-            reference={question.textualReference}
-            questionIdentifier={question.identifier}
-          />
+          {activeReference && (
+            <TextualReferenceDrawer
+              open={isTextualDrawerOpen}
+              onClose={() => setIsTextualDrawerOpen(false)}
+              reference={activeReference}
+              questionIdentifier={question.identifier}
+            />
+          )}
         </>
       )}
 
@@ -699,6 +728,12 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
 
       <Divider sx={{ mb: 2.5 }} />
 
+      {isDiscursive ? (
+        <Alert severity="info" sx={{ borderRadius: 2 }}>
+          <strong>Questão Discursiva:</strong> utilize os textos de apoio e a proposta acima para praticar sua redação ou resposta dissertativa. O módulo de correção será disponibilizado em breve.
+        </Alert>
+      ) : (
+      <>
       {/* Alternatives List */}
       <Stack spacing={1.5} sx={{ mb: 3 }}>
         {question.alternatives.map((alt) => {
@@ -1000,6 +1035,8 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
           </Button>
         )}
       </Box>
+      </>
+      )}
 
       <Snackbar
         open={copiedToastOpen}

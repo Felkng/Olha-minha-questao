@@ -148,16 +148,20 @@ export interface Test {
   textualReferences?: TextualReference[];
 }
 
+export type QuestionType = 'OBJECTIVE' | 'DISCURSIVE';
+
 export interface Question {
   id: number;
   enunciado: string;
   identifier: string;
+  questionType?: QuestionType;
   year?: number;
   origin?: Origin;
   area?: Area;
   subject?: Subject;
   test?: Test;
   textualReference?: TextualReference;
+  textualReferences?: TextualReference[];
   textualReferenceId?: number;
   originId?: number;
   originName?: string;
@@ -652,11 +656,13 @@ export interface ParsedAlternative {
 
 export interface ParsedQuestion {
   identifier: string;
+  questionType?: QuestionType;
   enunciado: string;
   alternatives: ParsedAlternative[];
   images?: string[];
   section?: string;
   textualReferenceIndex?: number | null;
+  textualReferenceIndices?: number[];
   isDuplicate?: boolean;
 }
 
@@ -666,11 +672,22 @@ export interface DuplicateQuestionGroup {
   sections: string[];
 }
 
+export interface ParserStatus {
+  status: string;
+  extractionMode: string;
+  aiEnabled: boolean;
+  model?: string | null;
+  workerAvailable: boolean;
+}
+
 export interface ParsedExamResponse {
   questions: ParsedQuestion[];
   textualReferences: TextualReference[];
   detectedTitle?: string;
   duplicateGroups?: DuplicateQuestionGroup[];
+  extractionEngine?: 'ai' | 'legacy';
+  extractionModel?: string | null;
+  fallbackReason?: string | null;
 }
 
 export interface ParsedAnswerKey {
@@ -688,6 +705,50 @@ export interface ParsedAnswerKeyResponse {
   availableProvas: AvailableProvaOption[];
   selectedProva?: string;
   sectionAnswers?: Record<string, ParsedAnswerKey[]>;
+  extractionEngine?: 'ai' | 'legacy';
+  extractionModel?: string | null;
+  fallbackReason?: string | null;
+}
+
+export type ExamImportJobStatus =
+  | 'QUEUED'
+  | 'PROCESSING'
+  | 'READY_FOR_REVIEW'
+  | 'COMPLETED'
+  | 'FAILED'
+  | 'CANCELLED';
+
+export interface ExamImportJobSummary {
+  id: number;
+  userId?: number | null;
+  testName: string;
+  year: number;
+  originId?: number | null;
+  areaId?: number | null;
+  description?: string | null;
+  isPublic: boolean;
+  status: ExamImportJobStatus;
+  priority: number;
+  progressPercent: number;
+  completedBatches: number;
+  totalBatches: number;
+  totalPages: number;
+  extractedQuestionCount: number;
+  extractionEngine?: 'ai' | 'legacy' | null;
+  extractionModel?: string | null;
+  fallbackReason?: string | null;
+  examFileName?: string | null;
+  answerKeyFileName?: string | null;
+  hasAnswerKey: boolean;
+  errorMessage?: string | null;
+  createdTestId?: number | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ExamImportJobDetail extends ExamImportJobSummary {
+  partialResult?: ParsedExamResponse | null;
+  answerKeyResult?: ParsedAnswerKeyResponse | null;
 }
 
 export interface TestWithQuestionsRequest {
@@ -710,12 +771,14 @@ export interface TestWithQuestionsRequest {
   questions: {
     enunciado: string;
     identifier?: string;
+    questionType?: QuestionType;
     year?: number;
     originId?: number | null;
     areaId?: number | null;
     subjectId?: number | null;
     correctAlternativeId?: number | null;
     textualReferenceId?: number | null;
+    textualReferenceIndices?: number[];
     textualReferenceIndex?: number | null;
     isPublic?: boolean;
     images?: string[];

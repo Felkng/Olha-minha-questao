@@ -21,6 +21,7 @@ import { AdminPage } from './pages/AdminPage';
 import { SaveToFolderModal } from './components/folders/SaveToFolderModal';
 import { Question } from './types';
 import { AuthProvider } from './context/AuthContext';
+import { ExamImportProvider } from './context/ExamImportContext';
 
 export const App: React.FC = () => {
   const [saveModalOpen, setSaveModalOpen] = useState<boolean>(false);
@@ -33,7 +34,8 @@ export const App: React.FC = () => {
 
   return (
     <AuthProvider>
-      <BrowserRouter>
+      <ExamImportProvider>
+        <BrowserRouter>
         <MainLayout>
           <Routes>
             <Route path="/" element={<LandingPage />} />
@@ -105,6 +107,7 @@ export const App: React.FC = () => {
           />
         </MainLayout>
       </BrowserRouter>
+      </ExamImportProvider>
     </AuthProvider>
   );
 };

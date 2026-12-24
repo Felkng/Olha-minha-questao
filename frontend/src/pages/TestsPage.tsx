@@ -60,6 +60,13 @@ export const TestsPage: React.FC = () => {
 
   useEffect(() => {
     loadTests();
+    const handleTestCreated = () => {
+      loadTests();
+    };
+    window.addEventListener('omq:test-created', handleTestCreated);
+    return () => {
+      window.removeEventListener('omq:test-created', handleTestCreated);
+    };
   }, []);
 
   const loadTests = async () => {
