@@ -34,7 +34,7 @@ flowchart TD
 | **Fase 1** | [fase-1-fila-assincrona-e-paralelismo.md](./fase-1-fila-assincrona-e-paralelismo.md) | `thinking_budget=0`, blocos paralelos (~10 questões), fila `exam_import_job` com prioridade e progresso parcial | [x] Concluída |
 | **Fase 2** | [fase-2-ui-flutuante-e-estrela-ia.md](./fase-2-ui-flutuante-e-estrela-ia.md) | `AISparkleIcon` (MUI animado), `ExamImportContext`, menu flutuante global, modal com questões ao vivo e wizard assíncrono | [x] Concluída |
 | **Fase 2.5** | [fase-2.5-questoes-discursivas.md](./fase-2.5-questoes-discursivas.md) | Ajuste de recorte para 1%, questões discursivas (IA + backend + frontend) e vínculo com múltiplos textos de apoio | [x] Concluída |
-| **Fase 3** | [fase-3-gabaritos-compartilhados-e-cache.md](./fase-3-gabaritos-compartilhados-e-cache.md) | Prompt de gabarito com contexto da prova, extração de todos os cargos em 1 chamada, `answer_key_cache` e troca instantânea | [ ] Pendente |
+| **Fase 3** | [fase-3-gabaritos-compartilhados-e-cache.md](./fase-3-gabaritos-compartilhados-e-cache.md) | Prompt de gabarito com contexto da prova, extração de todos os cargos em 1 chamada, `answer_key_cache` e troca instantânea | [x] Concluída |
 | **Fase 4** | [fase-4-soft-delete-e-match-fuzzy.md](./fase-4-soft-delete-e-match-fuzzy.md) | Soft-delete em `test`/`question`, `fingerprint.py` por regex, `ExamSimilarityService` fuzzy e clonagem instantânea | [ ] Pendente |
 
 ## Como Utilizar esta Documentação

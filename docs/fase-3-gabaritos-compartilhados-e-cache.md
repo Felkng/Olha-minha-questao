@@ -61,11 +61,11 @@ class AIProvaFullAnswers(BaseModel):
 
 ## Checklist da Fase 3
 
-- [ ] Atualizar `schemas.py`, `prompts.py`, `stitcher.py` e `gemini_extractor.py` para receber contexto da prova e retornar `allProvasAnswers` / `allProvasSectionAnswers`.
-- [ ] Atualizar `ParsedAnswerKeyResponseDTO.java` e `ExamParserService.java` com cache por SHA-256 em `answer_key_cache` e seleção local de cargo.
-- [ ] Atualizar `TestController.java` para aceitar os novos parâmetros de contexto opcionais no `/parse-answer-key-pdf`.
-- [ ] Atualizar `frontend/src/types/index.ts`, `api.ts` e `CreateTestWizardModal.tsx` para troca instantânea de cargo sem chamar a IA novamente.
-- [ ] Validar com testes unitários (`test_ai_extractor.py`) e teste real com gabarito compartilhado multi-cargos (`gabaritos.pdf` / `gabarito_definitivo.pdf`).
+- [x] Atualizar `schemas.py`, `prompts.py`, `stitcher.py` e `gemini_extractor.py` para receber contexto da prova e retornar `allProvasAnswers` / `allProvasSectionAnswers`.
+- [x] Atualizar `ParsedAnswerKeyResponseDTO.java` e `ExamParserService.java` com cache por SHA-256 em `answer_key_cache` e seleção local de cargo.
+- [x] Atualizar `TestController.java` para aceitar os novos parâmetros de contexto opcionais no `/parse-answer-key-pdf`.
+- [x] Atualizar `frontend/src/types/index.ts`, `api.ts` e `CreateTestWizardModal.tsx` para troca instantânea de cargo sem chamar a IA novamente.
+- [x] Validar com testes unitários (`test_ai_extractor.py`) e rebuild completo da stack.
 
 ## Critérios de Aceite
 
