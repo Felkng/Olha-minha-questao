@@ -17,7 +17,10 @@ import github.felkng.olha_minha_questao.dto.ai.MistakeReviewRequestDTO;
 import github.felkng.olha_minha_questao.dto.ai.MistakeReviewResponseDTO;
 import github.felkng.olha_minha_questao.dto.ai.QuestionHintResponseDTO;
 import github.felkng.olha_minha_questao.exception.ResourceNotFoundException;
+import github.felkng.olha_minha_questao.ratelimit.RateLimitAction;
+import github.felkng.olha_minha_questao.ratelimit.RateLimitService;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -47,20 +50,24 @@ public class AiTutorService {
     private final QuestionAttemptRepository questionAttemptRepository;
     private final UserRepository userRepository;
     private final ObjectMapper objectMapper;
+    private final RateLimitService rateLimitService;
     private final Path imagesDir;
 
+    @Autowired
     public AiTutorService(
             @Value("${app.pdf-worker.url:http://localhost:8001}") String workerUrl,
             @Value("${app.storage.images-dir:storage/images}") String imagesDirStr,
             QuestionRepository questionRepository,
             QuestionAttemptRepository questionAttemptRepository,
             UserRepository userRepository,
-            ObjectMapper objectMapper
+            ObjectMapper objectMapper,
+            RateLimitService rateLimitService
     ) {
         this.questionRepository = questionRepository;
         this.questionAttemptRepository = questionAttemptRepository;
         this.userRepository = userRepository;
         this.objectMapper = objectMapper != null ? objectMapper : new ObjectMapper();
+        this.rateLimitService = rateLimitService;
         this.imagesDir = Paths.get(imagesDirStr).toAbsolutePath().normalize();
 
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
@@ -75,6 +82,11 @@ public class AiTutorService {
 
     @Transactional
     public QuestionHintResponseDTO generateHint(Long questionId) {
+        return generateHint(questionId, null, null);
+    }
+
+    @Transactional
+    public QuestionHintResponseDTO generateHint(Long questionId, Long userId, String clientIp) {
         Question question = questionRepository.findById(questionId)
                 .orElseThrow(() -> new ResourceNotFoundException("Questão não encontrada com o id: " + questionId));
 
@@ -83,6 +95,10 @@ public class AiTutorService {
             return QuestionHintResponseDTO.builder()
                     .hint(question.getAiHint())
                     .build();
+        }
+
+        if (rateLimitService != null) {
+            rateLimitService.checkAndConsume(RateLimitAction.AI_HINT, userId, clientIp);
         }
 
         Map<String, Object> payload = buildBaseQuestionPayload(question);

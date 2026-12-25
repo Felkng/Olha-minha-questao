@@ -6,6 +6,7 @@ import github.felkng.olha_minha_questao.dto.parser.AvailableProvaDTO;
 import github.felkng.olha_minha_questao.dto.parser.ParsedAnswerKeyDTO;
 import github.felkng.olha_minha_questao.dto.parser.ParsedAnswerKeyResponseDTO;
 import github.felkng.olha_minha_questao.dto.parser.ParsedQuestionDTO;
+import github.felkng.olha_minha_questao.exception.RateLimitExceededException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -132,6 +133,14 @@ public class ExamParserService {
             MultipartFile file,
             String provaName,
             Map<String, String> examContext) {
+        return parseAnswerKeyPdf(file, provaName, examContext, null);
+    }
+
+    public ParsedAnswerKeyResponseDTO parseAnswerKeyPdf(
+            MultipartFile file,
+            String provaName,
+            Map<String, String> examContext,
+            Runnable beforeWorkerCall) {
         if (file == null || file.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Arquivo PDF de gabarito não fornecido ou vazio.");
         }
@@ -139,11 +148,11 @@ public class ExamParserService {
         try {
             byte[] bytes = file.getBytes();
             String filename = file.getOriginalFilename() != null ? file.getOriginalFilename() : "gabarito.pdf";
-            return parseAnswerKeyPdfBytes(bytes, filename, provaName, examContext);
+            return parseAnswerKeyPdfBytes(bytes, filename, provaName, examContext, beforeWorkerCall);
         } catch (IOException e) {
             log.error("Erro ao ler bytes do arquivo PDF do gabarito", e);
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Erro ao processar o arquivo PDF do gabarito.");
-        } catch (ResponseStatusException e) {
+        } catch (RateLimitExceededException | ResponseStatusException e) {
             throw e;
         } catch (Exception e) {
             log.error("Erro ao comunicar com o worker de PDF para gabarito", e);
@@ -199,6 +208,15 @@ public class ExamParserService {
             String filename,
             String provaName,
             Map<String, String> examContext) {
+        return parseAnswerKeyPdfBytes(pdfBytes, filename, provaName, examContext, null);
+    }
+
+    public ParsedAnswerKeyResponseDTO parseAnswerKeyPdfBytes(
+            byte[] pdfBytes,
+            String filename,
+            String provaName,
+            Map<String, String> examContext,
+            Runnable beforeWorkerCall) {
         String fileHash = sha256Hex(pdfBytes);
 
         // 1. Check persistent answer_key_cache first (0ms, zero AI API calls)
@@ -222,7 +240,12 @@ public class ExamParserService {
             }
         }
 
-        // 2. Call worker with full exam context
+        // 2. Enforce rate limit (or other pre-worker hook) only on cache miss
+        if (beforeWorkerCall != null) {
+            beforeWorkerCall.run();
+        }
+
+        // 3. Call worker with full exam context
         MultiValueMap<String, Object> body = new LinkedMultiValueMap<>();
         String safeName = (filename != null && !filename.isBlank()) ? filename : "gabarito.pdf";
         body.add("file", new ByteArrayResource(pdfBytes) {

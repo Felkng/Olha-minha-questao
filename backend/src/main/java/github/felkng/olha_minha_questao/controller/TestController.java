@@ -2,7 +2,11 @@ package github.felkng.olha_minha_questao.controller;
 
 import github.felkng.olha_minha_questao.dto.test.TestRequestDTO;
 import github.felkng.olha_minha_questao.dto.test.TestResponseDTO;
+import github.felkng.olha_minha_questao.ratelimit.ClientIpResolver;
+import github.felkng.olha_minha_questao.ratelimit.RateLimitAction;
+import github.felkng.olha_minha_questao.ratelimit.RateLimitService;
 import github.felkng.olha_minha_questao.service.TestService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -31,6 +35,8 @@ public class TestController {
     private final github.felkng.olha_minha_questao.service.ExamParserService examParserService;
     private final github.felkng.olha_minha_questao.service.ExamImportQueueService examImportQueueService;
     private final github.felkng.olha_minha_questao.service.ExamSimilarityService examSimilarityService;
+    private final RateLimitService rateLimitService;
+    private final ClientIpResolver clientIpResolver;
 
     @GetMapping
     public ResponseEntity<List<TestResponseDTO>> findAll(
@@ -207,7 +213,9 @@ public class TestController {
             @RequestParam(value = "description", required = false) String description,
             @RequestParam(value = "isPublic", required = false) Boolean isPublic,
             @RequestParam(value = "priority", required = false) Integer priority,
-            @RequestHeader(value = "X-User-Id", required = false) Long userId) {
+            @RequestHeader(value = "X-User-Id", required = false) Long userId,
+            HttpServletRequest request) {
+        rateLimitService.checkAndConsume(RateLimitAction.EXAM_IMPORT, userId, clientIpResolver.resolve(request));
         var created = examImportQueueService.enqueueJob(
                 examFile, answerKeyFile, name, year, originId, areaId, description, isPublic, priority, userId
         );
@@ -255,7 +263,10 @@ public class TestController {
 
     @PostMapping(value = "/parse-exam-pdf", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<github.felkng.olha_minha_questao.dto.parser.ParsedExamResponseDTO> parseExamPdf(
-            @RequestParam("file") org.springframework.web.multipart.MultipartFile file) {
+            @RequestParam("file") org.springframework.web.multipart.MultipartFile file,
+            @RequestHeader(value = "X-User-Id", required = false) Long userId,
+            HttpServletRequest request) {
+        rateLimitService.checkAndConsume(RateLimitAction.EXAM_IMPORT, userId, clientIpResolver.resolve(request));
         return ResponseEntity.ok(examParserService.parseExamPdf(file));
     }
 
@@ -268,7 +279,9 @@ public class TestController {
             @RequestParam(value = "examBanca", required = false) String examBanca,
             @RequestParam(value = "examYear", required = false) Integer examYear,
             @RequestParam(value = "examQuestionCount", required = false) Integer examQuestionCount,
-            @RequestParam(value = "examSections", required = false) String examSections) {
+            @RequestParam(value = "examSections", required = false) String examSections,
+            @RequestHeader(value = "X-User-Id", required = false) Long userId,
+            HttpServletRequest request) {
         java.util.Map<String, String> examContext = new java.util.LinkedHashMap<>();
         if (userTitle != null && !userTitle.isBlank()) examContext.put("user_title", userTitle);
         if (examDetectedTitle != null && !examDetectedTitle.isBlank()) examContext.put("exam_detected_title", examDetectedTitle);
@@ -276,7 +289,13 @@ public class TestController {
         if (examYear != null) examContext.put("exam_year", String.valueOf(examYear));
         if (examQuestionCount != null) examContext.put("exam_question_count", String.valueOf(examQuestionCount));
         if (examSections != null && !examSections.isBlank()) examContext.put("exam_sections", examSections);
-        return ResponseEntity.ok(examParserService.parseAnswerKeyPdf(file, provaName, examContext));
+        String clientIp = clientIpResolver.resolve(request);
+        return ResponseEntity.ok(examParserService.parseAnswerKeyPdf(
+                file,
+                provaName,
+                examContext,
+                () -> rateLimitService.checkAndConsume(RateLimitAction.EXAM_IMPORT, userId, clientIp)
+        ));
     }
 
     @PutMapping("/{id}")
