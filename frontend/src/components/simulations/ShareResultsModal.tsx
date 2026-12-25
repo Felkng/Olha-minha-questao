@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useMemo } from 'react';
 import {
   Dialog,
   DialogTitle,
@@ -15,10 +15,9 @@ import {
   TableContainer,
   Paper,
   Chip,
-  Snackbar,
-  Alert,
   IconButton,
 } from '@mui/material';
+import { useNotification } from '../../context/NotificationContext';
 import CloseIcon from '@mui/icons-material/Close';
 import FileDownloadIcon from '@mui/icons-material/FileDownload';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
@@ -66,7 +65,7 @@ export const ShareResultsModal: React.FC<ShareResultsModalProps> = ({
 }) => {
   const { mode } = useAppTheme();
   const isDark = mode === 'dark';
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const { notifySuccess, notifyError } = useNotification();
 
   const rows = useMemo(() => {
     return buildCSVResultRows(questions, detailedResults, answers);
@@ -87,15 +86,15 @@ export const ShareResultsModal: React.FC<ShareResultsModalProps> = ({
 
   const handleDownload = () => {
     downloadCSV(sanitizedFileName, csvContent);
-    setToastMessage('Arquivo CSV baixado com sucesso!');
+    notifySuccess('Arquivo CSV baixado com sucesso!');
   };
 
   const handleCopy = async () => {
     const success = await copyTextToClipboard(csvContent);
     if (success) {
-      setToastMessage('Tabela CSV copiada para a área de transferência!');
+      notifySuccess('Tabela CSV copiada para a área de transferência!');
     } else {
-      setToastMessage('Não foi possível copiar o texto automaticamente.');
+      notifyError('Não foi possível copiar o texto automaticamente.');
     }
   };
 
@@ -106,7 +105,7 @@ export const ShareResultsModal: React.FC<ShareResultsModalProps> = ({
     }`;
     const success = await shareCSVData(title, text, sanitizedFileName, csvContent);
     if (success) {
-      setToastMessage('Compartilhado com sucesso!');
+      notifySuccess('Compartilhado com sucesso!');
     } else {
       // Fallback to copy if native share was aborted or unsupported
       handleCopy();
@@ -126,7 +125,7 @@ export const ShareResultsModal: React.FC<ShareResultsModalProps> = ({
         fullWidth
         PaperProps={{
           sx: {
-            borderRadius: 3,
+            borderRadius: 1,
             p: 1,
             backgroundImage: 'none',
           },
@@ -163,7 +162,7 @@ export const ShareResultsModal: React.FC<ShareResultsModalProps> = ({
               gap: 1.5,
               mb: 3,
               p: 2,
-              borderRadius: 2,
+              borderRadius: 1,
               backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.02)',
               border: '1px solid',
               borderColor: 'divider',
@@ -215,7 +214,7 @@ export const ShareResultsModal: React.FC<ShareResultsModalProps> = ({
                 backgroundColor: PALETTE_COLORS.primary,
                 color: '#1a1e24',
                 fontWeight: 800,
-                borderRadius: 2,
+                borderRadius: 1,
                 px: 2.5,
                 '&:hover': {
                   backgroundColor: '#c4a251',
@@ -231,7 +230,7 @@ export const ShareResultsModal: React.FC<ShareResultsModalProps> = ({
               onClick={handleCopy}
               sx={{
                 fontWeight: 700,
-                borderRadius: 2,
+                borderRadius: 1,
                 px: 2,
                 borderColor: PALETTE_COLORS.primary,
                 color: PALETTE_COLORS.primary,
@@ -247,7 +246,7 @@ export const ShareResultsModal: React.FC<ShareResultsModalProps> = ({
                 onClick={handleShare}
                 sx={{
                   fontWeight: 700,
-                  borderRadius: 2,
+                  borderRadius: 1,
                   px: 2,
                 }}
               >
@@ -266,7 +265,7 @@ export const ShareResultsModal: React.FC<ShareResultsModalProps> = ({
             variant="outlined"
             sx={{
               maxHeight: 340,
-              borderRadius: 2,
+              borderRadius: 1,
               border: '1px solid',
               borderColor: 'divider',
             }}
@@ -355,21 +354,6 @@ export const ShareResultsModal: React.FC<ShareResultsModalProps> = ({
           </Button>
         </DialogActions>
       </Dialog>
-
-      <Snackbar
-        open={Boolean(toastMessage)}
-        autoHideDuration={3000}
-        onClose={() => setToastMessage(null)}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
-      >
-        <Alert
-          onClose={() => setToastMessage(null)}
-          severity="success"
-          sx={{ width: '100%', fontWeight: 700, borderRadius: 2 }}
-        >
-          {toastMessage}
-        </Alert>
-      </Snackbar>
     </>
   );
 };

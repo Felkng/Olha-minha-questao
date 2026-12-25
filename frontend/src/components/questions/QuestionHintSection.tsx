@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import {
-  Alert,
   Box,
   Button,
   CircularProgress,
@@ -15,6 +14,7 @@ import { AISparkleIcon } from '../common/AISparkleIcon';
 import { FormattedText } from '../common/FormattedText';
 import { getQuestionAiHint } from '../../services/api';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { useNotification } from '../../context/NotificationContext';
 
 interface QuestionHintSectionProps {
   questionId: number;
@@ -23,17 +23,16 @@ interface QuestionHintSectionProps {
 export const QuestionHintSection: React.FC<QuestionHintSectionProps> = ({ questionId }) => {
   const { mode } = useAppTheme();
   const isDark = mode === 'dark';
+  const { notifyError } = useNotification();
 
   const [hint, setHint] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     setHint(null);
     setOpen(false);
     setLoading(false);
-    setError(null);
   }, [questionId]);
 
   const handleToggleHint = async () => {
@@ -42,13 +41,12 @@ export const QuestionHintSection: React.FC<QuestionHintSectionProps> = ({ questi
       return;
     }
     setLoading(true);
-    setError(null);
     try {
       const res = await getQuestionAiHint(questionId);
       setHint(res.hint);
       setOpen(true);
     } catch (err: any) {
-      setError(
+      notifyError(
         err.response?.data?.message || 'Não foi possível gerar uma dica no momento. Tente novamente em instantes.'
       );
     } finally {
@@ -84,19 +82,13 @@ export const QuestionHintSection: React.FC<QuestionHintSectionProps> = ({ questi
         {loading ? 'Gerando dica...' : open && hint ? 'Ocultar dica' : 'Dica'}
       </Button>
 
-      {error && (
-        <Alert severity="error" sx={{ mt: 1.25 }} onClose={() => setError(null)}>
-          {error}
-        </Alert>
-      )}
-
       <Collapse in={open && Boolean(hint)}>
         <Paper
           variant="outlined"
           sx={{
             mt: 1.25,
             p: 2,
-            borderRadius: 1.5,
+            borderRadius: 1,
             borderColor: 'primary.main',
             bgcolor: isDark ? 'rgba(217, 183, 99, 0.06)' : 'rgba(217, 183, 99, 0.06)',
           }}

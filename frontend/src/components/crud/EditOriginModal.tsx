@@ -7,11 +7,11 @@ import {
   Button,
   TextField,
   Stack,
-  Alert,
 } from '@mui/material';
 import { updateOrigin } from '../../services/api';
 import { PALETTE_COLORS } from '../../theme/theme';
 import { Origin } from '../../types';
+import { useNotification } from '../../context/NotificationContext';
 
 interface EditOriginModalProps {
   open: boolean;
@@ -26,38 +26,37 @@ export const EditOriginModal: React.FC<EditOriginModalProps> = ({
   onClose,
   onUpdated,
 }) => {
+  const { notifyError, notifySuccess } = useNotification();
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [loading, setLoading] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   useEffect(() => {
     if (open && origin) {
       setName(origin.name || '');
       setDescription(origin.description || '');
-      setErrorMessage(null);
     }
   }, [open, origin]);
 
   const handleSubmit = async () => {
     if (!origin) return;
     if (!name.trim()) {
-      setErrorMessage('O nome da banca é obrigatório.');
+      notifyError('O nome da banca é obrigatório.');
       return;
     }
 
     setLoading(true);
-    setErrorMessage(null);
     try {
       await updateOrigin(origin.id, {
         name: name.trim(),
         description: description.trim() || undefined,
       });
+      notifySuccess('Banca atualizada com sucesso!');
       if (onUpdated) onUpdated();
       onClose();
     } catch (err: any) {
       console.error(err);
-      setErrorMessage(err.response?.data?.message || 'Erro ao atualizar banca.');
+      notifyError(err.response?.data?.message || 'Erro ao atualizar banca.');
     } finally {
       setLoading(false);
     }
@@ -67,11 +66,6 @@ export const EditOriginModal: React.FC<EditOriginModalProps> = ({
     <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
       <DialogTitle sx={{ fontWeight: 700 }}>Editar Banca #{origin?.id}</DialogTitle>
       <DialogContent dividers>
-        {errorMessage && (
-          <Alert severity="error" sx={{ mb: 2 }} onClose={() => setErrorMessage(null)}>
-            {errorMessage}
-          </Alert>
-        )}
         <Stack spacing={2.5}>
           <TextField
             label="Nome da Banca (Ex: CESPE / Cebraspe)"

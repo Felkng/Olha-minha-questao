@@ -7,7 +7,6 @@ import {
   Chip,
   Stack,
   Alert,
-  Snackbar,
   ToggleButtonGroup,
   ToggleButton,
   Tooltip,
@@ -57,6 +56,7 @@ import { TestQuestionsManagerModal } from '../components/crud/TestQuestionsManag
 import { PALETTE_COLORS } from '../theme/theme';
 import { useAppTheme } from '../theme/ThemeContext';
 import { useAuth } from '../context/AuthContext';
+import { useNotification } from '../context/NotificationContext';
 import { sortQuestionsByIdentifier } from '../utils/questionUtils';
 
 interface TestDetailPageProps {
@@ -89,7 +89,7 @@ export const TestDetailPage: React.FC<TestDetailPageProps> = ({
   );
 
   const [saveModalOpen, setSaveModalOpen] = useState<boolean>(false);
-  const [toastOpen, setToastOpen] = useState<boolean>(false);
+  const { notifyPrimary } = useNotification();
   const [deleteDialogOpen, setDeleteDialogOpen] = useState<boolean>(false);
   const [deleteQuestionsAlso, setDeleteQuestionsAlso] = useState<boolean>(false);
   const [isDeleting, setIsDeleting] = useState<boolean>(false);
@@ -160,7 +160,7 @@ export const TestDetailPage: React.FC<TestDetailPageProps> = ({
 
   const handleShare = () => {
     navigator.clipboard.writeText(window.location.href);
-    setToastOpen(true);
+    notifyPrimary('Link da prova copiado para a área de transferência!');
   };
 
   if (loading) {
@@ -177,7 +177,7 @@ export const TestDetailPage: React.FC<TestDetailPageProps> = ({
         >
           Voltar para Provas
         </Button>
-        <Alert severity="error" sx={{ borderRadius: 2 }}>
+        <Alert severity="error" sx={{ borderRadius: 1 }}>
           Prova não encontrada no sistema.
         </Alert>
       </Box>
@@ -195,7 +195,7 @@ export const TestDetailPage: React.FC<TestDetailPageProps> = ({
       </Button>
 
       {/* Header Card da Prova */}
-      <Paper elevation={4} sx={{ p: 4, borderRadius: 3, mb: 4 }}>
+      <Paper elevation={4} sx={{ p: 4, borderRadius: 1, mb: 4 }}>
         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 2, mb: 2 }}>
           <Box>
             <Typography variant="h4" sx={{ fontWeight: 800, mb: 1 }}>
@@ -285,7 +285,7 @@ export const TestDetailPage: React.FC<TestDetailPageProps> = ({
               variant="outlined"
               startIcon={<BookmarkBorderIcon />}
               onClick={() => setSaveModalOpen(true)}
-              sx={{ fontWeight: 700, borderRadius: 2 }}
+              sx={{ fontWeight: 700, borderRadius: 1 }}
             >
               Salvar Prova
             </Button>
@@ -293,7 +293,7 @@ export const TestDetailPage: React.FC<TestDetailPageProps> = ({
               variant="outlined"
               startIcon={<ShareIcon />}
               onClick={handleShare}
-              sx={{ fontWeight: 700, borderRadius: 2 }}
+              sx={{ fontWeight: 700, borderRadius: 1 }}
             >
               Compartilhar
             </Button>
@@ -302,7 +302,7 @@ export const TestDetailPage: React.FC<TestDetailPageProps> = ({
                 variant="outlined"
                 startIcon={<ListAltIcon />}
                 onClick={() => setManagerModalOpen(true)}
-                sx={{ fontWeight: 700, borderRadius: 2 }}
+                sx={{ fontWeight: 700, borderRadius: 1 }}
               >
                 Gerenciar Questões
               </Button>
@@ -312,7 +312,7 @@ export const TestDetailPage: React.FC<TestDetailPageProps> = ({
                 variant="outlined"
                 startIcon={<EditIcon />}
                 onClick={() => setEditModalOpen(true)}
-                sx={{ fontWeight: 700, borderRadius: 2 }}
+                sx={{ fontWeight: 700, borderRadius: 1 }}
               >
                 Editar Prova
               </Button>
@@ -323,7 +323,7 @@ export const TestDetailPage: React.FC<TestDetailPageProps> = ({
                 color="error"
                 startIcon={<DeleteOutlineIcon />}
                 onClick={() => setDeleteDialogOpen(true)}
-                sx={{ fontWeight: 700, borderRadius: 2 }}
+                sx={{ fontWeight: 700, borderRadius: 1 }}
               >
                 {isAdmin && !isOwner ? 'Moderar (Excluir)' : 'Excluir'}
               </Button>
@@ -340,7 +340,7 @@ export const TestDetailPage: React.FC<TestDetailPageProps> = ({
               }
               sx={{
                 fontWeight: 800,
-                borderRadius: 2,
+                borderRadius: 1,
                 backgroundColor: PALETTE_COLORS.primary,
                 color: '#1a1e24',
                 '&:hover': { backgroundColor: '#c4a251' },
@@ -358,7 +358,7 @@ export const TestDetailPage: React.FC<TestDetailPageProps> = ({
           elevation={2}
           sx={{
             p: 3,
-            borderRadius: 3,
+            borderRadius: 1,
             mb: 4,
             border: '1px solid',
             borderColor: 'divider',
@@ -392,7 +392,7 @@ export const TestDetailPage: React.FC<TestDetailPageProps> = ({
                   variant="outlined"
                   sx={{
                     p: 2,
-                    borderRadius: 2,
+                    borderRadius: 1,
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
@@ -425,7 +425,7 @@ export const TestDetailPage: React.FC<TestDetailPageProps> = ({
                     onClick={() => navigate(`/provas/${test.id}/tentativas/${att.id}`)}
                     sx={{
                       fontWeight: 700,
-                      borderRadius: 2,
+                      borderRadius: 1,
                       borderColor: PALETTE_COLORS.primary,
                       color: PALETTE_COLORS.primary,
                       '&:hover': {
@@ -514,7 +514,7 @@ export const TestDetailPage: React.FC<TestDetailPageProps> = ({
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'center',
-              borderRadius: 3,
+              borderRadius: 1,
               border: '1px solid',
               borderColor: 'divider',
               mt: 3,
@@ -529,7 +529,7 @@ export const TestDetailPage: React.FC<TestDetailPageProps> = ({
                 handleSelectQuestion(nextIdx);
                 window.scrollTo({ top: 250, behavior: 'smooth' });
               }}
-              sx={{ fontWeight: 700, px: 2.5, borderRadius: 2 }}
+              sx={{ fontWeight: 700, px: 2.5, borderRadius: 1 }}
             >
               Questão Anterior
             </Button>
@@ -550,7 +550,7 @@ export const TestDetailPage: React.FC<TestDetailPageProps> = ({
               sx={{
                 fontWeight: 700,
                 px: 2.5,
-                borderRadius: 2,
+                borderRadius: 1,
                 backgroundColor: PALETTE_COLORS.primary,
                 color: '#1a1e24',
               }}
@@ -582,13 +582,6 @@ export const TestDetailPage: React.FC<TestDetailPageProps> = ({
         test={test}
       />
 
-      <Snackbar
-        open={toastOpen}
-        autoHideDuration={3000}
-        onClose={() => setToastOpen(false)}
-        message="Link da prova copiado para a área de transferência!"
-      />
-
       <Dialog
         open={deleteDialogOpen}
         onClose={() => {
@@ -615,7 +608,7 @@ export const TestDetailPage: React.FC<TestDetailPageProps> = ({
           <Box
             sx={{
               p: 1.5,
-              borderRadius: 2,
+              borderRadius: 1,
               border: '1px solid',
               borderColor: deleteQuestionsAlso ? 'error.main' : 'divider',
               backgroundColor: deleteQuestionsAlso ? 'rgba(250, 66, 75, 0.08)' : 'action.hover',

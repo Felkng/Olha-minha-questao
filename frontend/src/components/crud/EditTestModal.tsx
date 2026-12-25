@@ -11,7 +11,6 @@ import {
   InputLabel,
   Select,
   MenuItem,
-  Alert,
   Switch,
   FormControlLabel,
   Box,
@@ -21,6 +20,7 @@ import {
 import { Area, Origin, Test, TestCard } from '../../types';
 import { getAreas, getOrigins, updateTest } from '../../services/api';
 import { PALETTE_COLORS } from '../../theme/theme';
+import { useNotification } from '../../context/NotificationContext';
 
 interface EditTestModalProps {
   open: boolean;
@@ -42,10 +42,10 @@ export const EditTestModal: React.FC<EditTestModalProps> = ({
   const [description, setDescription] = useState('');
   const [isPublic, setIsPublic] = useState(true);
 
+  const { notifyError, notifySuccess } = useNotification();
   const [origins, setOrigins] = useState<Origin[]>([]);
   const [areas, setAreas] = useState<Area[]>([]);
   const [loading, setLoading] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   useEffect(() => {
     if (open && test) {
@@ -55,7 +55,6 @@ export const EditTestModal: React.FC<EditTestModalProps> = ({
       setAreaId(test.areaId || '');
       setDescription((test as any).description || '');
       setIsPublic(test.isPublic !== undefined ? test.isPublic : true);
-      setErrorMessage(null);
       loadOptions();
     }
   }, [open, test]);
@@ -73,12 +72,11 @@ export const EditTestModal: React.FC<EditTestModalProps> = ({
   const handleSubmit = async () => {
     if (!test) return;
     if (!name.trim() || !year) {
-      setErrorMessage('Preencha os campos obrigatórios: Nome da Prova e Ano.');
+      notifyError('Preencha os campos obrigatórios: Nome da Prova e Ano.');
       return;
     }
 
     setLoading(true);
-    setErrorMessage(null);
     try {
       await updateTest(test.id, {
         name: name.trim(),
@@ -89,11 +87,12 @@ export const EditTestModal: React.FC<EditTestModalProps> = ({
         isPublic,
       });
 
+      notifySuccess('Prova atualizada com sucesso!');
       if (onUpdated) onUpdated();
       onClose();
     } catch (err: any) {
       console.error(err);
-      setErrorMessage(err.response?.data?.message || 'Erro ao atualizar prova.');
+      notifyError(err.response?.data?.message || 'Erro ao atualizar prova.');
     } finally {
       setLoading(false);
     }
@@ -105,12 +104,6 @@ export const EditTestModal: React.FC<EditTestModalProps> = ({
         Editar Prova #{test?.id}
       </DialogTitle>
       <DialogContent dividers>
-        {errorMessage && (
-          <Alert severity="error" sx={{ mb: 2 }} onClose={() => setErrorMessage(null)}>
-            {errorMessage}
-          </Alert>
-        )}
-
         <Stack spacing={2.5}>
           <TextField
             label="Nome da Prova"
@@ -183,7 +176,7 @@ export const EditTestModal: React.FC<EditTestModalProps> = ({
             elevation={0}
             sx={{
               p: 1.5,
-              borderRadius: 2,
+              borderRadius: 1,
               border: '1px solid',
               borderColor: 'divider',
               display: 'flex',

@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import {
-  Alert,
   Box,
   Button,
   CircularProgress,
@@ -13,6 +12,7 @@ import {
 } from '@mui/material';
 import { loginUser } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
+import { useNotification } from '../../context/NotificationContext';
 
 interface LoginModalProps {
   open: boolean;
@@ -22,23 +22,23 @@ interface LoginModalProps {
 
 export const LoginModal: React.FC<LoginModalProps> = ({ open, onClose, onSwitchToRegister }) => {
   const { login } = useAuth();
+  const { notifyError, notifySuccess } = useNotification();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
-    setError(null);
     try {
       const response = await loginUser({ email, password });
       login(response.user);
+      notifySuccess('Login realizado com sucesso!');
       onClose();
       setEmail('');
       setPassword('');
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Email ou senha inválidos.');
+      notifyError(err.response?.data?.message || 'Email ou senha inválidos.');
     } finally {
       setLoading(false);
     }
@@ -49,7 +49,6 @@ export const LoginModal: React.FC<LoginModalProps> = ({ open, onClose, onSwitchT
       <DialogTitle>Entrar no OlhaMinhaQuestão</DialogTitle>
       <form onSubmit={handleSubmit}>
         <DialogContent dividers>
-          {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
           <TextField
             fullWidth
             label="Email"

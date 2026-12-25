@@ -10,7 +10,6 @@ import {
   Typography,
   IconButton,
   InputAdornment,
-  Alert,
   Divider,
   FormControlLabel,
   Switch,
@@ -27,6 +26,7 @@ import SaveIcon from '@mui/icons-material/Save';
 import { updateUser } from '../../services/api';
 import { UserProfile, UserSummary, UserUpdateRequest } from '../../types';
 import { PALETTE_COLORS } from '../../theme/theme';
+import { useNotification } from '../../context/NotificationContext';
 
 interface EditProfileModalProps {
   open: boolean;
@@ -55,8 +55,13 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
   const [showNewPassword, setShowNewPassword] = useState<boolean>(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState<boolean>(false);
 
+  const { notifyError } = useNotification();
   const [saving, setSaving] = useState<boolean>(false);
-  const [error, setError] = useState<string | null>(null);
+  const setError = (msg: string | null) => {
+    if (msg) {
+      notifyError(msg);
+    }
+  };
 
   useEffect(() => {
     if (open && profile) {
@@ -147,7 +152,7 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
       fullWidth
       PaperProps={{
         sx: {
-          borderRadius: 3,
+          borderRadius: 1,
           p: 1,
         },
       }}
@@ -175,12 +180,6 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
         </DialogTitle>
 
         <DialogContent dividers sx={{ py: 3 }}>
-          {error && (
-            <Alert severity="error" sx={{ mb: 2.5, borderRadius: 2 }}>
-              {error}
-            </Alert>
-          )}
-
           <Stack spacing={2.5}>
             {/* Nome Completo */}
             <TextField
@@ -352,7 +351,7 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
               backgroundColor: PALETTE_COLORS.primary,
               color: '#1a1e24',
               px: 3,
-              borderRadius: 2,
+              borderRadius: 1,
               '&:hover': {
                 backgroundColor: '#c4a251',
               },

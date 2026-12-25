@@ -11,8 +11,8 @@ import {
   Divider,
   IconButton,
   Tooltip,
-  Snackbar,
 } from '@mui/material';
+import { useNotification } from '../../context/NotificationContext';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
 import HighlightOffIcon from '@mui/icons-material/HighlightOff';
 import BookmarkBorderIcon from '@mui/icons-material/BookmarkBorder';
@@ -96,7 +96,7 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
   const [isAnswered, setIsAnswered] = useState<boolean>(false);
   const [localBookmarked, setLocalBookmarked] = useState<boolean>(false);
   const [hasAttemptedBefore, setHasAttemptedBefore] = useState<boolean>(false);
-  const [copiedToastOpen, setCopiedToastOpen] = useState<boolean>(false);
+  const { notifyPrimary } = useNotification();
   const [isTextualDrawerOpen, setIsTextualDrawerOpen] = useState<boolean>(false);
   const [activeTextualRefIndex, setActiveTextualRefIndex] = useState<number>(0);
 
@@ -166,7 +166,7 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
   const handleShare = () => {
     const questionUrl = `${window.location.origin}/questoes/${question.id}`;
     navigator.clipboard.writeText(questionUrl);
-    setCopiedToastOpen(true);
+    notifyPrimary('Link da questão copiado para a área de transferência!');
   };
 
   // Dynamic statistics state
@@ -333,7 +333,7 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
         mb: 3,
         transition: 'all 0.2s ease-in-out',
         position: 'relative',
-        borderRadius: 3,
+        borderRadius: 1,
       }}
     >
       {/* Header: Identifier and Metadata Chips */}
@@ -600,7 +600,7 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
             mb: 2,
             p: 1,
             px: 1.5,
-            borderRadius: 2,
+            borderRadius: 1,
             backgroundColor: isDark ? 'rgba(255, 255, 255, 0.03)' : 'rgba(0, 0, 0, 0.02)',
           }}
         >
@@ -626,7 +626,7 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
                   p: 1.25,
                   px: 2,
                   border: `1px solid ${isDark ? 'rgba(217, 183, 99, 0.3)' : 'rgba(217, 183, 99, 0.4)'}`,
-                  borderRadius: '8px',
+                  borderRadius: '6px',
                   backgroundColor: isDark ? 'rgba(217, 183, 99, 0.08)' : 'rgba(217, 183, 99, 0.1)',
                   display: 'flex',
                   alignItems: 'center',
@@ -792,7 +792,7 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
                 alignItems: 'center',
                 p: 1.5,
                 px: 2,
-                borderRadius: 2.5,
+                borderRadius: 1,
                 border: '1.5px solid',
                 borderStyle: isDiscarded && !isAnswered ? 'dashed' : 'solid',
                 borderColor,
@@ -849,7 +849,7 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
                 sx={{
                   width: 28,
                   height: 28,
-                  borderRadius: 1.5,
+                  borderRadius: 1,
                   backgroundColor: letterBg,
                   color: letterColor,
                   fontWeight: 700,
@@ -989,7 +989,7 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
           icon={isAnnulled ? <CheckCircleOutlineIcon sx={{ color: PALETTE_COLORS.warning }} /> : isCorrectAnswer ? <CheckCircleOutlineIcon /> : <HighlightOffIcon />}
           sx={{
             mb: 2.5,
-            borderRadius: 2,
+            borderRadius: 1,
             border: '1px solid',
             borderColor: isAnnulled ? PALETTE_COLORS.warning : isCorrectAnswer ? PALETTE_COLORS.success : PALETTE_COLORS.danger,
             backgroundColor: isDark
@@ -1052,13 +1052,6 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
       </Box>
       </>
       )}
-
-      <Snackbar
-        open={copiedToastOpen}
-        autoHideDuration={3000}
-        onClose={() => setCopiedToastOpen(false)}
-        message="Link da questão copiado para a área de transferência!"
-      />
 
       {/* Modal de Edição */}
       <EditQuestionModal

@@ -11,7 +11,6 @@ import {
   Paper,
   Chip,
   CircularProgress,
-  Alert,
   Accordion,
   AccordionSummary,
   AccordionDetails,
@@ -31,6 +30,7 @@ import { SimilarTestMatch, TestEvaluation, Question } from '../../types';
 import { getSimilarTestPreview } from '../../services/api';
 import { FormattedText, stripRichTextMarkup } from '../common/FormattedText';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { useNotification } from '../../context/NotificationContext';
 
 interface SimilarTestDecisionDialogProps {
   open: boolean;
@@ -59,11 +59,18 @@ export const SimilarTestDecisionDialog: React.FC<SimilarTestDecisionDialogProps>
 }) => {
   const { mode } = useAppTheme();
   const isDark = mode === 'dark';
+  const { notifyError } = useNotification();
 
   const [previewMatch, setPreviewMatch] = useState<SimilarTestMatch | null>(null);
   const [previewCache, setPreviewCache] = useState<Record<number, TestEvaluation>>({});
   const [loadingPreview, setLoadingPreview] = useState(false);
-  const [previewError, setPreviewError] = useState<string | null>(null);
+  const [previewError, setPreviewErrorState] = useState<string | null>(null);
+  const setPreviewError = (msg: string | null) => {
+    setPreviewErrorState(msg);
+    if (msg) {
+      notifyError(msg);
+    }
+  };
   const [searchTerm, setSearchTerm] = useState('');
 
   useEffect(() => {
@@ -138,7 +145,7 @@ export const SimilarTestDecisionDialog: React.FC<SimilarTestDecisionDialogProps>
         defaultExpanded={idx === 0}
         variant="outlined"
         sx={{
-          borderRadius: '8px !important',
+          borderRadius: '6px !important',
           '&:before': { display: 'none' },
           mb: 1,
           overflow: 'hidden',
@@ -231,7 +238,7 @@ export const SimilarTestDecisionDialog: React.FC<SimilarTestDecisionDialogProps>
                     variant="outlined"
                     sx={{
                       p: 1.5,
-                      borderRadius: 1.5,
+                      borderRadius: 1,
                       bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.02)',
                       minWidth: 0,
                       overflowWrap: 'anywhere',
@@ -271,7 +278,7 @@ export const SimilarTestDecisionDialog: React.FC<SimilarTestDecisionDialogProps>
                     sx={{
                       border: '1px solid',
                       borderColor: 'divider',
-                      borderRadius: 1.5,
+                      borderRadius: 1,
                       p: 0.5,
                       bgcolor: 'background.paper',
                     }}
@@ -279,7 +286,7 @@ export const SimilarTestDecisionDialog: React.FC<SimilarTestDecisionDialogProps>
                     <img
                       src={imgUrl}
                       alt={`Imagem da questão ${q.identifier || idx + 1}`}
-                      style={{ maxWidth: '100%', maxHeight: 280, display: 'block', borderRadius: 4 }}
+                      style={{ maxWidth: '100%', maxHeight: 280, display: 'block', borderRadius: 1 }}
                     />
                   </Box>
                 ))}
@@ -298,7 +305,7 @@ export const SimilarTestDecisionDialog: React.FC<SimilarTestDecisionDialogProps>
                       key={alt.id || alt.identifier}
                       sx={{
                         p: 1,
-                        borderRadius: 1.5,
+                        borderRadius: 1,
                         border: '1px solid',
                         borderColor: isRight ? 'success.main' : 'divider',
                         bgcolor: isRight
@@ -384,7 +391,7 @@ export const SimilarTestDecisionDialog: React.FC<SimilarTestDecisionDialogProps>
                 variant="outlined"
                 sx={{
                   p: 2,
-                  borderRadius: 2,
+                  borderRadius: 1,
                   borderColor: 'divider',
                   display: 'flex',
                   flexDirection: { xs: 'column', sm: 'row' },
@@ -454,8 +461,6 @@ export const SimilarTestDecisionDialog: React.FC<SimilarTestDecisionDialogProps>
                 </Typography>
               </Box>
             )}
-
-            {previewError && <Alert severity="error">{previewError}</Alert>}
 
             {!loadingPreview && !previewError && currentPreview && (
               <>

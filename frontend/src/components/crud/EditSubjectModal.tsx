@@ -11,11 +11,11 @@ import {
   InputLabel,
   Select,
   MenuItem,
-  Alert,
 } from '@mui/material';
 import { getAreas, updateSubject } from '../../services/api';
 import { PALETTE_COLORS } from '../../theme/theme';
 import { Area, Subject } from '../../types';
+import { useNotification } from '../../context/NotificationContext';
 
 interface EditSubjectModalProps {
   open: boolean;
@@ -30,19 +30,18 @@ export const EditSubjectModal: React.FC<EditSubjectModalProps> = ({
   onClose,
   onUpdated,
 }) => {
+  const { notifyError, notifySuccess } = useNotification();
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [areaId, setAreaId] = useState<number | ''>('');
   const [areas, setAreas] = useState<Area[]>([]);
   const [loading, setLoading] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   useEffect(() => {
     if (open && subject) {
       setName(subject.name || '');
       setDescription(subject.description || '');
       setAreaId(subject.areaId || '');
-      setErrorMessage(null);
       getAreas().then(setAreas).catch(console.error);
     }
   }, [open, subject]);
@@ -50,23 +49,23 @@ export const EditSubjectModal: React.FC<EditSubjectModalProps> = ({
   const handleSubmit = async () => {
     if (!subject) return;
     if (!name.trim() || !areaId) {
-      setErrorMessage('Nome da matéria e Área vinculada são obrigatórios.');
+      notifyError('Nome da matéria e Área vinculada são obrigatórios.');
       return;
     }
 
     setLoading(true);
-    setErrorMessage(null);
     try {
       await updateSubject(subject.id, {
         name: name.trim(),
         description: description.trim() || undefined,
         areaId: Number(areaId),
       });
+      notifySuccess('Matéria atualizada com sucesso!');
       if (onUpdated) onUpdated();
       onClose();
     } catch (err: any) {
       console.error(err);
-      setErrorMessage(err.response?.data?.message || 'Erro ao atualizar matéria.');
+      notifyError(err.response?.data?.message || 'Erro ao atualizar matéria.');
     } finally {
       setLoading(false);
     }
@@ -76,11 +75,6 @@ export const EditSubjectModal: React.FC<EditSubjectModalProps> = ({
     <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
       <DialogTitle sx={{ fontWeight: 700 }}>Editar Matéria #{subject?.id}</DialogTitle>
       <DialogContent dividers>
-        {errorMessage && (
-          <Alert severity="error" sx={{ mb: 2 }} onClose={() => setErrorMessage(null)}>
-            {errorMessage}
-          </Alert>
-        )}
         <Stack spacing={2.5}>
           <TextField
             label="Nome da Matéria (Ex: História do Brasil)"

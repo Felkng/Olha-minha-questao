@@ -12,7 +12,6 @@ import {
   IconButton,
   Tooltip,
   CircularProgress,
-  Alert,
   TextField,
   InputAdornment,
 } from '@mui/material';
@@ -35,6 +34,7 @@ import { EditQuestionModal } from './EditQuestionModal';
 import { CreateQuestionModal } from './CreateQuestionModal';
 import { sortQuestionsByIdentifier } from '../../utils/questionUtils';
 import { stripRichTextMarkup } from '../common/FormattedText';
+import { useNotification } from '../../context/NotificationContext';
 
 interface TestQuestionsManagerModalProps {
   open: boolean;
@@ -49,9 +49,14 @@ export const TestQuestionsManagerModal: React.FC<TestQuestionsManagerModalProps>
   onClose,
   onUpdated,
 }) => {
+  const { notifyError, notifySuccess } = useNotification();
   const [questions, setQuestions] = useState<Question[]>([]);
   const [loading, setLoading] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const setErrorMessage = (msg: string | null) => {
+    if (msg) {
+      notifyError(msg);
+    }
+  };
 
   // Submodais
   const [selectedQuestionForEdit, setSelectedQuestionForEdit] = useState<Question | null>(null);
@@ -116,9 +121,11 @@ export const TestQuestionsManagerModal: React.FC<TestQuestionsManagerModalProps>
     try {
       await addQuestionToTest(test.id, qId);
       await loadQuestions();
+      notifySuccess('Questão vinculada à prova!');
       if (onUpdated) onUpdated();
-    } catch (err) {
+    } catch (err: any) {
       console.error('Erro ao vincular questão à prova:', err);
+      notifyError(err?.response?.data?.message || 'Erro ao vincular questão à prova.');
     } finally {
       setLinkingQuestionId(null);
     }
@@ -186,12 +193,6 @@ export const TestQuestionsManagerModal: React.FC<TestQuestionsManagerModalProps>
         </DialogTitle>
 
         <DialogContent dividers sx={{ minHeight: 350, maxHeight: '60vh', overflowY: 'auto' }}>
-          {errorMessage && (
-            <Alert severity="error" sx={{ mb: 2 }} onClose={() => setErrorMessage(null)}>
-              {errorMessage}
-            </Alert>
-          )}
-
           {loading ? (
             <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}>
               <CircularProgress size={32} />
@@ -210,7 +211,7 @@ export const TestQuestionsManagerModal: React.FC<TestQuestionsManagerModalProps>
                   variant="outlined"
                   sx={{
                     p: 2,
-                    borderRadius: 2,
+                    borderRadius: 1,
                     display: 'flex',
                     flexDirection: { xs: 'column', sm: 'row' },
                     justifyContent: 'space-between',
@@ -341,7 +342,7 @@ export const TestQuestionsManagerModal: React.FC<TestQuestionsManagerModalProps>
                     variant="outlined"
                     sx={{
                       p: 2,
-                      borderRadius: 2,
+                      borderRadius: 1,
                       display: 'flex',
                       justifyContent: 'space-between',
                       alignItems: 'center',

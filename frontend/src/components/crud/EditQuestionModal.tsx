@@ -5,7 +5,6 @@ import {
   DialogContent,
   DialogActions,
   Button,
-  Alert,
 } from '@mui/material';
 import { Area, Origin, Question, Subject, Test } from '../../types';
 import {
@@ -17,6 +16,7 @@ import {
 } from '../../services/api';
 import { PALETTE_COLORS } from '../../theme/theme';
 import { useAuth } from '../../context/AuthContext';
+import { useNotification } from '../../context/NotificationContext';
 import { QuestionFormFields } from './QuestionFormFields';
 import {
   FormAlternative,
@@ -62,7 +62,12 @@ export const EditQuestionModal: React.FC<EditQuestionModalProps> = ({
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [tests, setTests] = useState<Test[]>([]);
   const [loading, setLoading] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const { notifyError, notifySuccess } = useNotification();
+  const setErrorMessage = (msg: string | null) => {
+    if (msg) {
+      notifyError(msg);
+    }
+  };
 
   useEffect(() => {
     if (open && question) {
@@ -184,6 +189,7 @@ export const EditQuestionModal: React.FC<EditQuestionModalProps> = ({
         alternatives: formattedAlternatives,
       });
 
+      notifySuccess('Questão atualizada com sucesso!');
       if (onUpdated) onUpdated();
       onClose();
     } catch (err: any) {
@@ -198,12 +204,6 @@ export const EditQuestionModal: React.FC<EditQuestionModalProps> = ({
     <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth>
       <DialogTitle sx={{ fontWeight: 800 }}>Editar Questão</DialogTitle>
       <DialogContent dividers>
-        {errorMessage && (
-          <Alert severity="error" sx={{ mb: 2 }}>
-            {errorMessage}
-          </Alert>
-        )}
-
         <QuestionFormFields
           identifier={identifier}
           onIdentifierChange={setIdentifier}

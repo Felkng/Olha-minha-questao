@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import {
-  Alert,
   Box,
   Button,
   CircularProgress,
@@ -13,6 +12,7 @@ import {
 } from '@mui/material';
 import { registerUser } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
+import { useNotification } from '../../context/NotificationContext';
 
 interface RegisterModalProps {
   open: boolean;
@@ -22,25 +22,25 @@ interface RegisterModalProps {
 
 export const RegisterModal: React.FC<RegisterModalProps> = ({ open, onClose, onSwitchToLogin }) => {
   const { login } = useAuth();
+  const { notifyError, notifySuccess } = useNotification();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
-    setError(null);
     try {
       const response = await registerUser({ name, email, password });
       login(response.user);
+      notifySuccess('Conta criada com sucesso!');
       onClose();
       setName('');
       setEmail('');
       setPassword('');
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Erro ao realizar cadastro. Tente outro email.');
+      notifyError(err.response?.data?.message || 'Erro ao realizar cadastro. Tente outro email.');
     } finally {
       setLoading(false);
     }
@@ -48,10 +48,9 @@ export const RegisterModal: React.FC<RegisterModalProps> = ({ open, onClose, onS
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth>
-      <DialogTitle>Criar Conta (GENERAL)</DialogTitle>
+      <DialogTitle>Criar Conta</DialogTitle>
       <form onSubmit={handleSubmit}>
         <DialogContent dividers>
-          {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
           <TextField
             fullWidth
             label="Nome Completo"

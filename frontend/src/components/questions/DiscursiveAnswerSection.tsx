@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import {
-  Alert,
   Box,
   Button,
   Chip,
@@ -18,6 +17,7 @@ import { DiscursiveGradeResponse } from '../../types';
 import { gradeDiscursiveQuestion, getLatestDiscursiveAttempt } from '../../services/api';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
+import { useNotification } from '../../context/NotificationContext';
 
 interface DiscursiveGradeCardProps {
   grade: DiscursiveGradeResponse;
@@ -36,7 +36,7 @@ export const DiscursiveGradeCard: React.FC<DiscursiveGradeCardProps> = ({ grade,
       variant="outlined"
       sx={{
         p: 2.5,
-        borderRadius: 1.5,
+        borderRadius: 1,
         borderColor: 'divider',
         bgcolor: isDark ? 'rgba(255, 255, 255, 0.02)' : 'rgba(0, 0, 0, 0.015)',
       }}
@@ -195,18 +195,17 @@ export const DiscursiveAnswerSection: React.FC<DiscursiveAnswerSectionProps> = (
   onGraded,
 }) => {
   const { user } = useAuth();
+  const { notifyError } = useNotification();
   const [answerText, setAnswerText] = useState('');
   const [grading, setGrading] = useState(false);
   const [loadingSaved, setLoadingSaved] = useState(false);
   const [grade, setGrade] = useState<DiscursiveGradeResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
     setAnswerText('');
     setGrading(false);
     setGrade(null);
-    setError(null);
 
     if (user?.id) {
       setLoadingSaved(true);
@@ -233,7 +232,6 @@ export const DiscursiveAnswerSection: React.FC<DiscursiveAnswerSectionProps> = (
   const handleGrade = async () => {
     if (!answerText.trim()) return;
     setGrading(true);
-    setError(null);
     try {
       const res = await gradeDiscursiveQuestion(questionId, {
         answerText: answerText.trim(),
@@ -242,7 +240,7 @@ export const DiscursiveAnswerSection: React.FC<DiscursiveAnswerSectionProps> = (
       setGrade(res);
       if (onGraded) onGraded(res);
     } catch (err: any) {
-      setError(
+      notifyError(
         err.response?.data?.message || 'Não foi possível corrigir a resposta no momento. Tente novamente em instantes.'
       );
     } finally {
@@ -252,7 +250,6 @@ export const DiscursiveAnswerSection: React.FC<DiscursiveAnswerSectionProps> = (
 
   const handleReset = () => {
     setGrade(null);
-    setError(null);
   };
 
   return (
@@ -277,12 +274,6 @@ export const DiscursiveAnswerSection: React.FC<DiscursiveAnswerSectionProps> = (
           </Typography>
         </Stack>
       </Box>
-
-      {error && (
-        <Alert severity="error" onClose={() => setError(null)}>
-          {error}
-        </Alert>
-      )}
 
       {grade ? (
         <>

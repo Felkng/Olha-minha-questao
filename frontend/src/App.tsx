@@ -22,6 +22,8 @@ import { SaveToFolderModal } from './components/folders/SaveToFolderModal';
 import { Question } from './types';
 import { AuthProvider } from './context/AuthContext';
 import { ExamImportProvider } from './context/ExamImportContext';
+import { NotificationProvider } from './context/NotificationContext';
+import { NotificationContainer } from './components/common/NotificationContainer';
 
 export const App: React.FC = () => {
   const [saveModalOpen, setSaveModalOpen] = useState<boolean>(false);
@@ -33,10 +35,11 @@ export const App: React.FC = () => {
   };
 
   return (
-    <AuthProvider>
-      <ExamImportProvider>
-        <BrowserRouter>
-        <MainLayout>
+    <NotificationProvider>
+      <AuthProvider>
+        <ExamImportProvider>
+          <BrowserRouter>
+          <MainLayout>
           <Routes>
             <Route path="/" element={<LandingPage />} />
             <Route
@@ -105,9 +108,11 @@ export const App: React.FC = () => {
             onClose={() => setSaveModalOpen(false)}
             question={selectedQuestionForSave}
           />
-        </MainLayout>
-      </BrowserRouter>
-      </ExamImportProvider>
-    </AuthProvider>
+          </MainLayout>
+        </BrowserRouter>
+        <NotificationContainer />
+        </ExamImportProvider>
+      </AuthProvider>
+    </NotificationProvider>
   );
 };

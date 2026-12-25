@@ -15,7 +15,6 @@ import {
   Switch,
   Box,
   Chip,
-  Alert,
   CircularProgress,
   Divider,
 } from '@mui/material';
@@ -24,6 +23,7 @@ import DownloadIcon from '@mui/icons-material/Download';
 import { Folder } from '../../types';
 import { exportFlashcardDeckPdf } from '../../services/api';
 import { PALETTE_COLORS } from '../../theme/theme';
+import { useNotification } from '../../context/NotificationContext';
 
 export interface ActiveDeckFilters {
   areaId?: number | '';
@@ -53,8 +53,8 @@ export const ExportDeckPdfModal: React.FC<ExportDeckPdfModalProps> = ({
   const [includeMetadata, setIncludeMetadata] = useState<boolean>(true);
   const [applyActiveFilters, setApplyActiveFilters] = useState<boolean>(true);
 
+  const { notifyError, notifySuccess } = useNotification();
   const [exporting, setExporting] = useState<boolean>(false);
-  const [error, setError] = useState<string | null>(null);
 
   const hasActiveFilters = Boolean(
     activeFilters?.areaId || activeFilters?.subjectId || activeFilters?.search?.trim()
@@ -62,7 +62,6 @@ export const ExportDeckPdfModal: React.FC<ExportDeckPdfModalProps> = ({
 
   useEffect(() => {
     if (open) {
-      setError(null);
       setApplyActiveFilters(hasActiveFilters);
     }
   }, [open, hasActiveFilters]);
@@ -70,7 +69,6 @@ export const ExportDeckPdfModal: React.FC<ExportDeckPdfModalProps> = ({
   const handleExport = async () => {
     if (!folder) return;
     setExporting(true);
-    setError(null);
 
     try {
       await exportFlashcardDeckPdf(folder.id, folder.name, {
@@ -83,10 +81,11 @@ export const ExportDeckPdfModal: React.FC<ExportDeckPdfModalProps> = ({
         subjectId: applyActiveFilters && hasActiveFilters ? activeFilters?.subjectId : undefined,
         search: applyActiveFilters && hasActiveFilters ? activeFilters?.search : undefined,
       });
+      notifySuccess('PDF do deck gerado com sucesso!');
       onClose();
     } catch (err) {
       console.error('Erro ao exportar deck em PDF:', err);
-      setError('Não foi possível gerar o PDF do deck. Tente novamente em instantes.');
+      notifyError('Não foi possível gerar o PDF do deck. Tente novamente em instantes.');
     } finally {
       setExporting(false);
     }
@@ -108,7 +107,7 @@ export const ExportDeckPdfModal: React.FC<ExportDeckPdfModalProps> = ({
             <Box
               sx={{
                 p: 2,
-                borderRadius: 2,
+                borderRadius: 1,
                 border: '1px solid',
                 borderColor: 'divider',
                 borderLeft: `5px solid ${folder.color || PALETTE_COLORS.primary}`,
@@ -136,12 +135,6 @@ export const ExportDeckPdfModal: React.FC<ExportDeckPdfModalProps> = ({
                 </Typography>
               )}
             </Box>
-
-            {error && (
-              <Alert severity="error" sx={{ borderRadius: 2 }}>
-                {error}
-              </Alert>
-            )}
 
             {/* Organização */}
             <FormControl component="fieldset">
@@ -311,7 +304,7 @@ export const ExportDeckPdfModal: React.FC<ExportDeckPdfModalProps> = ({
           startIcon={exporting ? <CircularProgress size={18} color="inherit" /> : <DownloadIcon />}
           sx={{
             fontWeight: 700,
-            borderRadius: 2,
+            borderRadius: 1,
             backgroundColor: PALETTE_COLORS.primary,
             color: '#1a1e24',
           }}

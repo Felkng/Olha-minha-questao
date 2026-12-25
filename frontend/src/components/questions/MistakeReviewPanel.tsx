@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import {
-  Alert,
   Box,
   Button,
   CircularProgress,
@@ -15,6 +14,7 @@ import { FormattedText } from '../common/FormattedText';
 import { MistakeReviewResponse } from '../../types';
 import { reviewQuestionMistake } from '../../services/api';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { useNotification } from '../../context/NotificationContext';
 
 interface MistakeReviewPanelProps {
   questionId: number;
@@ -29,17 +29,16 @@ export const MistakeReviewPanel: React.FC<MistakeReviewPanelProps> = ({
 }) => {
   const { mode } = useAppTheme();
   const isDark = mode === 'dark';
+  const { notifyError } = useNotification();
 
   const [review, setReview] = useState<MistakeReviewResponse | null>(null);
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     setReview(null);
     setOpen(false);
     setLoading(false);
-    setError(null);
   }, [questionId, selectedAlternativeId, selectedAlternativeLetter]);
 
   const handleReview = async () => {
@@ -48,7 +47,6 @@ export const MistakeReviewPanel: React.FC<MistakeReviewPanelProps> = ({
       return;
     }
     setLoading(true);
-    setError(null);
     try {
       const res = await reviewQuestionMistake(questionId, {
         selectedAlternativeId: selectedAlternativeId ?? undefined,
@@ -57,7 +55,7 @@ export const MistakeReviewPanel: React.FC<MistakeReviewPanelProps> = ({
       setReview(res);
       setOpen(true);
     } catch (err: any) {
-      setError(
+      notifyError(
         err.response?.data?.message || 'Não foi possível gerar a revisão no momento. Tente novamente em instantes.'
       );
     } finally {
@@ -96,12 +94,6 @@ export const MistakeReviewPanel: React.FC<MistakeReviewPanelProps> = ({
         {loading ? 'Analisando seu erro...' : open && review ? 'Ocultar revisão' : 'Revisar erro com IA'}
       </Button>
 
-      {error && (
-        <Alert severity="error" sx={{ mt: 1.25 }} onClose={() => setError(null)}>
-          {error}
-        </Alert>
-      )}
-
       <Collapse in={open && Boolean(review)}>
         {review && (
           <Paper
@@ -109,7 +101,7 @@ export const MistakeReviewPanel: React.FC<MistakeReviewPanelProps> = ({
             sx={{
               mt: 1.5,
               p: 2,
-              borderRadius: 1.5,
+              borderRadius: 1,
               borderColor: 'divider',
               bgcolor: isDark ? 'rgba(255, 255, 255, 0.02)' : 'rgba(0, 0, 0, 0.015)',
             }}
