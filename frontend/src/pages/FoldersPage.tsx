@@ -223,7 +223,7 @@ export const FoldersPage: React.FC = () => {
                   }}
                   sx={{
                     p: 3,
-                    borderRadius: 3,
+                    borderRadius: 1,
                     cursor: 'pointer',
                     position: 'relative',
                     borderLeft: `6px solid ${folder.color}`,
@@ -359,7 +359,7 @@ export const FoldersPage: React.FC = () => {
           })}
         </Grid>
       ) : (
-        <Paper elevation={4} sx={{ p: 6, textAlign: 'center', borderRadius: 3 }}>
+        <Paper elevation={4} sx={{ p: 6, textAlign: 'center', borderRadius: 1 }}>
           <FolderSpecialOutlinedIcon sx={{ fontSize: 52, color: 'text.secondary', mb: 2 }} />
           <Typography variant="h6" sx={{ fontWeight: 700, mb: 1 }}>
             Nenhuma pasta de {currentTab === 'QUESTION' ? 'questões' : currentTab === 'TEST' ? 'provas' : 'flashcards'} encontrada
@@ -419,7 +419,7 @@ export const FoldersPage: React.FC = () => {
             elevation={0}
             sx={{
               p: 1.5,
-              borderRadius: 2,
+              borderRadius: 1,
               border: '1px solid',
               borderColor: 'divider',
               display: 'flex',

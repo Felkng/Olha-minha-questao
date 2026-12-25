@@ -331,7 +331,7 @@ export const QuestionFormFields: React.FC<QuestionFormFieldsProps> = ({
             elevation={0}
             sx={{
               p: 1.5,
-              borderRadius: 2,
+              borderRadius: 1,
               border: '1px solid',
               borderColor: 'divider',
               display: 'flex',
@@ -370,7 +370,7 @@ export const QuestionFormFields: React.FC<QuestionFormFieldsProps> = ({
           elevation={0}
           sx={{
             p: 1.5,
-            borderRadius: 2,
+            borderRadius: 1,
             border: '1px solid',
             borderColor: isAnnulled ? PALETTE_COLORS.warning : 'divider',
             backgroundColor: isAnnulled ? 'rgba(255, 152, 0, 0.08)' : 'transparent',
@@ -471,7 +471,7 @@ export const QuestionFormFields: React.FC<QuestionFormFieldsProps> = ({
             p: 1.5,
             textAlign: 'center',
             cursor: 'pointer',
-            borderRadius: 2,
+            borderRadius: 1,
             border: '2px dashed',
             borderColor: isDraggingQuestion ? PALETTE_COLORS.primary : 'divider',
             backgroundColor: isDraggingQuestion
@@ -508,7 +508,7 @@ export const QuestionFormFields: React.FC<QuestionFormFieldsProps> = ({
               p: 1.5,
               border: '1px solid',
               borderColor: 'divider',
-              borderRadius: 2,
+              borderRadius: 1,
               bgcolor: 'action.hover',
             }}
           >
@@ -522,7 +522,7 @@ export const QuestionFormFields: React.FC<QuestionFormFieldsProps> = ({
                   sx={{
                     position: 'relative',
                     display: 'inline-block',
-                    borderRadius: 1.5,
+                    borderRadius: 1,
                     overflow: 'hidden',
                     border: '1px solid',
                     borderColor: 'divider',
@@ -632,7 +632,7 @@ export const QuestionFormFields: React.FC<QuestionFormFieldsProps> = ({
                     const ref = textualReferences.find((r, idx) => (r.id !== undefined ? r.id : idx) === val) || textualReferences[val];
                     if (!ref) return null;
                     return (
-                      <Paper key={val} variant="outlined" sx={{ p: 1.5, bgcolor: 'action.hover', borderRadius: 1.5 }}>
+                      <Paper key={val} variant="outlined" sx={{ p: 1.5, bgcolor: 'action.hover', borderRadius: 1 }}>
                         <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 0.75 }}>
                           <MenuBookIcon fontSize="small" color="primary" />
                           <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
@@ -673,7 +673,7 @@ export const QuestionFormFields: React.FC<QuestionFormFieldsProps> = ({
                 </Select>
               </FormControl>
               {textualReferenceValue !== null && textualReferenceValue !== undefined && textualReferences[Number(textualReferenceValue)] && (
-                <Paper variant="outlined" sx={{ p: 1.5, mt: 1, bgcolor: 'action.hover', borderRadius: 1.5 }}>
+                <Paper variant="outlined" sx={{ p: 1.5, mt: 1, bgcolor: 'action.hover', borderRadius: 1 }}>
                   <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 0.75 }}>
                     <MenuBookIcon fontSize="small" color="primary" />
                     <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
@@ -717,7 +717,7 @@ export const QuestionFormFields: React.FC<QuestionFormFieldsProps> = ({
                 variant="outlined"
                 sx={{
                   p: 1.25,
-                  borderRadius: 2,
+                  borderRadius: 1,
                   borderColor: isAnnulled
                     ? PALETTE_COLORS.warning
                     : isCorrect

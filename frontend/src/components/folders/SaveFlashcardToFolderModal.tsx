@@ -175,7 +175,7 @@ export const SaveFlashcardToFolderModal: React.FC<SaveFlashcardToFolderModalProp
                   onClick={() => handleToggleFolder(folder.id)}
                   sx={{
                     p: 1.5,
-                    borderRadius: 2,
+                    borderRadius: 1,
                     cursor: 'pointer',
                     display: 'flex',
                     alignItems: 'center',
@@ -249,7 +249,7 @@ export const SaveFlashcardToFolderModal: React.FC<SaveFlashcardToFolderModalProp
             Criar Nova Pasta de Flashcards
           </Button>
         ) : (
-          <Paper variant="outlined" sx={{ p: 2, borderRadius: 2, backgroundColor: 'background.default' }}>
+          <Paper variant="outlined" sx={{ p: 2, borderRadius: 1, backgroundColor: 'background.default' }}>
             <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1.5 }}>
               Nova Pasta / Deck
             </Typography>

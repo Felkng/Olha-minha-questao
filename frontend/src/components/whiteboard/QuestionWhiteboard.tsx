@@ -2087,7 +2087,7 @@ export const QuestionWhiteboard: React.FC<QuestionWhiteboardProps> = ({ question
             '& .MuiToggleButtonGroup-grouped': {
               border: '1px solid !important',
               borderColor: isDark ? 'rgba(255, 255, 255, 0.12) !important' : 'rgba(0, 0, 0, 0.12) !important',
-              borderRadius: '8px !important',
+              borderRadius: '6px !important',
               m: '0 !important',
               p: { xs: '4px 6px', sm: '6px 8px' },
               minWidth: { xs: 32, sm: 36 },
@@ -2303,7 +2303,7 @@ export const QuestionWhiteboard: React.FC<QuestionWhiteboardProps> = ({ question
               gap: 0.75,
               px: 1.5,
               py: 0.75,
-              borderRadius: '8px',
+              borderRadius: '6px',
               minWidth: 'max-content',
               backgroundColor: isDark ? 'rgba(22, 26, 32, 0.94)' : 'rgba(255, 255, 255, 0.94)',
               backdropFilter: 'blur(8px)',
@@ -2410,7 +2410,7 @@ export const QuestionWhiteboard: React.FC<QuestionWhiteboardProps> = ({ question
               color: inlineTextState.color,
               background: 'transparent',
               border: `1px dashed ${inlineTextState.color}`,
-              borderRadius: 3,
+              borderRadius: 1,
               outline: 'none',
               resize: 'none',
               padding: '2px 4px',
@@ -2435,7 +2435,7 @@ export const QuestionWhiteboard: React.FC<QuestionWhiteboardProps> = ({ question
         fullWidth
         PaperProps={{
           sx: {
-            borderRadius: 3,
+            borderRadius: 1,
             backgroundColor: isDark ? '#1a1e24' : '#ffffff',
           },
         }}
@@ -2454,7 +2454,7 @@ export const QuestionWhiteboard: React.FC<QuestionWhiteboardProps> = ({ question
               <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1, color: PALETTE_COLORS.primary }}>
                 Ferramentas e Desenho
               </Typography>
-              <TableContainer component={Paper} variant="outlined" sx={{ borderRadius: 2 }}>
+              <TableContainer component={Paper} variant="outlined" sx={{ borderRadius: 1 }}>
                 <Table size="small">
                   <TableBody>
                     {[
@@ -2501,7 +2501,7 @@ export const QuestionWhiteboard: React.FC<QuestionWhiteboardProps> = ({ question
               <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1, color: PALETTE_COLORS.secondary }}>
                 Edição de Objetos e Histórico
               </Typography>
-              <TableContainer component={Paper} variant="outlined" sx={{ borderRadius: 2 }}>
+              <TableContainer component={Paper} variant="outlined" sx={{ borderRadius: 1 }}>
                 <Table size="small">
                   <TableBody>
                     {[
@@ -2546,7 +2546,7 @@ export const QuestionWhiteboard: React.FC<QuestionWhiteboardProps> = ({ question
               <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1, color: PALETTE_COLORS.success }}>
                 Navegação e Ajuste Fino
               </Typography>
-              <TableContainer component={Paper} variant="outlined" sx={{ borderRadius: 2 }}>
+              <TableContainer component={Paper} variant="outlined" sx={{ borderRadius: 1 }}>
                 <Table size="small">
                   <TableBody>
                     {[
@@ -2605,7 +2605,7 @@ export const QuestionWhiteboard: React.FC<QuestionWhiteboardProps> = ({ question
           sx={{
             p: 4,
             textAlign: 'center',
-            borderRadius: 3,
+            borderRadius: 1,
             border: '1px dashed',
             borderColor: PALETTE_COLORS.primary,
             backgroundColor: isDark ? 'rgba(255, 230, 0, 0.03)' : 'rgba(255, 230, 0, 0.05)',
@@ -2651,7 +2651,7 @@ export const QuestionWhiteboard: React.FC<QuestionWhiteboardProps> = ({ question
                 m: 0,
               }
             : {
-                borderRadius: 3,
+                borderRadius: 1,
                 border: '1px solid',
                 borderColor: 'divider',
                 mb: 4,

@@ -45,7 +45,7 @@ export const TestQuestionsNavigator: React.FC<TestQuestionsNavigatorProps> = ({
       sx={{
         p: { xs: 2, md: 2.5 },
         mb: 3,
-        borderRadius: 3,
+        borderRadius: 1,
         border: '1px solid',
         borderColor: 'divider',
         backgroundColor: isDark ? '#1a1e24' : '#ffffff',
@@ -169,7 +169,7 @@ export const TestQuestionsNavigator: React.FC<TestQuestionsNavigatorProps> = ({
                   minWidth: 42,
                   height: 36,
                   p: 0,
-                  borderRadius: 1.5,
+                  borderRadius: 1,
                   fontWeight: 700,
                   fontSize: '0.82rem',
                   backgroundColor: bgColor,

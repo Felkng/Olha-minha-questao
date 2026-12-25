@@ -384,7 +384,7 @@ export const TextualReferenceDrawer: React.FC<TextualReferenceDrawerProps> = ({
           sx={{
             p: 1.25,
             px: 1.5,
-            borderRadius: 2,
+            borderRadius: 1,
             border: '1px solid',
             borderColor: 'divider',
             backgroundColor: isDark ? 'rgba(255, 255, 255, 0.03)' : 'rgba(0, 0, 0, 0.02)',
@@ -412,7 +412,7 @@ export const TextualReferenceDrawer: React.FC<TextualReferenceDrawerProps> = ({
                   textTransform: 'none',
                   py: 0.25,
                   px: 1.2,
-                  borderRadius: 1.5,
+                  borderRadius: 1,
                   borderColor: 'divider',
                 }}
               >
@@ -433,7 +433,7 @@ export const TextualReferenceDrawer: React.FC<TextualReferenceDrawerProps> = ({
             left: Math.max(10, Math.min(window.innerWidth - 260, floatingMenuPos.left - 120)),
             zIndex: 1500,
             p: 0.5,
-            borderRadius: 2,
+            borderRadius: 1,
             display: 'flex',
             alignItems: 'center',
             gap: 0.5,
@@ -535,7 +535,7 @@ export const TextualReferenceDrawer: React.FC<TextualReferenceDrawerProps> = ({
           sx={{
             mb: 2.5,
             p: 2.5,
-            borderRadius: 2,
+            borderRadius: 1,
             border: '1px solid',
             borderColor: 'divider',
             backgroundColor: isDark ? 'rgba(0, 0, 0, 0.2)' : 'rgba(0, 0, 0, 0.02)',
@@ -562,7 +562,7 @@ export const TextualReferenceDrawer: React.FC<TextualReferenceDrawerProps> = ({
             sx={{
               p: 2,
               mb: 2,
-              borderRadius: 2,
+              borderRadius: 1,
               border: '1px solid',
               borderColor: 'divider',
               backgroundColor: isDark ? 'rgba(255, 255, 255, 0.02)' : 'rgba(0, 0, 0, 0.02)',
@@ -622,7 +622,7 @@ export const TextualReferenceDrawer: React.FC<TextualReferenceDrawerProps> = ({
           onClick={onClose}
           sx={{
             fontWeight: 700,
-            borderRadius: 2,
+            borderRadius: 1,
             px: 3.5,
             py: 1,
             backgroundColor: isDark ? PALETTE_COLORS.primary : undefined,

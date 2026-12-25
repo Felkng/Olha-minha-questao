@@ -182,7 +182,7 @@ export const SaveToFolderModal: React.FC<SaveToFolderModalProps> = ({
                       sx={{
                         p: 1.5,
                         px: 2,
-                        borderRadius: 2,
+                        borderRadius: 1,
                         border: '1.5px solid',
                         borderColor: isChecked ? folder.color : 'divider',
                         backgroundColor: isChecked ? `${folder.color}15` : 'transparent',
@@ -243,7 +243,7 @@ export const SaveToFolderModal: React.FC<SaveToFolderModalProps> = ({
                 Criar Nova Pasta
               </Button>
             ) : (
-              <Paper elevation={0} sx={{ p: 2, borderRadius: 2, backgroundColor: 'action.hover' }}>
+              <Paper elevation={0} sx={{ p: 2, borderRadius: 1, backgroundColor: 'action.hover' }}>
                 <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1.5 }}>
                   Nova Pasta de Questões
                 </Typography>

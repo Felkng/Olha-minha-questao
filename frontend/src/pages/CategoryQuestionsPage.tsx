@@ -167,7 +167,7 @@ export const CategoryQuestionsPage: React.FC<CategoryQuestionsPageProps> = ({
       </Box>
 
       {questions.length === 0 ? (
-        <Alert severity="info" sx={{ borderRadius: 2 }}>
+        <Alert severity="info" sx={{ borderRadius: 1 }}>
           Nenhuma questão cadastrada para esta {type === 'origin' ? 'banca' : 'área'}.
         </Alert>
       ) : (

@@ -28,7 +28,7 @@ export const CardGridSkeleton: React.FC<CardGridSkeletonProps> = ({
             elevation={3}
             sx={{
               p: 3,
-              borderRadius: 3,
+              borderRadius: 1,
               height: cardHeight,
               display: 'flex',
               flexDirection: 'column',
@@ -37,7 +37,7 @@ export const CardGridSkeleton: React.FC<CardGridSkeletonProps> = ({
           >
             <Box>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 2 }}>
-                <Skeleton variant="rounded" width={44} height={44} sx={{ borderRadius: 2 }} />
+                <Skeleton variant="rounded" width={44} height={44} sx={{ borderRadius: 1 }} />
                 <Box sx={{ flexGrow: 1 }}>
                   <Skeleton variant="text" width="70%" height={24} />
                   <Skeleton variant="text" width="40%" height={18} />
@@ -50,10 +50,10 @@ export const CardGridSkeleton: React.FC<CardGridSkeletonProps> = ({
 
             <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mt: 2 }}>
               <Stack direction="row" spacing={1}>
-                <Skeleton variant="rounded" width={60} height={24} sx={{ borderRadius: 1.5 }} />
-                <Skeleton variant="rounded" width={50} height={24} sx={{ borderRadius: 1.5 }} />
+                <Skeleton variant="rounded" width={60} height={24} sx={{ borderRadius: 1 }} />
+                <Skeleton variant="rounded" width={50} height={24} sx={{ borderRadius: 1 }} />
               </Stack>
-              <Skeleton variant="rounded" width={80} height={28} sx={{ borderRadius: 1.5 }} />
+              <Skeleton variant="rounded" width={80} height={28} sx={{ borderRadius: 1 }} />
             </Box>
           </Paper>
         </Grid>

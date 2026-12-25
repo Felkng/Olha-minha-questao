@@ -8,7 +8,7 @@ export const QuestionSkeleton: React.FC = () => {
       sx={{
         p: { xs: 2.5, md: 3.5 },
         mb: 3,
-        borderRadius: 3,
+        borderRadius: 1,
       }}
     >
       {/* Header Chips Skeleton */}
@@ -36,13 +36,13 @@ export const QuestionSkeleton: React.FC = () => {
       {/* Alternatives Skeleton */}
       <Stack spacing={1.5} sx={{ mb: 3 }}>
         {[1, 2, 3, 4, 5].map((idx) => (
-          <Skeleton key={idx} variant="rounded" height={48} sx={{ borderRadius: 2.5 }} />
+          <Skeleton key={idx} variant="rounded" height={48} sx={{ borderRadius: 1 }} />
         ))}
       </Stack>
 
       {/* Footer Action Skeleton */}
       <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
-        <Skeleton variant="rounded" width={120} height={36} sx={{ borderRadius: 2 }} />
+        <Skeleton variant="rounded" width={120} height={36} sx={{ borderRadius: 1 }} />
       </Box>
     </Paper>
   );

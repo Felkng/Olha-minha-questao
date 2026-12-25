@@ -692,7 +692,7 @@ export const TestEvaluationPage: React.FC = () => {
   // SCREEN 1: Configuration / Pre-start Screen
   if (!isStarted && !result) {
     return (
-      <Paper elevation={4} sx={{ p: { xs: 3, md: 5 }, borderRadius: 3, maxWidth: 800, mx: 'auto', my: 4 }}>
+      <Paper elevation={4} sx={{ p: { xs: 3, md: 5 }, borderRadius: 1, maxWidth: 800, mx: 'auto', my: 4 }}>
         <Button
           startIcon={<ArrowBackIcon />}
           onClick={() => navigate(`/provas/${evaluation.id}`)}
@@ -740,7 +740,7 @@ export const TestEvaluationPage: React.FC = () => {
                 setTimerMinutes(item.val);
               }}
               sx={{
-                borderRadius: 2,
+                borderRadius: 1,
                 px: 2.5,
                 py: 1,
                 fontWeight: 600,
@@ -758,7 +758,7 @@ export const TestEvaluationPage: React.FC = () => {
               setTimerMinutes(customHours * 60 + customMinutes);
             }}
             sx={{
-              borderRadius: 2,
+              borderRadius: 1,
               px: 2.5,
               py: 1,
               fontWeight: 600,
@@ -775,7 +775,7 @@ export const TestEvaluationPage: React.FC = () => {
             sx={{
               p: 2.5,
               mb: 3,
-              borderRadius: 2,
+              borderRadius: 1,
               border: '1.5px solid',
               borderColor: PALETTE_COLORS.primary,
               backgroundColor: isDark ? 'rgba(217, 183, 99, 0.08)' : 'rgba(217, 183, 99, 0.06)',
@@ -824,12 +824,12 @@ export const TestEvaluationPage: React.FC = () => {
           </Paper>
         )}
 
-        <Alert severity="info" sx={{ mb: 2.5, borderRadius: 1.5 }}>
+        <Alert severity="info" sx={{ mb: 2.5, borderRadius: 1 }}>
           Durante o simulado você poderá navegar livremente entre as questões, pausar o cronômetro (atalho <strong>P</strong>) e clicar em <strong>Salvar e Sair</strong> para retomar depois em qualquer computador ou celular.
         </Alert>
 
         {isTrueFalseExam(evaluation.questions) && (
-          <Alert severity="warning" sx={{ mb: 3, borderRadius: 1.5 }}>
+          <Alert severity="warning" sx={{ mb: 3, borderRadius: 1 }}>
             <strong>Prova no formato Certo/Errado detectada:</strong> ao finalizar o simulado, você poderá alternar entre a <strong>Pontuação Normal</strong> e a pontuação de <strong>Erros Agregados</strong> (cada erro anula 1 acerto; questões em branco valem 0).
           </Alert>
         )}
@@ -841,7 +841,7 @@ export const TestEvaluationPage: React.FC = () => {
           fullWidth
           startIcon={<PlayCircleOutlineIcon />}
           onClick={handleStart}
-          sx={{ py: 1.5, fontWeight: 700, fontSize: '1.1rem', borderRadius: 2.5 }}
+          sx={{ py: 1.5, fontWeight: 700, fontSize: '1.1rem', borderRadius: 1 }}
         >
           Iniciar Simulado Agora
         </Button>
@@ -865,7 +865,7 @@ export const TestEvaluationPage: React.FC = () => {
           elevation={4}
           sx={{
             p: { xs: 3, md: 5 },
-            borderRadius: 2,
+            borderRadius: 1,
             mb: 4,
             textAlign: 'center',
             borderTop: `6px solid ${isSuccess ? PALETTE_COLORS.success : PALETTE_COLORS.danger}`,
@@ -915,7 +915,7 @@ export const TestEvaluationPage: React.FC = () => {
               mb: isAggregateView ? 2 : 4,
             }}
           >
-            <Paper elevation={0} sx={{ p: 2, borderRadius: 1.5, border: '1px solid', borderColor: 'divider' }}>
+            <Paper elevation={0} sx={{ p: 2, borderRadius: 1, border: '1px solid', borderColor: 'divider' }}>
               <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600 }}>
                 {isAggregateView ? 'APROVEITAMENTO LÍQUIDO' : 'APROVEITAMENTO'}
               </Typography>
@@ -924,7 +924,7 @@ export const TestEvaluationPage: React.FC = () => {
               </Typography>
             </Paper>
 
-            <Paper elevation={0} sx={{ p: 2, borderRadius: 1.5, border: '1px solid', borderColor: 'divider' }}>
+            <Paper elevation={0} sx={{ p: 2, borderRadius: 1, border: '1px solid', borderColor: 'divider' }}>
               <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600 }}>
                 {isAggregateView ? 'PONTUAÇÃO LÍQUIDA' : 'ACERTOS'}
               </Typography>
@@ -946,7 +946,7 @@ export const TestEvaluationPage: React.FC = () => {
               </Typography>
             </Paper>
 
-            <Paper elevation={0} sx={{ p: 2, borderRadius: 1.5, border: '1px solid', borderColor: 'divider' }}>
+            <Paper elevation={0} sx={{ p: 2, borderRadius: 1, border: '1px solid', borderColor: 'divider' }}>
               <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600 }}>
                 TEMPO GASTO
               </Typography>
@@ -955,7 +955,7 @@ export const TestEvaluationPage: React.FC = () => {
               </Typography>
             </Paper>
 
-            <Paper elevation={0} sx={{ p: 2, borderRadius: 1.5, border: '1px solid', borderColor: 'divider' }}>
+            <Paper elevation={0} sx={{ p: 2, borderRadius: 1, border: '1px solid', borderColor: 'divider' }}>
               <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600 }}>
                 {isAggregateView ? 'PENALIDADE' : 'DIFICULDADE'}
               </Typography>
@@ -1005,7 +1005,7 @@ export const TestEvaluationPage: React.FC = () => {
                 fontWeight: 800,
                 borderColor: PALETTE_COLORS.primary,
                 color: PALETTE_COLORS.primary,
-                borderRadius: 2,
+                borderRadius: 1,
                 '&:hover': {
                   borderColor: PALETTE_COLORS.primary,
                   backgroundColor: 'rgba(217, 183, 99, 0.1)',
@@ -1018,7 +1018,7 @@ export const TestEvaluationPage: React.FC = () => {
               variant="outlined"
               startIcon={<RestartAltIcon />}
               onClick={handleRestart}
-              sx={{ px: 3, py: 1.2, fontWeight: 700, borderRadius: 2 }}
+              sx={{ px: 3, py: 1.2, fontWeight: 700, borderRadius: 1 }}
             >
               Refazer Avaliação
             </Button>
@@ -1026,7 +1026,7 @@ export const TestEvaluationPage: React.FC = () => {
               variant="contained"
               color="primary"
               onClick={() => navigate('/provas')}
-              sx={{ px: 3, py: 1.2, fontWeight: 700, borderRadius: 2 }}
+              sx={{ px: 3, py: 1.2, fontWeight: 700, borderRadius: 1 }}
             >
               Ver Outras Provas
             </Button>
@@ -1062,7 +1062,7 @@ export const TestEvaluationPage: React.FC = () => {
               sx={{
                 p: 3,
                 mb: 3,
-                borderRadius: 3,
+                borderRadius: 1,
                 border: '1.5px solid',
                 borderColor: isAnnulled ? PALETTE_COLORS.warning : isCorrect ? PALETTE_COLORS.success : PALETTE_COLORS.danger,
               }}
@@ -1107,7 +1107,7 @@ export const TestEvaluationPage: React.FC = () => {
                       fontWeight: 700,
                       borderColor: PALETTE_COLORS.primary,
                       color: PALETTE_COLORS.primary,
-                      borderRadius: 1.5,
+                      borderRadius: 1,
                       textTransform: 'none',
                     }}
                   >
@@ -1182,7 +1182,7 @@ export const TestEvaluationPage: React.FC = () => {
                       key={alt.id}
                       sx={{
                         p: 1.5,
-                        borderRadius: 2,
+                        borderRadius: 1,
                         border: '1px solid',
                         borderColor: borderCol,
                         backgroundColor: bgColor,
@@ -1300,7 +1300,7 @@ export const TestEvaluationPage: React.FC = () => {
         sx={{
           p: 2,
           mb: 3,
-          borderRadius: 3,
+          borderRadius: 1,
           position: 'sticky',
           top: 80,
           zIndex: 10,
@@ -1326,7 +1326,7 @@ export const TestEvaluationPage: React.FC = () => {
             onClick={handleOpenExitDialog}
             sx={{
               fontWeight: 700,
-              borderRadius: 2,
+              borderRadius: 1,
               textTransform: 'none',
               borderColor: 'divider',
               color: 'text.secondary',
@@ -1388,7 +1388,7 @@ export const TestEvaluationPage: React.FC = () => {
             variant="contained"
             color="primary"
             onClick={() => setConfirmOpen(true)}
-            sx={{ fontWeight: 700, px: 3, borderRadius: 2 }}
+            sx={{ fontWeight: 700, px: 3, borderRadius: 1 }}
           >
             Finalizar Prova
           </Button>
@@ -1402,7 +1402,7 @@ export const TestEvaluationPage: React.FC = () => {
           sx={{
             p: { xs: 4, sm: 6 },
             my: 3,
-            borderRadius: 4,
+            borderRadius: 1,
             textAlign: 'center',
             border: '2px dashed',
             borderColor: PALETTE_COLORS.primary,
@@ -1433,7 +1433,7 @@ export const TestEvaluationPage: React.FC = () => {
                 startIcon={<SaveOutlinedIcon />}
                 onClick={handleSaveAndExit}
                 disabled={savingExit}
-                sx={{ px: 3, py: 1.4, fontWeight: 700, borderRadius: 3, textTransform: 'none' }}
+                sx={{ px: 3, py: 1.4, fontWeight: 700, borderRadius: 1, textTransform: 'none' }}
               >
                 Salvar e Retomar Depois
               </Button>
@@ -1447,7 +1447,7 @@ export const TestEvaluationPage: React.FC = () => {
                   py: 1.4,
                   fontWeight: 800,
                   fontSize: '1.02rem',
-                  borderRadius: 3,
+                  borderRadius: 1,
                   backgroundColor: PALETTE_COLORS.primary,
                   color: '#1a1e24',
                   '&:hover': { backgroundColor: '#c4a251' },
@@ -1471,7 +1471,7 @@ export const TestEvaluationPage: React.FC = () => {
 
           {/* Active Question Paper */}
           {currentQuestion && (
-            <Paper elevation={4} sx={{ p: { xs: 2.5, md: 4 }, borderRadius: 3, mb: 3 }}>
+            <Paper elevation={4} sx={{ p: { xs: 2.5, md: 4 }, borderRadius: 1, mb: 3 }}>
               <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2, flexWrap: 'wrap', gap: 1 }}>
                 <Stack direction="row" spacing={1} alignItems="center">
                   <Chip
@@ -1499,7 +1499,7 @@ export const TestEvaluationPage: React.FC = () => {
                     p: 1.5,
                     px: 2,
                     mb: 2.5,
-                    borderRadius: 2,
+                    borderRadius: 1,
                     cursor: 'pointer',
                     display: 'flex',
                     alignItems: 'center',
@@ -1624,7 +1624,7 @@ export const TestEvaluationPage: React.FC = () => {
                         alignItems: 'center',
                         p: 1.5,
                         px: 2,
-                        borderRadius: 2.5,
+                        borderRadius: 1,
                         border: '1.5px solid',
                         borderStyle: isDiscarded && !result ? 'dashed' : 'solid',
                         borderColor: isDiscarded && !result
@@ -1685,7 +1685,7 @@ export const TestEvaluationPage: React.FC = () => {
                         sx={{
                           width: 28,
                           height: 28,
-                          borderRadius: 1.5,
+                          borderRadius: 1,
                           backgroundColor: isDiscarded && !result
                             ? isDark
                               ? 'rgba(255, 255, 255, 0.03)'
@@ -1832,7 +1832,7 @@ export const TestEvaluationPage: React.FC = () => {
         }}
         maxWidth="sm"
         fullWidth
-        PaperProps={{ sx: { borderRadius: 3, p: 1 } }}
+        PaperProps={{ sx: { borderRadius: 1, p: 1 } }}
       >
         <DialogTitle sx={{ fontWeight: 800 }}>Sair do Simulado?</DialogTitle>
         <DialogContent>
@@ -1843,7 +1843,7 @@ export const TestEvaluationPage: React.FC = () => {
               ? ' Ao clicar em Salvar e Sair, todo o seu progresso e tempo ficam gravados na sua conta para retomar de onde parou em qualquer dispositivo.'
               : ' Seu progresso ficará salvo neste navegador para você retomar depois.'}
           </DialogContentText>
-          <Alert severity="info" sx={{ borderRadius: 2 }}>
+          <Alert severity="info" sx={{ borderRadius: 1 }}>
             As estatísticas oficiais da prova só serão contabilizadas quando você finalizar o simulado.
           </Alert>
         </DialogContent>
@@ -1867,7 +1867,7 @@ export const TestEvaluationPage: React.FC = () => {
                 setIsPaused(false);
               }}
               disabled={savingExit}
-              sx={{ textTransform: 'none', fontWeight: 600, borderRadius: 2 }}
+              sx={{ textTransform: 'none', fontWeight: 600, borderRadius: 1 }}
             >
               Continuar Respondendo
             </Button>
@@ -1878,7 +1878,7 @@ export const TestEvaluationPage: React.FC = () => {
               sx={{
                 textTransform: 'none',
                 fontWeight: 700,
-                borderRadius: 2,
+                borderRadius: 1,
                 backgroundColor: PALETTE_COLORS.primary,
                 color: '#1a1e24',
                 '&:hover': { backgroundColor: '#c4a251' },

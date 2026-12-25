@@ -96,7 +96,7 @@ export const QuestionDetailPage: React.FC<QuestionDetailPageProps> = ({
         >
           {backLabel}
         </Button>
-        <Alert severity="error" sx={{ borderRadius: 2 }}>
+        <Alert severity="error" sx={{ borderRadius: 1 }}>
           Questão não encontrada no sistema.
         </Alert>
       </Box>

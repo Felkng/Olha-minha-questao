@@ -73,7 +73,7 @@ export const ExamProcessingFloatingWidget: React.FC = () => {
         zIndex: 1300,
         width: { xs: 'calc(100vw - 32px)', sm: 340 },
         p: 2,
-        borderRadius: 1.5,
+        borderRadius: 1,
         cursor: 'pointer',
         border: '1px solid',
         borderColor: isFailed

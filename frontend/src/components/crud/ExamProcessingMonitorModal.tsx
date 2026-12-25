@@ -151,7 +151,7 @@ export const ExamProcessingMonitorModal: React.FC = () => {
       fullWidth
       PaperProps={{
         sx: {
-          borderRadius: 1.5,
+          borderRadius: 1,
           minHeight: { xs: '75vh', md: '72vh' },
           maxHeight: '88vh',
         },
@@ -220,7 +220,7 @@ export const ExamProcessingMonitorModal: React.FC = () => {
                     }}
                     sx={{
                       p: 1.5,
-                      borderRadius: 1.5,
+                      borderRadius: 1,
                       cursor: 'pointer',
                       borderWidth: selected ? 1.5 : 1,
                       borderColor: selected ? 'primary.main' : 'divider',
@@ -461,7 +461,7 @@ export const ExamProcessingMonitorModal: React.FC = () => {
                     <Paper
                       key={`${q.identifier}_${idx}`}
                       variant="outlined"
-                      sx={{ p: 2, borderRadius: 2 }}
+                      sx={{ p: 2, borderRadius: 1 }}
                     >
                       <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" sx={{ mb: 1 }}>
                         <Chip

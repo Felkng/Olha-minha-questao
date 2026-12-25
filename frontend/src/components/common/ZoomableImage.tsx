@@ -90,7 +90,7 @@ export const ZoomableImage: React.FC<ZoomableImageProps> = ({
             display: 'inline-flex',
             justifyContent: 'center',
             alignItems: 'center',
-            borderRadius: 2,
+            borderRadius: 1,
             overflow: 'hidden',
             cursor: 'pointer',
             border: '1.5px solid',
@@ -126,7 +126,7 @@ export const ZoomableImage: React.FC<ZoomableImageProps> = ({
             maxHeight,
             objectFit: 'contain',
             display: 'block',
-            borderRadius: 1.5,
+            borderRadius: 1,
             transition: 'filter 0.2s ease',
           }}
         />
@@ -143,7 +143,7 @@ export const ZoomableImage: React.FC<ZoomableImageProps> = ({
             gap: 0.75,
             px: 1.5,
             py: 0.6,
-            borderRadius: 20,
+            borderRadius: 1,
             backgroundColor: 'rgba(26, 30, 36, 0.85)',
             backdropFilter: 'blur(6px)',
             color: '#ffffff',
@@ -171,7 +171,7 @@ export const ZoomableImage: React.FC<ZoomableImageProps> = ({
           sx: {
             backgroundColor: isDark ? '#12161c' : '#ffffff',
             backgroundImage: 'none',
-            borderRadius: isFullScreen ? 0 : 3,
+            borderRadius: isFullScreen ? 0 : 1,
             maxHeight: isFullScreen ? '100vh' : '92vh',
             display: 'flex',
             flexDirection: 'column',
@@ -288,7 +288,7 @@ export const ZoomableImage: React.FC<ZoomableImageProps> = ({
                 maxWidth: isFullScreen ? '95vw' : '85vw',
                 maxHeight: isFullScreen ? '88vh' : '75vh',
                 objectFit: 'contain',
-                borderRadius: 2,
+                borderRadius: 1,
                 boxShadow: isDark
                   ? '0 8px 32px rgba(0,0,0,0.8)'
                   : '0 8px 32px rgba(0,0,0,0.15)',

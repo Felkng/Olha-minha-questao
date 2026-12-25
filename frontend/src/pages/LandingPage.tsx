@@ -289,7 +289,7 @@ export const LandingPage: React.FC = () => {
         elevation={2}
         sx={{
           p: { xs: 3, md: 4 },
-          borderRadius: 1.5,
+          borderRadius: 1,
           mb: 8,
           border: '1px solid',
           borderColor: 'divider',
@@ -312,7 +312,7 @@ export const LandingPage: React.FC = () => {
               sx={{
                 textAlign: 'center',
                 p: 2.5,
-                borderRadius: 1.5,
+                borderRadius: 1,
                 backgroundColor: isDark ? 'rgba(255, 255, 255, 0.02)' : 'rgba(0, 0, 0, 0.02)',
                 border: '1px solid',
                 borderColor: 'divider',
@@ -360,7 +360,7 @@ export const LandingPage: React.FC = () => {
               sx={{
                 textAlign: 'center',
                 p: 2.5,
-                borderRadius: 1.5,
+                borderRadius: 1,
                 backgroundColor: isDark ? 'rgba(255, 255, 255, 0.02)' : 'rgba(0, 0, 0, 0.02)',
                 border: '1px solid',
                 borderColor: 'divider',
@@ -408,7 +408,7 @@ export const LandingPage: React.FC = () => {
               sx={{
                 textAlign: 'center',
                 p: 2.5,
-                borderRadius: 1.5,
+                borderRadius: 1,
                 backgroundColor: isDark ? 'rgba(255, 255, 255, 0.02)' : 'rgba(0, 0, 0, 0.02)',
                 border: '1px solid',
                 borderColor: 'divider',
@@ -456,7 +456,7 @@ export const LandingPage: React.FC = () => {
               sx={{
                 textAlign: 'center',
                 p: 2.5,
-                borderRadius: 1.5,
+                borderRadius: 1,
                 backgroundColor: isDark ? 'rgba(255, 255, 255, 0.02)' : 'rgba(0, 0, 0, 0.02)',
                 border: '1px solid',
                 borderColor: 'divider',
@@ -504,7 +504,7 @@ export const LandingPage: React.FC = () => {
               sx={{
                 textAlign: 'center',
                 p: 2.5,
-                borderRadius: 1.5,
+                borderRadius: 1,
                 backgroundColor: isDark ? 'rgba(255, 255, 255, 0.02)' : 'rgba(0, 0, 0, 0.02)',
                 border: '1px solid',
                 borderColor: 'divider',
@@ -587,7 +587,7 @@ export const LandingPage: React.FC = () => {
                 elevation={0}
                 sx={{
                   height: '100%',
-                  borderRadius: 1.5,
+                  borderRadius: 1,
                   p: { xs: 0.5, sm: 1 },
                   transition: 'transform 0.2s ease, border-color 0.2s ease',
                   border: '1px solid',
@@ -618,7 +618,7 @@ export const LandingPage: React.FC = () => {
         elevation={0}
         sx={{
           p: { xs: 3, md: 5 },
-          borderRadius: 1.5,
+          borderRadius: 1,
           mb: 8,
           backgroundColor: isDark ? 'rgba(255, 255, 255, 0.02)' : 'rgba(0, 0, 0, 0.015)',
           border: '1px solid',
@@ -727,7 +727,7 @@ export const LandingPage: React.FC = () => {
         elevation={0}
         sx={{
           p: { xs: 4, md: 6 },
-          borderRadius: 1.5,
+          borderRadius: 1,
           textAlign: 'center',
           border: '1px solid',
           borderColor: PALETTE_COLORS.primary,

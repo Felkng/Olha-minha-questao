@@ -44,7 +44,7 @@ export const PaletteShowcase: React.FC = () => {
   ];
 
   return (
-    <Paper elevation={4} sx={{ p: 4, mb: 4, borderRadius: 3 }}>
+    <Paper elevation={4} sx={{ p: 4, mb: 4, borderRadius: 1 }}>
       <Typography variant="h5" sx={{ fontWeight: 700, mb: 1 }}>
         Paleta de Cores & Design System (Modo: {mode.toUpperCase()})
       </Typography>
@@ -63,7 +63,7 @@ export const PaletteShowcase: React.FC = () => {
                 height: '100%',
                 display: 'flex',
                 flexDirection: 'column',
-                borderRadius: 2,
+                borderRadius: 1,
               }}
             >
               <Box

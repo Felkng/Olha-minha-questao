@@ -486,13 +486,13 @@ export const FlashcardStudyPage: React.FC = () => {
   if (loading) {
     return (
       <Box sx={{ mb: 6, maxWidth: 800, mx: 'auto' }}>
-        <Skeleton variant="rounded" width={160} height={36} sx={{ mb: 3, borderRadius: 2 }} />
-        <Paper elevation={4} sx={{ p: { xs: 3, md: 4 }, borderRadius: 3, mb: 3 }}>
+        <Skeleton variant="rounded" width={160} height={36} sx={{ mb: 3, borderRadius: 1 }} />
+        <Paper elevation={4} sx={{ p: { xs: 3, md: 4 }, borderRadius: 1, mb: 3 }}>
           <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
-            <Skeleton variant="rounded" width={100} height={24} sx={{ borderRadius: 1.5 }} />
-            <Skeleton variant="rounded" width={80} height={24} sx={{ borderRadius: 1.5 }} />
+            <Skeleton variant="rounded" width={100} height={24} sx={{ borderRadius: 1 }} />
+            <Skeleton variant="rounded" width={80} height={24} sx={{ borderRadius: 1 }} />
           </Box>
-          <Skeleton variant="rounded" height={8} sx={{ borderRadius: 4, mb: 4 }} />
+          <Skeleton variant="rounded" height={8} sx={{ borderRadius: 1, mb: 4 }} />
           <Box sx={{ minHeight: 280, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', p: 3 }}>
             <Skeleton variant="text" width="60%" height={32} sx={{ mb: 2 }} />
             <Skeleton variant="text" width="80%" height={24} />
@@ -500,8 +500,8 @@ export const FlashcardStudyPage: React.FC = () => {
           </Box>
         </Paper>
         <Box sx={{ display: 'flex', justifyContent: 'center', gap: 2 }}>
-          <Skeleton variant="rounded" width={140} height={44} sx={{ borderRadius: 2.5 }} />
-          <Skeleton variant="rounded" width={140} height={44} sx={{ borderRadius: 2.5 }} />
+          <Skeleton variant="rounded" width={140} height={44} sx={{ borderRadius: 1 }} />
+          <Skeleton variant="rounded" width={140} height={44} sx={{ borderRadius: 1 }} />
         </Box>
       </Box>
     );
@@ -517,7 +517,7 @@ export const FlashcardStudyPage: React.FC = () => {
         >
           {backLabel}
         </Button>
-        <Paper elevation={4} sx={{ p: 6, borderRadius: 3 }}>
+        <Paper elevation={4} sx={{ p: 6, borderRadius: 1 }}>
           <Typography variant="h6" sx={{ fontWeight: 700, mb: 1 }}>
             Nenhum flashcard encontrado para estudo
           </Typography>
@@ -558,7 +558,7 @@ export const FlashcardStudyPage: React.FC = () => {
           elevation={6}
           sx={{
             p: { xs: 3, md: 5 },
-            borderRadius: 4,
+            borderRadius: 1,
             textAlign: 'center',
             mb: 4,
             position: 'relative',
@@ -591,7 +591,7 @@ export const FlashcardStudyPage: React.FC = () => {
                 elevation={0}
                 sx={{
                   p: 2,
-                  borderRadius: 2.5,
+                  borderRadius: 1,
                   border: '1px solid',
                   borderColor: PALETTE_COLORS.primary,
                   backgroundColor: isDark ? 'rgba(217, 183, 99, 0.08)' : 'rgba(217, 183, 99, 0.1)',
@@ -611,7 +611,7 @@ export const FlashcardStudyPage: React.FC = () => {
                 elevation={0}
                 sx={{
                   p: 2,
-                  borderRadius: 2.5,
+                  borderRadius: 1,
                   border: '1px solid',
                   borderColor: 'divider',
                   backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.02)',
@@ -631,7 +631,7 @@ export const FlashcardStudyPage: React.FC = () => {
                 elevation={0}
                 sx={{
                   p: 2,
-                  borderRadius: 2.5,
+                  borderRadius: 1,
                   border: '1px solid',
                   borderColor: PALETTE_COLORS.success,
                   backgroundColor: isDark ? 'rgba(75, 241, 81, 0.08)' : 'rgba(75, 241, 81, 0.1)',
@@ -651,7 +651,7 @@ export const FlashcardStudyPage: React.FC = () => {
                 elevation={0}
                 sx={{
                   p: 2,
-                  borderRadius: 2.5,
+                  borderRadius: 1,
                   border: '1px solid',
                   borderColor: PALETTE_COLORS.danger,
                   backgroundColor: isDark ? 'rgba(250, 66, 75, 0.08)' : 'rgba(250, 66, 75, 0.1)',
@@ -671,7 +671,7 @@ export const FlashcardStudyPage: React.FC = () => {
                 elevation={0}
                 sx={{
                   p: 2,
-                  borderRadius: 2.5,
+                  borderRadius: 1,
                   border: '1px solid',
                   borderColor: 'divider',
                   backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.02)',
@@ -700,7 +700,7 @@ export const FlashcardStudyPage: React.FC = () => {
                 color="secondary"
                 startIcon={<ReplayIcon />}
                 onClick={handleReviewMissed}
-                sx={{ fontWeight: 700, borderRadius: 2 }}
+                sx={{ fontWeight: 700, borderRadius: 1 }}
               >
                 Revisar os que Errei ({wrongCount})
               </Button>
@@ -710,7 +710,7 @@ export const FlashcardStudyPage: React.FC = () => {
               variant="outlined"
               startIcon={<ReplayIcon />}
               onClick={handleRestartFull}
-              sx={{ fontWeight: 700, borderRadius: 2 }}
+              sx={{ fontWeight: 700, borderRadius: 1 }}
             >
               Refazer Sessão Completa
             </Button>
@@ -718,7 +718,7 @@ export const FlashcardStudyPage: React.FC = () => {
             <Button
               variant="contained"
               onClick={handleBack}
-              sx={{ fontWeight: 700, borderRadius: 2, backgroundColor: PALETTE_COLORS.primary }}
+              sx={{ fontWeight: 700, borderRadius: 1, backgroundColor: PALETTE_COLORS.primary }}
             >
               Finalizar Estudo
             </Button>
@@ -737,7 +737,7 @@ export const FlashcardStudyPage: React.FC = () => {
               elevation={2}
               sx={{
                 p: 2.5,
-                borderRadius: 2.5,
+                borderRadius: 1,
                 borderLeft: `6px solid ${
                   status === 'CORRECT'
                     ? PALETTE_COLORS.success
@@ -834,7 +834,7 @@ export const FlashcardStudyPage: React.FC = () => {
               startIcon={<ShuffleIcon />}
               onClick={toggleRandomMode}
               sx={{
-                borderRadius: 2,
+                borderRadius: 1,
                 fontWeight: 700,
                 textTransform: 'none',
                 fontSize: '0.82rem',
@@ -916,11 +916,11 @@ export const FlashcardStudyPage: React.FC = () => {
           value={progressPercentage}
           sx={{
             height: 8,
-            borderRadius: 4,
+            borderRadius: 1,
             backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)',
             '& .MuiLinearProgress-bar': {
               backgroundColor: PALETTE_COLORS.primary,
-              borderRadius: 4,
+              borderRadius: 1,
             },
           }}
         />
@@ -933,7 +933,7 @@ export const FlashcardStudyPage: React.FC = () => {
           sx={{
             p: { xs: 4, sm: 6 },
             my: 3,
-            borderRadius: 4,
+            borderRadius: 1,
             textAlign: 'center',
             border: '2px dashed',
             borderColor: PALETTE_COLORS.primary,
@@ -966,7 +966,7 @@ export const FlashcardStudyPage: React.FC = () => {
                 py: 1.5,
                 fontWeight: 800,
                 fontSize: '1.05rem',
-                borderRadius: 3,
+                borderRadius: 1,
                 backgroundColor: PALETTE_COLORS.primary,
                 color: '#1a1e24',
                 boxShadow: 'none',
@@ -1016,7 +1016,7 @@ export const FlashcardStudyPage: React.FC = () => {
               width: '100%',
               height: '100%',
               backfaceVisibility: 'hidden',
-              borderRadius: 4,
+              borderRadius: 1,
               p: { xs: 2.5, sm: 4 },
               display: 'flex',
               flexDirection: 'column',
@@ -1176,7 +1176,7 @@ export const FlashcardStudyPage: React.FC = () => {
               height: '100%',
               backfaceVisibility: 'hidden',
               transform: 'rotateY(180deg)',
-              borderRadius: 4,
+              borderRadius: 1,
               p: { xs: 2.5, sm: 4 },
               display: 'flex',
               flexDirection: 'column',
@@ -1288,7 +1288,7 @@ export const FlashcardStudyPage: React.FC = () => {
             sx={{
               py: 1.4,
               px: 3.5,
-              borderRadius: 3,
+              borderRadius: 1,
               fontWeight: 700,
               borderColor: 'divider',
               width: { xs: '100%', sm: 'auto' },
@@ -1305,7 +1305,7 @@ export const FlashcardStudyPage: React.FC = () => {
             sx={{
               py: 1.4,
               px: 5,
-              borderRadius: 3,
+              borderRadius: 1,
               fontWeight: 800,
               backgroundColor: PALETTE_COLORS.primary,
               color: '#1a1e24',
@@ -1337,7 +1337,7 @@ export const FlashcardStudyPage: React.FC = () => {
             sx={{
               py: 1.4,
               px: 3.5,
-              borderRadius: 3,
+              borderRadius: 1,
               fontWeight: 700,
               borderColor: 'divider',
               width: { xs: '100%', sm: 'auto' },
@@ -1355,7 +1355,7 @@ export const FlashcardStudyPage: React.FC = () => {
               sx={{
                 py: 1.4,
                 px: 4,
-                borderRadius: 3,
+                borderRadius: 1,
                 fontWeight: 800,
                 backgroundColor: PALETTE_COLORS.danger,
                 minWidth: 140,
@@ -1373,7 +1373,7 @@ export const FlashcardStudyPage: React.FC = () => {
               sx={{
                 py: 1.4,
                 px: 4,
-                borderRadius: 3,
+                borderRadius: 1,
                 fontWeight: 800,
                 backgroundColor: PALETTE_COLORS.success,
                 color: '#0f2910',
@@ -1406,7 +1406,7 @@ export const FlashcardStudyPage: React.FC = () => {
         maxWidth="sm"
         fullWidth
         PaperProps={{
-          sx: { borderRadius: 3, p: 1 },
+          sx: { borderRadius: 1, p: 1 },
         }}
       >
         <DialogTitle sx={{ fontWeight: 800 }}>
@@ -1417,7 +1417,7 @@ export const FlashcardStudyPage: React.FC = () => {
             Você praticou <strong>{sessionResults.length}</strong> de <strong>{cards.length}</strong> flashcards.
             Seu progresso foi registrado para suas métricas e você poderá retomar o estudo a qualquer momento pela aba <strong>Sessões de Estudo</strong> no seu Perfil.
           </DialogContentText>
-          <Alert severity="info" sx={{ borderRadius: 2 }}>
+          <Alert severity="info" sx={{ borderRadius: 1 }}>
             O tempo de estudo e os acertos/erros até aqui estão seguros. Nada será perdido!
           </Alert>
         </DialogContent>
@@ -1439,7 +1439,7 @@ export const FlashcardStudyPage: React.FC = () => {
                 setExitDialogOpen(false);
                 setIsPaused(false);
               }}
-              sx={{ textTransform: 'none', fontWeight: 600, borderRadius: 2 }}
+              sx={{ textTransform: 'none', fontWeight: 600, borderRadius: 1 }}
             >
               Continuar Estudando
             </Button>
@@ -1449,7 +1449,7 @@ export const FlashcardStudyPage: React.FC = () => {
               sx={{
                 textTransform: 'none',
                 fontWeight: 700,
-                borderRadius: 2,
+                borderRadius: 1,
                 backgroundColor: PALETTE_COLORS.primary,
                 color: '#1a1e24',
                 '&:hover': {

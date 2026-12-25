@@ -208,7 +208,7 @@ export const CreateFlashcardModal: React.FC<CreateFlashcardModalProps> = ({
               alignItems: 'center',
               justifyContent: 'space-between',
               p: 1.5,
-              borderRadius: 2,
+              borderRadius: 1,
               border: '1px solid',
               borderColor: 'divider',
               backgroundColor: isPublic ? 'rgba(75, 241, 81, 0.05)' : 'rgba(217, 183, 99, 0.05)',

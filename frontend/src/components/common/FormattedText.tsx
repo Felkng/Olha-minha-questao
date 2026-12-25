@@ -784,7 +784,7 @@ export const FormattedText: React.FC<FormattedTextProps> = ({
               key={idx}
               sx={{
                 position: 'relative',
-                borderRadius: 2,
+                borderRadius: 1,
                 overflow: 'hidden',
                 backgroundColor: isDark ? '#0d1117' : '#1e1e1e',
                 color: '#e6edf3',
@@ -858,7 +858,7 @@ export const FormattedText: React.FC<FormattedTextProps> = ({
               variant="outlined"
               sx={{
                 my: 1.5,
-                borderRadius: 2,
+                borderRadius: 1,
                 overflowX: 'auto',
                 border: '1px solid',
                 borderColor: isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 0, 0, 0.12)',

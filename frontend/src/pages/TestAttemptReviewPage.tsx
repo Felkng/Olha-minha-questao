@@ -129,7 +129,7 @@ export const TestAttemptReviewPage: React.FC = () => {
         sx={{
           p: { xs: 3, md: 5 },
           mb: 4,
-          borderRadius: 3,
+          borderRadius: 1,
           textAlign: 'center',
           border: '1.5px solid',
           borderColor: attempt.scorePercentage >= 60 ? PALETTE_COLORS.success : PALETTE_COLORS.primary,
@@ -205,7 +205,7 @@ export const TestAttemptReviewPage: React.FC = () => {
                   elevation={0}
                   sx={{
                     p: 2.5,
-                    borderRadius: 1.5,
+                    borderRadius: 1,
                     border: '1px solid',
                     borderColor: 'divider',
                     backgroundColor: 'background.paper',
@@ -229,7 +229,7 @@ export const TestAttemptReviewPage: React.FC = () => {
                   elevation={0}
                   sx={{
                     p: 2.5,
-                    borderRadius: 1.5,
+                    borderRadius: 1,
                     border: '1px solid',
                     borderColor: 'divider',
                     backgroundColor: 'background.paper',
@@ -255,7 +255,7 @@ export const TestAttemptReviewPage: React.FC = () => {
                   elevation={0}
                   sx={{
                     p: 2.5,
-                    borderRadius: 1.5,
+                    borderRadius: 1,
                     border: '1px solid',
                     borderColor: 'divider',
                     backgroundColor: 'background.paper',
@@ -292,7 +292,7 @@ export const TestAttemptReviewPage: React.FC = () => {
               fontWeight: 800,
               borderColor: PALETTE_COLORS.primary,
               color: PALETTE_COLORS.primary,
-              borderRadius: 2,
+              borderRadius: 1,
               '&:hover': {
                 borderColor: PALETTE_COLORS.primary,
                 backgroundColor: 'rgba(217, 183, 99, 0.1)',
@@ -309,7 +309,7 @@ export const TestAttemptReviewPage: React.FC = () => {
               px: 3,
               py: 1.2,
               fontWeight: 800,
-              borderRadius: 2,
+              borderRadius: 1,
               backgroundColor: PALETTE_COLORS.primary,
               color: '#1a1e24',
               '&:hover': {
@@ -351,7 +351,7 @@ export const TestAttemptReviewPage: React.FC = () => {
             sx={{
               p: 3,
               mb: 3,
-              borderRadius: 3,
+              borderRadius: 1,
               border: '1.5px solid',
               borderColor: isAnnulled ? PALETTE_COLORS.warning : isCorrect ? PALETTE_COLORS.success : PALETTE_COLORS.danger,
             }}
@@ -396,7 +396,7 @@ export const TestAttemptReviewPage: React.FC = () => {
                     fontWeight: 700,
                     borderColor: PALETTE_COLORS.primary,
                     color: PALETTE_COLORS.primary,
-                    borderRadius: 1.5,
+                    borderRadius: 1,
                     textTransform: 'none',
                   }}
                 >
@@ -471,7 +471,7 @@ export const TestAttemptReviewPage: React.FC = () => {
                     key={alt.id}
                     sx={{
                       p: 1.5,
-                      borderRadius: 2,
+                      borderRadius: 1,
                       border: '1px solid',
                       borderColor: borderCol,
                       backgroundColor: bgColor,

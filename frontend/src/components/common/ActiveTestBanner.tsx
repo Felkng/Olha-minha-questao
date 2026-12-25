@@ -177,7 +177,7 @@ export const ActiveTestBanner: React.FC = () => {
             elevation={6}
             sx={{
               p: { xs: 1.5, sm: 2 },
-              borderRadius: 2.5,
+              borderRadius: 1,
               border: '1.5px solid',
               borderColor: PALETTE_COLORS.primary,
               backgroundColor: isDark ? 'rgba(217, 183, 99, 0.1)' : 'rgba(217, 183, 99, 0.12)',
@@ -193,7 +193,7 @@ export const ActiveTestBanner: React.FC = () => {
                 sx={{
                   width: 42,
                   height: 42,
-                  borderRadius: 2,
+                  borderRadius: 1,
                   backgroundColor: PALETTE_COLORS.primary,
                   color: '#1a1e24',
                   display: 'flex',
@@ -244,7 +244,7 @@ export const ActiveTestBanner: React.FC = () => {
                   color: '#1a1e24',
                   fontWeight: 800,
                   textTransform: 'none',
-                  borderRadius: 2,
+                  borderRadius: 1,
                   px: 2,
                   py: 0.8,
                   '&:hover': { backgroundColor: '#c4a251' },
@@ -261,7 +261,7 @@ export const ActiveTestBanner: React.FC = () => {
                 sx={{
                   fontWeight: 700,
                   textTransform: 'none',
-                  borderRadius: 2,
+                  borderRadius: 1,
                   px: 1.5,
                   py: 0.8,
                 }}
@@ -277,7 +277,7 @@ export const ActiveTestBanner: React.FC = () => {
             elevation={4}
             sx={{
               p: { xs: 1.5, sm: 2 },
-              borderRadius: 2.5,
+              borderRadius: 1,
               border: '1.5px solid',
               borderColor: PALETTE_COLORS.secondary,
               backgroundColor: isDark ? 'rgba(90, 166, 226, 0.1)' : 'rgba(90, 166, 226, 0.1)',
@@ -293,7 +293,7 @@ export const ActiveTestBanner: React.FC = () => {
                 sx={{
                   width: 42,
                   height: 42,
-                  borderRadius: 2,
+                  borderRadius: 1,
                   backgroundColor: PALETTE_COLORS.secondary,
                   color: '#ffffff',
                   display: 'flex',
@@ -346,7 +346,7 @@ export const ActiveTestBanner: React.FC = () => {
                   color: '#ffffff',
                   fontWeight: 800,
                   textTransform: 'none',
-                  borderRadius: 2,
+                  borderRadius: 1,
                   px: 2,
                   py: 0.8,
                 }}
@@ -362,7 +362,7 @@ export const ActiveTestBanner: React.FC = () => {
                 sx={{
                   fontWeight: 700,
                   textTransform: 'none',
-                  borderRadius: 2,
+                  borderRadius: 1,
                   px: 1.5,
                   py: 0.8,
                 }}
