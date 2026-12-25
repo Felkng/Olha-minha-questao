@@ -18,6 +18,7 @@ import SearchIcon from '@mui/icons-material/Search';
 import ClearIcon from '@mui/icons-material/Clear';
 import { Area, FilterState, Origin, Subject, Test } from '../../types';
 import { PALETTE_COLORS } from '../../theme/theme';
+import { useAuth } from '../../context/AuthContext';
 
 interface SearchBarProps {
   filters: FilterState;
@@ -38,6 +39,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
   tests,
   totalResults,
 }) => {
+  const { requireAuth } = useAuth();
   const [searchTerm, setSearchTerm] = React.useState(filters.search);
 
   // Sync internal search term when external filters.search changes (e.g. Clear Filters)
@@ -72,7 +74,8 @@ export const SearchBar: React.FC<SearchBarProps> = ({
     filters.year !== '' ||
     filters.testId !== '' ||
     Boolean(filters.difficulty) ||
-    Boolean(filters.standaloneOnly);
+    Boolean(filters.standaloneOnly) ||
+    Boolean(filters.answeredStatus);
 
   const handleClear = () => {
     setSearchTerm('');
@@ -86,6 +89,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
       testId: '',
       difficulty: '',
       standaloneOnly: false,
+      answeredStatus: '',
       sort: 'recent',
     });
   };
@@ -100,7 +104,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
         elevation={0}
         sx={{
           p: { xs: 2, md: 2.5 },
-          borderRadius: 3,
+          borderRadius: 1,
           border: '1px solid',
           borderColor: 'divider',
           backgroundColor: 'background.paper',
@@ -138,6 +142,30 @@ export const SearchBar: React.FC<SearchBarProps> = ({
             gap: 1.5,
           }}
         >
+          {/* Status de Resposta */}
+          <FormControl size="small" fullWidth>
+            <InputLabel id="answered-status-select-label">Status</InputLabel>
+            <Select
+              labelId="answered-status-select-label"
+              label="Status"
+              value={filters.answeredStatus || ''}
+              onChange={(e) => {
+                const nextValue = e.target.value as '' | 'ANSWERED' | 'UNANSWERED';
+                if (!nextValue) {
+                  onFilterChange({ ...filters, answeredStatus: '' });
+                  return;
+                }
+                requireAuth('filtrar questões por status de resposta', () => {
+                  onFilterChange({ ...filters, answeredStatus: nextValue });
+                });
+              }}
+            >
+              <MenuItem value="">Todas</MenuItem>
+              <MenuItem value="ANSWERED">Já respondidas</MenuItem>
+              <MenuItem value="UNANSWERED">Não respondidas</MenuItem>
+            </Select>
+          </FormControl>
+
           {/* Dificuldade */}
           <FormControl size="small" fullWidth>
             <InputLabel id="difficulty-select-label">Dificuldade</InputLabel>
@@ -365,6 +393,15 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                 size="small"
                 label="Apenas Avulsas"
                 onDelete={() => onFilterChange({ ...filters, standaloneOnly: false })}
+                color="primary"
+                variant="outlined"
+              />
+            )}
+            {filters.answeredStatus && (
+              <Chip
+                size="small"
+                label={`Status: ${filters.answeredStatus === 'ANSWERED' ? 'Já respondidas' : 'Não respondidas'}`}
+                onDelete={() => onFilterChange({ ...filters, answeredStatus: '' })}
                 color="primary"
                 variant="outlined"
               />

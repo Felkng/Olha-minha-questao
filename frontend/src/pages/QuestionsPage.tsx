@@ -19,6 +19,7 @@ import { CreateQuestionModal } from '../components/crud/CreateQuestionModal';
 import { Area, FilterState, Origin, Question, Subject, Test } from '../types';
 import { getAreas, getOrigins, getQuestions, getSubjects, getTests } from '../services/api';
 import { PALETTE_COLORS } from '../theme/theme';
+import { useAuth } from '../context/AuthContext';
 
 interface QuestionsPageProps {
   onBookmarkClick?: (question: Question) => void;
@@ -31,6 +32,7 @@ export const QuestionsPage: React.FC<QuestionsPageProps> = ({
 }) => {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
+  const { requireAuth } = useAuth();
 
   const [questions, setQuestions] = useState<Question[]>([]);
   const [totalPages, setTotalPages] = useState<number>(1);
@@ -56,6 +58,10 @@ export const QuestionsPage: React.FC<QuestionsPageProps> = ({
       testId: searchParams.get('testId') ? Number(searchParams.get('testId')) : '',
       difficulty: searchParams.get('difficulty') || '',
       standaloneOnly: searchParams.get('standaloneOnly') === 'true',
+      answeredStatus:
+        searchParams.get('answeredStatus') === 'ANSWERED' || searchParams.get('answeredStatus') === 'UNANSWERED'
+          ? (searchParams.get('answeredStatus') as 'ANSWERED' | 'UNANSWERED')
+          : '',
       sort: searchParams.get('sort') || 'recent',
     };
   }, [searchParams]);
@@ -91,6 +97,8 @@ export const QuestionsPage: React.FC<QuestionsPageProps> = ({
         testId: filters.testId,
         year: filters.year,
         difficulty: filters.difficulty,
+        standaloneOnly: filters.standaloneOnly,
+        answeredStatus: filters.answeredStatus || undefined,
         search: filters.search,
         sort: filters.sort,
         page: currentPage - 1, // API is 0-indexed
@@ -120,6 +128,7 @@ export const QuestionsPage: React.FC<QuestionsPageProps> = ({
           year: filters.year,
           difficulty: filters.difficulty,
           standaloneOnly: filters.standaloneOnly,
+          answeredStatus: filters.answeredStatus || undefined,
           search: filters.search,
           sort: filters.sort,
           page: page - 1, // API is 0-indexed
@@ -155,6 +164,7 @@ export const QuestionsPage: React.FC<QuestionsPageProps> = ({
     filters.year,
     filters.difficulty,
     filters.standaloneOnly,
+    filters.answeredStatus,
     filters.search,
     filters.sort,
   ]);
@@ -171,6 +181,7 @@ export const QuestionsPage: React.FC<QuestionsPageProps> = ({
     if (newFilters.testId !== '') params.testId = String(newFilters.testId);
     if (newFilters.difficulty) params.difficulty = newFilters.difficulty;
     if (newFilters.standaloneOnly) params.standaloneOnly = 'true';
+    if (newFilters.answeredStatus) params.answeredStatus = newFilters.answeredStatus;
     if (newFilters.sort && newFilters.sort !== 'recent') params.sort = newFilters.sort;
 
     setSearchParams(params, { replace: true });
@@ -230,7 +241,7 @@ export const QuestionsPage: React.FC<QuestionsPageProps> = ({
           <Button
             variant="contained"
             startIcon={<AddIcon />}
-            onClick={() => setCreateModalOpen(true)}
+            onClick={() => requireAuth('cadastrar uma questão', () => setCreateModalOpen(true))}
             sx={{ fontWeight: 700, backgroundColor: PALETTE_COLORS.primary }}
           >
             Nova Questão
@@ -283,7 +294,7 @@ export const QuestionsPage: React.FC<QuestionsPageProps> = ({
           sx={{
             p: 6,
             textAlign: 'center',
-            borderRadius: 3,
+            borderRadius: 1,
           }}
         >
           <SearchOffIcon sx={{ fontSize: 48, color: 'text.secondary', mb: 2 }} />

@@ -55,6 +55,8 @@ export interface UserUpdateRequest {
   email?: string;
   currentPassword?: string;
   newPassword?: string;
+  role?: 'ADMIN' | 'GENERAL';
+  isBlocked?: boolean;
 }
 
 export interface AuthResponse {
@@ -192,6 +194,7 @@ export interface FilterState {
   testId: number | '';
   difficulty?: string;
   standaloneOnly?: boolean;
+  answeredStatus?: '' | 'ANSWERED' | 'UNANSWERED';
   sort?: string;
 }
 

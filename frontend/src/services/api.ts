@@ -192,6 +192,7 @@ export const getQuestions = async (params?: {
   year?: number | '';
   difficulty?: string;
   standaloneOnly?: boolean;
+  answeredStatus?: '' | 'ANSWERED' | 'UNANSWERED';
   search?: string;
   sort?: string;
   createdByUserId?: number | '';
@@ -211,6 +212,7 @@ export const getQuestions = async (params?: {
     if (params?.year) queryParams.year = params.year;
     if (params?.difficulty) queryParams.difficulty = params.difficulty;
     if (params?.standaloneOnly) queryParams.standaloneOnly = true;
+    if (params?.answeredStatus) queryParams.answeredStatus = params.answeredStatus;
     if (params?.search) queryParams.search = params.search;
     if (params?.sort && params.sort !== 'recent') queryParams.sort = params.sort;
     if (params?.createdByUserId) queryParams.createdByUserId = params.createdByUserId;

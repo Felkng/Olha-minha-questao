@@ -4,8 +4,12 @@ import github.felkng.olha_minha_questao.dto.question.QuestionAttemptRequestDTO;
 import github.felkng.olha_minha_questao.dto.question.QuestionAttemptResponseDTO;
 import github.felkng.olha_minha_questao.dto.question.QuestionRequestDTO;
 import github.felkng.olha_minha_questao.dto.question.QuestionResponseDTO;
+import github.felkng.olha_minha_questao.ratelimit.ClientIpResolver;
+import github.felkng.olha_minha_questao.ratelimit.RateLimitAction;
+import github.felkng.olha_minha_questao.ratelimit.RateLimitService;
 import github.felkng.olha_minha_questao.service.QuestionService;
 import github.felkng.olha_minha_questao.service.StatisticsService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -36,6 +40,8 @@ public class QuestionController {
     private final StatisticsService statisticsService;
     private final github.felkng.olha_minha_questao.service.AiTutorService aiTutorService;
     private final github.felkng.olha_minha_questao.domain.repository.QuestionAttemptRepository questionAttemptRepository;
+    private final RateLimitService rateLimitService;
+    private final ClientIpResolver clientIpResolver;
 
     @GetMapping
     public ResponseEntity<Page<QuestionResponseDTO>> findAll(
@@ -49,11 +55,12 @@ public class QuestionController {
             @RequestParam(required = false) String search,
             @RequestParam(required = false) String sort,
             @RequestParam(required = false) Boolean standaloneOnly,
+            @RequestParam(required = false) String answeredStatus,
             @RequestParam(required = false) Long createdByUserId,
             @RequestHeader(value = "X-User-Id", required = false) Long currentUserId,
             @PageableDefault(size = 20) Pageable pageable) {
         return ResponseEntity.ok(questionService.findAll(
-                ids, originId, areaId, subjectId, testId, year, difficulty, search, sort, standaloneOnly, createdByUserId, currentUserId, pageable
+                ids, originId, areaId, subjectId, testId, year, difficulty, search, sort, standaloneOnly, answeredStatus, createdByUserId, currentUserId, pageable
         ));
     }
 
@@ -112,14 +119,19 @@ public class QuestionController {
 
     @PostMapping("/{id}/ai-hint")
     public ResponseEntity<github.felkng.olha_minha_questao.dto.ai.QuestionHintResponseDTO> generateAiHint(
-            @PathVariable Long id) {
-        return ResponseEntity.ok(aiTutorService.generateHint(id));
+            @PathVariable Long id,
+            @RequestHeader(value = "X-User-Id", required = false) Long userId,
+            HttpServletRequest request) {
+        return ResponseEntity.ok(aiTutorService.generateHint(id, userId, clientIpResolver.resolve(request)));
     }
 
     @PostMapping("/{id}/ai-review-mistake")
     public ResponseEntity<github.felkng.olha_minha_questao.dto.ai.MistakeReviewResponseDTO> reviewMistakeWithAi(
             @PathVariable Long id,
-            @RequestBody github.felkng.olha_minha_questao.dto.ai.MistakeReviewRequestDTO dto) {
+            @RequestBody github.felkng.olha_minha_questao.dto.ai.MistakeReviewRequestDTO dto,
+            @RequestHeader(value = "X-User-Id", required = false) Long userId,
+            HttpServletRequest request) {
+        rateLimitService.checkAndConsume(RateLimitAction.AI_REVIEW_MISTAKE, userId, clientIpResolver.resolve(request));
         return ResponseEntity.ok(aiTutorService.reviewMistake(id, dto));
     }
 
@@ -127,7 +139,9 @@ public class QuestionController {
     public ResponseEntity<github.felkng.olha_minha_questao.dto.ai.DiscursiveGradeResponseDTO> gradeDiscursiveWithAi(
             @PathVariable Long id,
             @RequestBody github.felkng.olha_minha_questao.dto.ai.DiscursiveGradeRequestDTO dto,
-            @RequestHeader(value = "X-User-Id", required = false) Long userId) {
+            @RequestHeader(value = "X-User-Id", required = false) Long userId,
+            HttpServletRequest request) {
+        rateLimitService.checkAndConsume(RateLimitAction.AI_GRADE_DISCURSIVE, userId, clientIpResolver.resolve(request));
         return ResponseEntity.ok(aiTutorService.gradeDiscursive(id, dto, userId, true));
     }
 

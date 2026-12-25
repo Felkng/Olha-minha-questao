@@ -118,6 +118,9 @@ export const QuestionStudyPage: React.FC<QuestionStudyPageProps> = ({
   const difficultyParam = searchParams.get('difficulty');
   const searchParam = searchParams.get('search');
   const standaloneParam = searchParams.get('standaloneOnly') === 'true';
+  const answeredStatusRaw = searchParams.get('answeredStatus');
+  const answeredStatusParam: '' | 'ANSWERED' | 'UNANSWERED' =
+    answeredStatusRaw === 'ANSWERED' || answeredStatusRaw === 'UNANSWERED' ? answeredStatusRaw : '';
   const shuffleParam = searchParams.get('shuffle') === 'true' || searchParams.get('random') === 'true';
   const titleParam = searchParams.get('title');
   const limitParam = searchParams.get('limit') ? Number(searchParams.get('limit')) : 100;
@@ -358,6 +361,7 @@ export const QuestionStudyPage: React.FC<QuestionStudyPageProps> = ({
             year: yearParam ? Number(yearParam) : '',
             difficulty: difficultyParam || undefined,
             standaloneOnly: standaloneParam || undefined,
+            answeredStatus: answeredStatusParam || undefined,
             search: searchParam || undefined,
             size: Math.min(Math.max(limitParam || 100, 1), 300),
           });
@@ -750,17 +754,17 @@ export const QuestionStudyPage: React.FC<QuestionStudyPageProps> = ({
   if (loading) {
     return (
       <Box sx={{ mb: 6, maxWidth: 920, mx: 'auto' }}>
-        <Skeleton variant="rounded" width={180} height={36} sx={{ mb: 3, borderRadius: 2 }} />
-        <Paper elevation={4} sx={{ p: { xs: 3, md: 4 }, borderRadius: 3, mb: 3 }}>
-          <Skeleton variant="rounded" height={8} sx={{ borderRadius: 4, mb: 4 }} />
+        <Skeleton variant="rounded" width={180} height={36} sx={{ mb: 3, borderRadius: 1 }} />
+        <Paper elevation={4} sx={{ p: { xs: 3, md: 4 }, borderRadius: 1, mb: 3 }}>
+          <Skeleton variant="rounded" height={8} sx={{ borderRadius: 1, mb: 4 }} />
           <Skeleton variant="text" width="90%" height={28} />
           <Skeleton variant="text" width="80%" height={28} />
           <Skeleton variant="text" width="60%" height={28} sx={{ mb: 3 }} />
           <Stack spacing={1.5}>
-            <Skeleton variant="rounded" height={52} sx={{ borderRadius: 2 }} />
-            <Skeleton variant="rounded" height={52} sx={{ borderRadius: 2 }} />
-            <Skeleton variant="rounded" height={52} sx={{ borderRadius: 2 }} />
-            <Skeleton variant="rounded" height={52} sx={{ borderRadius: 2 }} />
+            <Skeleton variant="rounded" height={52} sx={{ borderRadius: 1 }} />
+            <Skeleton variant="rounded" height={52} sx={{ borderRadius: 1 }} />
+            <Skeleton variant="rounded" height={52} sx={{ borderRadius: 1 }} />
+            <Skeleton variant="rounded" height={52} sx={{ borderRadius: 1 }} />
           </Stack>
         </Paper>
       </Box>
@@ -777,7 +781,7 @@ export const QuestionStudyPage: React.FC<QuestionStudyPageProps> = ({
         >
           {backLabel}
         </Button>
-        <Paper elevation={4} sx={{ p: 6, borderRadius: 3 }}>
+        <Paper elevation={4} sx={{ p: 6, borderRadius: 1 }}>
           <Typography variant="h6" sx={{ fontWeight: 700, mb: 1 }}>
             Nenhuma questão encontrada para esta sessão de estudo
           </Typography>
@@ -818,7 +822,7 @@ export const QuestionStudyPage: React.FC<QuestionStudyPageProps> = ({
           elevation={6}
           sx={{
             p: { xs: 3, md: 5 },
-            borderRadius: 4,
+            borderRadius: 1,
             textAlign: 'center',
             mb: 4,
           }}
@@ -848,7 +852,7 @@ export const QuestionStudyPage: React.FC<QuestionStudyPageProps> = ({
                 elevation={0}
                 sx={{
                   p: 2,
-                  borderRadius: 2.5,
+                  borderRadius: 1,
                   border: '1px solid',
                   borderColor: PALETTE_COLORS.primary,
                   backgroundColor: isDark ? 'rgba(217, 183, 99, 0.08)' : 'rgba(217, 183, 99, 0.1)',
@@ -868,7 +872,7 @@ export const QuestionStudyPage: React.FC<QuestionStudyPageProps> = ({
                 elevation={0}
                 sx={{
                   p: 2,
-                  borderRadius: 2.5,
+                  borderRadius: 1,
                   border: '1px solid',
                   borderColor: 'divider',
                   backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.02)',
@@ -888,7 +892,7 @@ export const QuestionStudyPage: React.FC<QuestionStudyPageProps> = ({
                 elevation={0}
                 sx={{
                   p: 2,
-                  borderRadius: 2.5,
+                  borderRadius: 1,
                   border: '1px solid',
                   borderColor: PALETTE_COLORS.success,
                   backgroundColor: isDark ? 'rgba(75, 241, 81, 0.08)' : 'rgba(75, 241, 81, 0.1)',
@@ -908,7 +912,7 @@ export const QuestionStudyPage: React.FC<QuestionStudyPageProps> = ({
                 elevation={0}
                 sx={{
                   p: 2,
-                  borderRadius: 2.5,
+                  borderRadius: 1,
                   border: '1px solid',
                   borderColor: PALETTE_COLORS.danger,
                   backgroundColor: isDark ? 'rgba(250, 66, 75, 0.08)' : 'rgba(250, 66, 75, 0.1)',
@@ -928,7 +932,7 @@ export const QuestionStudyPage: React.FC<QuestionStudyPageProps> = ({
                 elevation={0}
                 sx={{
                   p: 2,
-                  borderRadius: 2.5,
+                  borderRadius: 1,
                   border: '1px solid',
                   borderColor: 'divider',
                   backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.02)',
@@ -956,7 +960,7 @@ export const QuestionStudyPage: React.FC<QuestionStudyPageProps> = ({
                 color="secondary"
                 startIcon={<ReplayIcon />}
                 onClick={handleReviewMissed}
-                sx={{ fontWeight: 700, borderRadius: 2 }}
+                sx={{ fontWeight: 700, borderRadius: 1 }}
               >
                 Refazer as que Errei ({wrongCount})
               </Button>
@@ -966,7 +970,7 @@ export const QuestionStudyPage: React.FC<QuestionStudyPageProps> = ({
               variant="outlined"
               startIcon={<ReplayIcon />}
               onClick={handleRestartFull}
-              sx={{ fontWeight: 700, borderRadius: 2 }}
+              sx={{ fontWeight: 700, borderRadius: 1 }}
             >
               Refazer Sessão Completa
             </Button>
@@ -974,7 +978,7 @@ export const QuestionStudyPage: React.FC<QuestionStudyPageProps> = ({
             <Button
               variant="contained"
               onClick={handleBack}
-              sx={{ fontWeight: 700, borderRadius: 2, backgroundColor: PALETTE_COLORS.primary, color: '#1a1e24' }}
+              sx={{ fontWeight: 700, borderRadius: 1, backgroundColor: PALETTE_COLORS.primary, color: '#1a1e24' }}
             >
               Finalizar Estudo
             </Button>
@@ -996,7 +1000,7 @@ export const QuestionStudyPage: React.FC<QuestionStudyPageProps> = ({
                 elevation={2}
                 sx={{
                   p: 2.5,
-                  borderRadius: 2.5,
+                  borderRadius: 1,
                   borderLeft: `6px solid ${
                     status === 'CORRECT'
                       ? PALETTE_COLORS.success
@@ -1110,7 +1114,7 @@ export const QuestionStudyPage: React.FC<QuestionStudyPageProps> = ({
               startIcon={<ShuffleIcon />}
               onClick={toggleRandomMode}
               sx={{
-                borderRadius: 2,
+                borderRadius: 1,
                 fontWeight: 700,
                 textTransform: 'none',
                 fontSize: '0.82rem',
@@ -1200,11 +1204,11 @@ export const QuestionStudyPage: React.FC<QuestionStudyPageProps> = ({
           value={progressPercentage}
           sx={{
             height: 8,
-            borderRadius: 4,
+            borderRadius: 1,
             backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)',
             '& .MuiLinearProgress-bar': {
               backgroundColor: PALETTE_COLORS.primary,
-              borderRadius: 4,
+              borderRadius: 1,
             },
           }}
         />
@@ -1217,7 +1221,7 @@ export const QuestionStudyPage: React.FC<QuestionStudyPageProps> = ({
           sx={{
             p: { xs: 4, sm: 6 },
             my: 3,
-            borderRadius: 4,
+            borderRadius: 1,
             textAlign: 'center',
             border: '2px dashed',
             borderColor: PALETTE_COLORS.primary,
@@ -1244,7 +1248,7 @@ export const QuestionStudyPage: React.FC<QuestionStudyPageProps> = ({
               <Button
                 variant="outlined"
                 onClick={handleConfirmSaveAndExit}
-                sx={{ px: 3, py: 1.4, fontWeight: 700, borderRadius: 3, textTransform: 'none' }}
+                sx={{ px: 3, py: 1.4, fontWeight: 700, borderRadius: 1, textTransform: 'none' }}
               >
                 Salvar e Retomar Depois
               </Button>
@@ -1258,7 +1262,7 @@ export const QuestionStudyPage: React.FC<QuestionStudyPageProps> = ({
                   py: 1.4,
                   fontWeight: 800,
                   fontSize: '1.02rem',
-                  borderRadius: 3,
+                  borderRadius: 1,
                   backgroundColor: PALETTE_COLORS.primary,
                   color: '#1a1e24',
                   '&:hover': { backgroundColor: '#c4a251' },
@@ -1271,7 +1275,7 @@ export const QuestionStudyPage: React.FC<QuestionStudyPageProps> = ({
         </Paper>
       ) : currentQuestion ? (
         <>
-          <Paper elevation={4} sx={{ p: { xs: 2.5, md: 4 }, borderRadius: 3, mb: 3 }}>
+          <Paper elevation={4} sx={{ p: { xs: 2.5, md: 4 }, borderRadius: 1, mb: 3 }}>
             {/* Question Metadata Header */}
             <Box
               sx={{
@@ -1344,7 +1348,7 @@ export const QuestionStudyPage: React.FC<QuestionStudyPageProps> = ({
                   p: 1.25,
                   px: 2,
                   border: `1px solid ${isDark ? 'rgba(217, 183, 99, 0.3)' : 'rgba(217, 183, 99, 0.4)'}`,
-                  borderRadius: '8px',
+                  borderRadius: '6px',
                   backgroundColor: isDark ? 'rgba(217, 183, 99, 0.08)' : 'rgba(217, 183, 99, 0.1)',
                   display: 'flex',
                   alignItems: 'center',
@@ -1487,7 +1491,7 @@ export const QuestionStudyPage: React.FC<QuestionStudyPageProps> = ({
                       alignItems: 'center',
                       p: 1.5,
                       px: 2,
-                      borderRadius: 2.5,
+                      borderRadius: 1,
                       border: '1.5px solid',
                       borderStyle: isDiscarded && !isCurrentVerified ? 'dashed' : 'solid',
                       borderColor,
@@ -1546,7 +1550,7 @@ export const QuestionStudyPage: React.FC<QuestionStudyPageProps> = ({
                       sx={{
                         width: 28,
                         height: 28,
-                        borderRadius: 1.5,
+                        borderRadius: 1,
                         backgroundColor: letterBg,
                         color: letterColor,
                         fontWeight: 700,
@@ -1651,7 +1655,7 @@ export const QuestionStudyPage: React.FC<QuestionStudyPageProps> = ({
             {isCurrentVerified && (
               <Alert
                 severity={isAnnulled ? 'warning' : isSelectedCorrect ? 'success' : 'error'}
-                sx={{ mb: 2.5, borderRadius: 2 }}
+                sx={{ mb: 2.5, borderRadius: 1 }}
               >
                 {isAnnulled ? (
                   <Typography variant="body2" sx={{ fontWeight: 600 }}>
@@ -1699,7 +1703,7 @@ export const QuestionStudyPage: React.FC<QuestionStudyPageProps> = ({
                     sx={{
                       py: 1.2,
                       px: 3,
-                      borderRadius: 2.5,
+                      borderRadius: 1,
                       fontWeight: 700,
                       borderColor: 'divider',
                       width: { xs: '100%', sm: 'auto' },
@@ -1715,7 +1719,7 @@ export const QuestionStudyPage: React.FC<QuestionStudyPageProps> = ({
                     sx={{
                       py: 1.2,
                       px: 4.5,
-                      borderRadius: 2.5,
+                      borderRadius: 1,
                       fontWeight: 800,
                       backgroundColor: PALETTE_COLORS.primary,
                       color: '#1a1e24',
@@ -1735,7 +1739,7 @@ export const QuestionStudyPage: React.FC<QuestionStudyPageProps> = ({
                     sx={{
                       py: 1.2,
                       px: 4.5,
-                      borderRadius: 2.5,
+                      borderRadius: 1,
                       fontWeight: 800,
                       backgroundColor: PALETTE_COLORS.primary,
                       color: '#1a1e24',
@@ -1796,7 +1800,7 @@ export const QuestionStudyPage: React.FC<QuestionStudyPageProps> = ({
         }}
         maxWidth="sm"
         fullWidth
-        PaperProps={{ sx: { borderRadius: 3, p: 1 } }}
+        PaperProps={{ sx: { borderRadius: 1, p: 1 } }}
       >
         <DialogTitle sx={{ fontWeight: 800 }}>Sair da Sessão de Estudo de Questões?</DialogTitle>
         <DialogContent>
@@ -1807,7 +1811,7 @@ export const QuestionStudyPage: React.FC<QuestionStudyPageProps> = ({
               ? ' Ao salvar e sair, toda a lista de questões, suas respostas e o contador de tempo ficam persistidos na sua conta para retomar de qualquer dispositivo.'
               : ' Faça login para salvar sessões e retomá-las em outros dispositivos.'}
           </DialogContentText>
-          <Alert severity="info" sx={{ borderRadius: 2 }}>
+          <Alert severity="info" sx={{ borderRadius: 1 }}>
             Você poderá retomar exatamente da questão atual pelo banner superior ou pela aba Sessões de Estudo no seu Perfil.
           </Alert>
         </DialogContent>
@@ -1830,7 +1834,7 @@ export const QuestionStudyPage: React.FC<QuestionStudyPageProps> = ({
                 startTimeRef.current = Date.now() - elapsedRef.current * 1000;
                 setIsPaused(false);
               }}
-              sx={{ textTransform: 'none', fontWeight: 600, borderRadius: 2 }}
+              sx={{ textTransform: 'none', fontWeight: 600, borderRadius: 1 }}
             >
               Continuar Estudando
             </Button>
@@ -1840,7 +1844,7 @@ export const QuestionStudyPage: React.FC<QuestionStudyPageProps> = ({
               sx={{
                 textTransform: 'none',
                 fontWeight: 700,
-                borderRadius: 2,
+                borderRadius: 1,
                 backgroundColor: PALETTE_COLORS.primary,
                 color: '#1a1e24',
                 '&:hover': { backgroundColor: '#c4a251' },

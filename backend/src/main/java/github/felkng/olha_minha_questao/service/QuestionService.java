@@ -96,6 +96,13 @@ public class QuestionService {
     public Page<QuestionResponseDTO> findAll(List<Long> ids, Long originId, Long areaId, Long subjectId, Long testId, Integer year,
                                              String difficulty, String search, String sort, Boolean standaloneOnly,
                                              Long createdByUserId, Long currentUserId, Pageable pageable) {
+        return findAll(ids, originId, areaId, subjectId, testId, year, difficulty, search, sort, standaloneOnly, null, createdByUserId, currentUserId, pageable);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<QuestionResponseDTO> findAll(List<Long> ids, Long originId, Long areaId, Long subjectId, Long testId, Integer year,
+                                             String difficulty, String search, String sort, Boolean standaloneOnly, String answeredStatus,
+                                             Long createdByUserId, Long currentUserId, Pageable pageable) {
         User currentUser = currentUserId != null ? userRepository.findById(currentUserId).orElse(null) : null;
         boolean isAdmin = currentUser != null && currentUser.getRole() == github.felkng.olha_minha_questao.domain.entity.UserRole.ADMIN;
 
@@ -146,6 +153,20 @@ public class QuestionService {
                         tqSubquery.from(github.felkng.olha_minha_questao.domain.entity.TestQuestion.class);
                 tqSubquery.select(tqRoot.get("question").get("id"));
                 predicates.add(cb.not(root.get("id").in(tqSubquery)));
+            }
+            if (currentUserId != null && answeredStatus != null && !answeredStatus.isBlank()) {
+                String normalizedStatus = answeredStatus.trim().toUpperCase();
+                if ("ANSWERED".equals(normalizedStatus) || "UNANSWERED".equals(normalizedStatus)) {
+                    jakarta.persistence.criteria.Subquery<Long> attemptSubquery = query.subquery(Long.class);
+                    jakarta.persistence.criteria.Root<QuestionAttempt> qaRoot = attemptSubquery.from(QuestionAttempt.class);
+                    attemptSubquery.select(qaRoot.get("question").get("id"))
+                            .where(cb.equal(qaRoot.get("user").get("id"), currentUserId));
+                    if ("ANSWERED".equals(normalizedStatus)) {
+                        predicates.add(root.get("id").in(attemptSubquery));
+                    } else {
+                        predicates.add(cb.not(root.get("id").in(attemptSubquery)));
+                    }
+                }
             }
             if (year != null) {
                 predicates.add(cb.equal(root.get("year"), year));
