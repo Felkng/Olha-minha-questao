@@ -11,6 +11,8 @@ import github.felkng.olha_minha_questao.domain.repository.QuestionAttemptReposit
 import github.felkng.olha_minha_questao.domain.repository.UserRepository;
 import github.felkng.olha_minha_questao.dto.user.DailyActivityDTO;
 import github.felkng.olha_minha_questao.dto.user.UserProfileDTO;
+import github.felkng.olha_minha_questao.dto.user.UserSummaryDTO;
+import github.felkng.olha_minha_questao.dto.user.UserUpdateRequestDTO;
 import github.felkng.olha_minha_questao.mapper.UserMapper;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -18,6 +20,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
 import java.util.Collections;
@@ -26,6 +30,9 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -122,5 +129,119 @@ class UserServiceTest {
         assertEquals(0, day2.getQuestionsCount());
         assertEquals(25, day2.getFlashcardsCount());
         assertEquals(25, day2.getCount());
+    }
+
+    @Test
+    @DisplayName("Admin deve conseguir alterar nome, email, cargo, bloqueio e senha de outro usuário sem senha atual")
+    void adminShouldUpdateOtherUserIncludingPasswordWithoutCurrentPassword() {
+        User admin = User.builder().id(1L).name("Admin").email("admin@test.com").role(UserRole.ADMIN).build();
+        User target = User.builder()
+                .id(2L)
+                .name("Antigo Nome")
+                .email("antigo@test.com")
+                .passwordHash("oldHash")
+                .role(UserRole.GENERAL)
+                .isBlocked(false)
+                .build();
+
+        when(userRepository.findById(1L)).thenReturn(Optional.of(admin));
+        when(userRepository.findById(2L)).thenReturn(Optional.of(target));
+        when(userRepository.existsByEmail("novo@test.com")).thenReturn(false);
+        when(authService.hashPassword("novaSenha123")).thenReturn("hashedNewPass");
+        when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(userMapper.toSummaryDTO(any(User.class))).thenAnswer(inv -> {
+            User u = inv.getArgument(0);
+            return UserSummaryDTO.builder()
+                    .id(u.getId())
+                    .name(u.getName())
+                    .email(u.getEmail())
+                    .role(u.getRole())
+                    .isBlocked(u.getIsBlocked())
+                    .build();
+        });
+
+        UserUpdateRequestDTO dto = UserUpdateRequestDTO.builder()
+                .name("Novo Nome")
+                .email("novo@test.com")
+                .role(UserRole.ADMIN)
+                .isBlocked(true)
+                .newPassword("novaSenha123")
+                .build();
+
+        UserSummaryDTO result = userService.updateUser(2L, dto, 1L);
+
+        assertEquals("Novo Nome", result.getName());
+        assertEquals("novo@test.com", result.getEmail());
+        assertEquals(UserRole.ADMIN, result.getRole());
+        assertTrue(result.getIsBlocked());
+        assertEquals("hashedNewPass", target.getPasswordHash());
+    }
+
+    @Test
+    @DisplayName("Usuário comum não pode alterar a própria senha sem informar a senha atual")
+    void regularUserCannotChangeOwnPasswordWithoutCurrentPassword() {
+        User regular = User.builder()
+                .id(2L)
+                .name("Estudante")
+                .email("est@test.com")
+                .passwordHash("oldHash")
+                .role(UserRole.GENERAL)
+                .build();
+
+        when(userRepository.findById(2L)).thenReturn(Optional.of(regular));
+
+        UserUpdateRequestDTO dto = UserUpdateRequestDTO.builder()
+                .newPassword("novaSenha123")
+                .build();
+
+        assertThrows(IllegalArgumentException.class, () -> userService.updateUser(2L, dto, 2L));
+    }
+
+    @Test
+    @DisplayName("Usuário comum não pode alterar cargo ou status de bloqueio")
+    void regularUserCannotChangeRoleOrBlockedStatus() {
+        User regular = User.builder()
+                .id(2L)
+                .name("Estudante")
+                .email("est@test.com")
+                .role(UserRole.GENERAL)
+                .isBlocked(false)
+                .build();
+
+        when(userRepository.findById(2L)).thenReturn(Optional.of(regular));
+
+        UserUpdateRequestDTO roleDto = UserUpdateRequestDTO.builder().role(UserRole.ADMIN).build();
+        ResponseStatusException roleEx = assertThrows(
+                ResponseStatusException.class,
+                () -> userService.updateUser(2L, roleDto, 2L)
+        );
+        assertEquals(HttpStatus.FORBIDDEN, roleEx.getStatusCode());
+
+        UserUpdateRequestDTO blockDto = UserUpdateRequestDTO.builder().isBlocked(true).build();
+        ResponseStatusException blockEx = assertThrows(
+                ResponseStatusException.class,
+                () -> userService.updateUser(2L, blockDto, 2L)
+        );
+        assertEquals(HttpStatus.FORBIDDEN, blockEx.getStatusCode());
+    }
+
+    @Test
+    @DisplayName("Admin não pode rebaixar nem bloquear a própria conta")
+    void adminCannotDemoteOrBlockSelf() {
+        User admin = User.builder()
+                .id(1L)
+                .name("Admin")
+                .email("admin@test.com")
+                .role(UserRole.ADMIN)
+                .isBlocked(false)
+                .build();
+
+        when(userRepository.findById(1L)).thenReturn(Optional.of(admin));
+
+        UserUpdateRequestDTO demoteDto = UserUpdateRequestDTO.builder().role(UserRole.GENERAL).build();
+        assertThrows(IllegalArgumentException.class, () -> userService.updateUser(1L, demoteDto, 1L));
+
+        UserUpdateRequestDTO blockDto = UserUpdateRequestDTO.builder().isBlocked(true).build();
+        assertThrows(IllegalArgumentException.class, () -> userService.updateUser(1L, blockDto, 1L));
     }
 }

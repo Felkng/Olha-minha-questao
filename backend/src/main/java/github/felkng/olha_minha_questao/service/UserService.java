@@ -483,8 +483,9 @@ public class UserService {
 
     @Transactional
     public UserSummaryDTO updateUser(Long id, UserUpdateRequestDTO dto, Long actingUserId) {
+        User actingUser = null;
         if (actingUserId != null) {
-            User actingUser = userRepository.findById(actingUserId)
+            actingUser = userRepository.findById(actingUserId)
                     .orElseThrow(() -> new ResourceNotFoundException("Usuário solicitante não encontrado com id: " + actingUserId));
             if (!actingUser.getId().equals(id) && actingUser.getRole() != UserRole.ADMIN) {
                 throw new IllegalArgumentException("Você não tem permissão para alterar as informações deste usuário.");
@@ -493,6 +494,9 @@ public class UserService {
 
         User user = userRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Usuário não encontrado com id: " + id));
+
+        boolean isActingAdmin = actingUser != null && actingUser.getRole() == UserRole.ADMIN;
+        boolean isAdminEditingOther = isActingAdmin && !actingUser.getId().equals(id);
 
         // Atualização de Nome
         if (dto.getName() != null && !dto.getName().trim().isEmpty()) {
@@ -510,6 +514,32 @@ public class UserService {
             }
         }
 
+        // Atualização de Cargo (apenas ADMIN)
+        if (dto.getRole() != null) {
+            if (!isActingAdmin) {
+                throw new org.springframework.web.server.ResponseStatusException(
+                        org.springframework.http.HttpStatus.FORBIDDEN,
+                        "Apenas administradores podem alterar o cargo de usuários.");
+            }
+            if (actingUser.getId().equals(id) && dto.getRole() != UserRole.ADMIN) {
+                throw new IllegalArgumentException("Você não pode remover o seu próprio privilégio de administrador.");
+            }
+            user.setRole(dto.getRole());
+        }
+
+        // Atualização de Status de Bloqueio (apenas ADMIN)
+        if (dto.getIsBlocked() != null) {
+            if (!isActingAdmin) {
+                throw new org.springframework.web.server.ResponseStatusException(
+                        org.springframework.http.HttpStatus.FORBIDDEN,
+                        "Apenas administradores podem bloquear ou desbloquear usuários.");
+            }
+            if (actingUser.getId().equals(id) && Boolean.TRUE.equals(dto.getIsBlocked())) {
+                throw new IllegalArgumentException("Você não pode bloquear a sua própria conta.");
+            }
+            user.setIsBlocked(dto.getIsBlocked());
+        }
+
         // Atualização de Senha
         if (dto.getNewPassword() != null && !dto.getNewPassword().trim().isEmpty()) {
             String newPass = dto.getNewPassword().trim();
@@ -517,11 +547,7 @@ public class UserService {
                 throw new IllegalArgumentException("A nova senha deve ter no mínimo 6 caracteres.");
             }
 
-            boolean isAdmin = actingUserId != null && userRepository.findById(actingUserId)
-                    .map(u -> u.getRole() == UserRole.ADMIN && !u.getId().equals(id))
-                    .orElse(false);
-
-            if (!isAdmin) {
+            if (!isAdminEditingOther) {
                 if (dto.getCurrentPassword() == null || dto.getCurrentPassword().trim().isEmpty()) {
                     throw new IllegalArgumentException("Para alterar a senha, informe sua senha atual.");
                 }

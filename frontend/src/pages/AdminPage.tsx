@@ -35,7 +35,6 @@ import {
   Pagination,
   Alert,
   CircularProgress,
-  Snackbar,
 } from '@mui/material';
 import AdminPanelSettingsIcon from '@mui/icons-material/AdminPanelSettings';
 import PeopleIcon from '@mui/icons-material/People';
@@ -84,6 +83,8 @@ import { CreateAreaModal } from '../components/crud/CreateAreaModal';
 import { CreateSubjectModal } from '../components/crud/CreateSubjectModal';
 import { EditTestModal } from '../components/crud/EditTestModal';
 import { TestQuestionsManagerModal } from '../components/crud/TestQuestionsManagerModal';
+import { AdminEditUserModal } from '../components/admin/AdminEditUserModal';
+import { useNotification } from '../context/NotificationContext';
 
 export const AdminPage: React.FC = () => {
   const { user: currentUser, isAdmin } = useAuth();
@@ -94,20 +95,17 @@ export const AdminPage: React.FC = () => {
   const [currentTab, setCurrentTab] = useState<number>(0);
 
   // Toast Feedback
-  const [toastMessage, setToastMessage] = useState<string>('');
-  const [toastSeverity, setToastSeverity] = useState<'success' | 'error' | 'info'>('success');
-  const [toastOpen, setToastOpen] = useState<boolean>(false);
+  const { notify } = useNotification();
 
   const showToast = (message: string, severity: 'success' | 'error' | 'info' = 'success') => {
-    setToastMessage(message);
-    setToastSeverity(severity);
-    setToastOpen(true);
+    notify(message, severity === 'info' ? 'primary' : severity);
   };
 
   // ==========================================
   // TAB 0: USUÁRIOS
   // ==========================================
   const [users, setUsers] = useState<UserSummary[]>([]);
+  const [editingUser, setEditingUser] = useState<UserSummary | null>(null);
   const [usersLoading, setUsersLoading] = useState<boolean>(false);
   const [userSearch, setUserSearch] = useState<string>('');
   const [userRoleFilter, setUserRoleFilter] = useState<string>('ALL');
@@ -338,7 +336,7 @@ export const AdminPage: React.FC = () => {
   if (!currentUser || !isAdmin) {
     return (
       <Box sx={{ py: 6, textAlign: 'center' }}>
-        <Alert severity="error" sx={{ borderRadius: 2, maxWidth: 600, mx: 'auto', mb: 3 }}>
+        <Alert severity="error" sx={{ borderRadius: 1, maxWidth: 600, mx: 'auto', mb: 3 }}>
           <Typography variant="h6" fontWeight="bold">
             Acesso Restrito
           </Typography>
@@ -359,7 +357,7 @@ export const AdminPage: React.FC = () => {
           sx={{
             p: { xs: 2.5, md: 3.5 },
             mb: 3,
-            borderRadius: 3,
+            borderRadius: 1,
             border: '1px solid',
             borderColor: isDark ? 'rgba(217, 183, 99, 0.3)' : 'rgba(217, 183, 99, 0.4)',
             background: isDark
@@ -397,7 +395,7 @@ export const AdminPage: React.FC = () => {
                 startIcon={<QuizIcon fontSize="small" />}
                 onClick={() => setModalCreateQuestionOpen(true)}
                 size="small"
-                sx={{ borderRadius: 2, fontWeight: 700 }}
+                sx={{ borderRadius: 1, fontWeight: 700 }}
               >
                 + Nova Questão
               </Button>
@@ -407,7 +405,7 @@ export const AdminPage: React.FC = () => {
                 startIcon={<MenuBookIcon fontSize="small" />}
                 onClick={() => setModalCreateTestOpen(true)}
                 size="small"
-                sx={{ borderRadius: 2, fontWeight: 700 }}
+                sx={{ borderRadius: 1, fontWeight: 700 }}
               >
                 + Nova Prova
               </Button>
@@ -416,7 +414,7 @@ export const AdminPage: React.FC = () => {
         </Paper>
 
         {/* Tabs Navigation */}
-        <Paper elevation={0} sx={{ borderRadius: 2.5, mb: 3, border: '1px solid', borderColor: 'divider' }}>
+        <Paper elevation={0} sx={{ borderRadius: 1, mb: 3, border: '1px solid', borderColor: 'divider' }}>
           <Tabs
             value={currentTab}
             onChange={(_, val) => setCurrentTab(val)}
@@ -445,7 +443,7 @@ export const AdminPage: React.FC = () => {
         {currentTab === 0 && (
           <Box>
             {/* Filters Bar */}
-            <Paper elevation={0} sx={{ p: 2, mb: 2.5, borderRadius: 2.5, border: '1px solid', borderColor: 'divider' }}>
+            <Paper elevation={0} sx={{ p: 2, mb: 2.5, borderRadius: 1, border: '1px solid', borderColor: 'divider' }}>
               <Grid container spacing={2} alignItems="center">
                 <Grid item xs={12} sm={6} md={4}>
                   <TextField
@@ -512,7 +510,7 @@ export const AdminPage: React.FC = () => {
             </Paper>
 
             {/* Users Table */}
-            <Paper elevation={0} sx={{ borderRadius: 2.5, border: '1px solid', borderColor: 'divider', overflow: 'hidden' }}>
+            <Paper elevation={0} sx={{ borderRadius: 1, border: '1px solid', borderColor: 'divider', overflow: 'hidden' }}>
               {usersLoading ? (
                 <Box sx={{ p: 6, textAlign: 'center' }}>
                   <CircularProgress size={36} />
@@ -619,6 +617,20 @@ export const AdminPage: React.FC = () => {
                                   </IconButton>
                                 </Tooltip>
 
+                                {/* Editar Informações e Senha */}
+                                <Tooltip title={isSelf ? 'Edite sua própria conta pela página do seu perfil' : 'Editar informações e senha do usuário'}>
+                                  <span>
+                                    <IconButton
+                                      size="small"
+                                      disabled={isSelf}
+                                      onClick={() => setEditingUser(u)}
+                                      sx={{ color: 'text.secondary', '&:hover': { color: PALETTE_COLORS.primary } }}
+                                    >
+                                      <EditOutlinedIcon fontSize="small" />
+                                    </IconButton>
+                                  </span>
+                                </Tooltip>
+
                                 {/* Tornar / Remover Admin */}
                                 <Tooltip title={isSelf ? 'Você não pode alterar seu próprio cargo' : isAdminUser ? 'Rebaixar para Usuário Comum' : 'Promover a Administrador'}>
                                   <span>
@@ -701,7 +713,7 @@ export const AdminPage: React.FC = () => {
         {currentTab === 1 && (
           <Box>
             {/* Filters Bar */}
-            <Paper elevation={0} sx={{ p: 2, mb: 2.5, borderRadius: 2.5, border: '1px solid', borderColor: 'divider' }}>
+            <Paper elevation={0} sx={{ p: 2, mb: 2.5, borderRadius: 1, border: '1px solid', borderColor: 'divider' }}>
               <Grid container spacing={2} alignItems="center">
                 <Grid item xs={12} sm={5} md={4}>
                   <TextField
@@ -769,7 +781,7 @@ export const AdminPage: React.FC = () => {
                       startIcon={<QuizIcon fontSize="small" />}
                       onClick={() => setModalCreateQuestionOpen(true)}
                       size="small"
-                      sx={{ borderRadius: 2, fontWeight: 700 }}
+                      sx={{ borderRadius: 1, fontWeight: 700 }}
                     >
                       + Nova Questão
                     </Button>
@@ -787,7 +799,7 @@ export const AdminPage: React.FC = () => {
                 </Typography>
               </Box>
             ) : questions.length === 0 ? (
-              <Paper elevation={0} sx={{ p: 6, textAlign: 'center', borderRadius: 2.5, border: '1px solid', borderColor: 'divider' }}>
+              <Paper elevation={0} sx={{ p: 6, textAlign: 'center', borderRadius: 1, border: '1px solid', borderColor: 'divider' }}>
                 <Typography variant="body1" color="text.secondary">
                   Nenhuma questão encontrada com os filtros selecionados.
                 </Typography>
@@ -832,7 +844,7 @@ export const AdminPage: React.FC = () => {
         {currentTab === 2 && (
           <Box>
             {/* Filters Bar */}
-            <Paper elevation={0} sx={{ p: 2, mb: 2.5, borderRadius: 2.5, border: '1px solid', borderColor: 'divider' }}>
+            <Paper elevation={0} sx={{ p: 2, mb: 2.5, borderRadius: 1, border: '1px solid', borderColor: 'divider' }}>
               <Grid container spacing={2} alignItems="center">
                 <Grid item xs={12} sm={4} md={4}>
                   <TextField
@@ -889,7 +901,7 @@ export const AdminPage: React.FC = () => {
                       startIcon={<MenuBookIcon fontSize="small" />}
                       onClick={() => setModalCreateTestOpen(true)}
                       size="small"
-                      sx={{ borderRadius: 2, fontWeight: 700 }}
+                      sx={{ borderRadius: 1, fontWeight: 700 }}
                     >
                       + Nova Prova
                     </Button>
@@ -907,7 +919,7 @@ export const AdminPage: React.FC = () => {
                 </Typography>
               </Box>
             ) : tests.length === 0 ? (
-              <Paper elevation={0} sx={{ p: 6, textAlign: 'center', borderRadius: 2.5, border: '1px solid', borderColor: 'divider' }}>
+              <Paper elevation={0} sx={{ p: 6, textAlign: 'center', borderRadius: 1, border: '1px solid', borderColor: 'divider' }}>
                 <Typography variant="body1" color="text.secondary">
                   Nenhuma prova encontrada com os filtros selecionados.
                 </Typography>
@@ -925,7 +937,7 @@ export const AdminPage: React.FC = () => {
                           height: '100%',
                           display: 'flex',
                           flexDirection: 'column',
-                          borderRadius: 2.5,
+                          borderRadius: 1,
                           border: '1px solid',
                           borderColor: 'divider',
                           transition: 'all 0.2s ease-in-out',
@@ -990,7 +1002,7 @@ export const AdminPage: React.FC = () => {
                             variant="outlined"
                             component={Link}
                             to={`/provas/${t.id}`}
-                            sx={{ borderRadius: 2, fontWeight: 700 }}
+                            sx={{ borderRadius: 1, fontWeight: 700 }}
                           >
                             Ver Detalhes
                           </Button>
@@ -1044,7 +1056,7 @@ export const AdminPage: React.FC = () => {
                     display: 'flex',
                     flexDirection: 'column',
                     justifyContent: 'space-between',
-                    borderRadius: 3,
+                    borderRadius: 1,
                     border: '1px solid',
                     borderColor: 'divider',
                     '&:hover': { borderColor: PALETTE_COLORS.primary },
@@ -1065,7 +1077,7 @@ export const AdminPage: React.FC = () => {
                     variant="contained"
                     fullWidth
                     onClick={() => setModalCreateQuestionOpen(true)}
-                    sx={{ borderRadius: 2, fontWeight: 700 }}
+                    sx={{ borderRadius: 1, fontWeight: 700 }}
                   >
                     Abrir Formulário de Questão
                   </Button>
@@ -1082,7 +1094,7 @@ export const AdminPage: React.FC = () => {
                     display: 'flex',
                     flexDirection: 'column',
                     justifyContent: 'space-between',
-                    borderRadius: 3,
+                    borderRadius: 1,
                     border: '1px solid',
                     borderColor: 'divider',
                     '&:hover': { borderColor: PALETTE_COLORS.secondary },
@@ -1104,7 +1116,7 @@ export const AdminPage: React.FC = () => {
                     color="secondary"
                     fullWidth
                     onClick={() => setModalCreateTestOpen(true)}
-                    sx={{ borderRadius: 2, fontWeight: 700 }}
+                    sx={{ borderRadius: 1, fontWeight: 700 }}
                   >
                     Abrir Cadastro de Prova
                   </Button>
@@ -1121,7 +1133,7 @@ export const AdminPage: React.FC = () => {
                     display: 'flex',
                     flexDirection: 'column',
                     justifyContent: 'space-between',
-                    borderRadius: 3,
+                    borderRadius: 1,
                     border: '1px solid',
                     borderColor: 'divider',
                     background: isDark
@@ -1145,7 +1157,7 @@ export const AdminPage: React.FC = () => {
                     variant="contained"
                     fullWidth
                     onClick={() => setModalCreateTestWizardOpen(true)}
-                    sx={{ borderRadius: 2, fontWeight: 700 }}
+                    sx={{ borderRadius: 1, fontWeight: 700 }}
                   >
                     Iniciar Assistente Wizard
                   </Button>
@@ -1162,7 +1174,7 @@ export const AdminPage: React.FC = () => {
                     display: 'flex',
                     flexDirection: 'column',
                     justifyContent: 'space-between',
-                    borderRadius: 3,
+                    borderRadius: 1,
                     border: '1px solid',
                     borderColor: 'divider',
                     '&:hover': { borderColor: PALETTE_COLORS.primary },
@@ -1183,7 +1195,7 @@ export const AdminPage: React.FC = () => {
                     variant="outlined"
                     fullWidth
                     onClick={() => setModalCreateOriginOpen(true)}
-                    sx={{ borderRadius: 2, fontWeight: 700 }}
+                    sx={{ borderRadius: 1, fontWeight: 700 }}
                   >
                     + Nova Banca
                   </Button>
@@ -1200,7 +1212,7 @@ export const AdminPage: React.FC = () => {
                     display: 'flex',
                     flexDirection: 'column',
                     justifyContent: 'space-between',
-                    borderRadius: 3,
+                    borderRadius: 1,
                     border: '1px solid',
                     borderColor: 'divider',
                     '&:hover': { borderColor: PALETTE_COLORS.primary },
@@ -1221,7 +1233,7 @@ export const AdminPage: React.FC = () => {
                     variant="outlined"
                     fullWidth
                     onClick={() => setModalCreateAreaOpen(true)}
-                    sx={{ borderRadius: 2, fontWeight: 700 }}
+                    sx={{ borderRadius: 1, fontWeight: 700 }}
                   >
                     + Nova Área
                   </Button>
@@ -1238,7 +1250,7 @@ export const AdminPage: React.FC = () => {
                     display: 'flex',
                     flexDirection: 'column',
                     justifyContent: 'space-between',
-                    borderRadius: 3,
+                    borderRadius: 1,
                     border: '1px solid',
                     borderColor: 'divider',
                     '&:hover': { borderColor: PALETTE_COLORS.primary },
@@ -1259,7 +1271,7 @@ export const AdminPage: React.FC = () => {
                     variant="outlined"
                     fullWidth
                     onClick={() => setModalCreateSubjectOpen(true)}
-                    sx={{ borderRadius: 2, fontWeight: 700 }}
+                    sx={{ borderRadius: 1, fontWeight: 700 }}
                   >
                     + Nova Matéria
                   </Button>
@@ -1339,6 +1351,16 @@ export const AdminPage: React.FC = () => {
           }}
         />
 
+        {/* Edit User Modal (Admin) */}
+        <AdminEditUserModal
+          open={Boolean(editingUser)}
+          user={editingUser}
+          onClose={() => setEditingUser(null)}
+          onUpdated={(updatedUser) => {
+            setUsers((prev) => prev.map((item) => (item.id === updatedUser.id ? updatedUser : item)));
+          }}
+        />
+
         {/* Delete User Confirmation Dialog */}
         <Dialog open={Boolean(userToDelete)} onClose={() => !isDeletingUser && setUserToDelete(null)}>
           <DialogTitle sx={{ fontWeight: 700 }}>Excluir Usuário</DialogTitle>
@@ -1394,18 +1416,6 @@ export const AdminPage: React.FC = () => {
             </Button>
           </DialogActions>
         </Dialog>
-
-        {/* Toast Feedback */}
-        <Snackbar
-          open={toastOpen}
-          autoHideDuration={4000}
-          onClose={() => setToastOpen(false)}
-          anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
-        >
-          <Alert onClose={() => setToastOpen(false)} severity={toastSeverity} sx={{ width: '100%', fontWeight: 600 }}>
-            {toastMessage}
-          </Alert>
-        </Snackbar>
     </Box>
   );
 };
