@@ -64,6 +64,8 @@ import {
   cloneTest,
 } from '../../services/api';
 import { useExamImport } from '../../context/ExamImportContext';
+import { useNotification } from '../../context/NotificationContext';
+import { useAuth } from '../../context/AuthContext';
 import { AISparkleIcon } from '../common/AISparkleIcon';
 import { PALETTE_COLORS } from '../../theme/theme';
 import { useAppTheme } from '../../theme/ThemeContext';
@@ -188,7 +190,13 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
 
   // Submitting
   const [submitting, setSubmitting] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const { notifyError, notifySuccess } = useNotification();
+  const { requireAuth } = useAuth();
+  const setErrorMessage = (msg: string | null) => {
+    if (msg) {
+      notifyError(msg);
+    }
+  };
 
   const applyAnswerKeyResponseToQuestions = (
     baseQuestions: QuestionForm[],
@@ -501,10 +509,13 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
         description: description.trim() || undefined,
         isPublic,
       });
+      notifySuccess('Processamento da prova iniciado!');
       onClose();
     } catch (err: any) {
       console.error('Erro ao enfileirar PDF da prova:', err);
-      setErrorMessage('Não foi possível iniciar o processamento do PDF. Verifique o arquivo e tente novamente.');
+      setErrorMessage(
+        err.response?.data?.message || 'Não foi possível iniciar o processamento do PDF. Verifique o arquivo e tente novamente.'
+      );
     } finally {
       setParsingExam(false);
     }
@@ -863,7 +874,11 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
     } catch (err: any) {
       console.error('Erro ao processar gabarito:', err);
       const serverMsg = err.response?.data?.message || err.message;
-      setErrorMessage(serverMsg ? `Falha ao processar o PDF do gabarito: ${serverMsg}` : 'Falha ao processar o PDF do gabarito.');
+      if (err.response?.status === 429 && serverMsg) {
+        setErrorMessage(serverMsg);
+      } else {
+        setErrorMessage(serverMsg ? `Falha ao processar o PDF do gabarito: ${serverMsg}` : 'Falha ao processar o PDF do gabarito.');
+      }
     } finally {
       setParsingAnswerKey(false);
     }
@@ -953,6 +968,7 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
         await markJobCompleted(initialJob.id, createdTest?.id ?? null);
       }
 
+      notifySuccess('Prova cadastrada com sucesso!');
       onClose();
       if (onCreated) onCreated();
     } catch (err: any) {
@@ -981,12 +997,6 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
       </Box>
 
       <DialogContent dividers sx={{ minHeight: 420, maxHeight: '65vh', overflowY: 'auto', overflowX: 'hidden' }}>
-        {errorMessage && (
-          <Alert severity="error" sx={{ mb: 2 }} onClose={() => setErrorMessage(null)}>
-            {errorMessage}
-          </Alert>
-        )}
-
         {/* STEP 0: DADOS DA PROVA */}
         {activeStep === 0 && (
           <Stack spacing={2.5}>
@@ -1031,7 +1041,7 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
                 <Tooltip title="Cadastrar nova Banca">
                   <IconButton
                     color="primary"
-                    onClick={() => setOpenCreateOrigin(true)}
+                    onClick={() => requireAuth('cadastrar uma banca', () => setOpenCreateOrigin(true))}
                     sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1, p: '7px' }}
                   >
                     <AddIcon fontSize="small" />
@@ -1060,7 +1070,7 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
                 <Tooltip title="Cadastrar nova Área">
                   <IconButton
                     color="primary"
-                    onClick={() => setOpenCreateArea(true)}
+                    onClick={() => requireAuth('cadastrar uma área', () => setOpenCreateArea(true))}
                     sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1, p: '7px' }}
                   >
                     <AddIcon fontSize="small" />
@@ -1083,7 +1093,7 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
               elevation={0}
               sx={{
                 p: 1.5,
-                borderRadius: 2,
+                borderRadius: 1,
                 border: '1px solid',
                 borderColor: 'divider',
                 display: 'flex',
@@ -1114,7 +1124,7 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
               />
             </Paper>
 
-            <Paper variant="outlined" sx={{ p: 2, borderRadius: 2, bgcolor: 'background.default' }}>
+            <Paper variant="outlined" sx={{ p: 2, borderRadius: 1, bgcolor: 'background.default' }}>
               <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1.5 }}>
                 Como deseja adicionar as questões desta prova?
               </Typography>
@@ -1135,7 +1145,7 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
               </RadioGroup>
 
               {creationMode === 'pdf' && (
-                <Box sx={{ mt: 2, p: 2, border: '1px dashed #ccc', borderRadius: 2, textAlign: 'center' }}>
+                <Box sx={{ mt: 2, p: 2, border: '1px dashed #ccc', borderRadius: 1, textAlign: 'center' }}>
                   {parserStatus && (
                     <Box sx={{ mb: 1.5, display: 'flex', justifyContent: 'center' }}>
                       {parserStatus.aiEnabled ? (
@@ -1245,7 +1255,7 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
                   alignItems: 'center',
                   gap: 2,
                   p: 2,
-                  borderRadius: 2,
+                  borderRadius: 1,
                   border: '1px solid',
                   borderColor: 'divider',
                   bgcolor: 'action.hover',
@@ -1265,7 +1275,7 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
                   alignItems: 'center',
                   gap: 2,
                   p: 2,
-                  borderRadius: 1.5,
+                  borderRadius: 1,
                   border: '1px solid',
                   borderColor: parserStatus?.aiEnabled ? 'primary.main' : 'divider',
                   bgcolor: parserStatus?.aiEnabled
@@ -1343,7 +1353,7 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
                 elevation={0}
                 sx={{
                   p: 2.5,
-                  borderRadius: 2.5,
+                  borderRadius: 1,
                   border: `1.5px solid ${PALETTE_COLORS.primary}`,
                   backgroundColor: isDark ? 'rgba(217, 183, 99, 0.08)' : 'rgba(217, 183, 99, 0.12)',
                 }}
@@ -1382,7 +1392,7 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
                               textTransform: 'none',
                               px: 2,
                               py: 0.8,
-                              borderRadius: 2,
+                              borderRadius: 1,
                               boxShadow: 'none',
                               '&:hover': {
                                 backgroundColor: '#c4a350',
@@ -1410,7 +1420,7 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
                         textTransform: 'none',
                         px: 2,
                         py: 0.6,
-                        borderRadius: 2,
+                        borderRadius: 1,
                         '&:hover': {
                           borderColor: PALETTE_COLORS.secondary,
                           backgroundColor: 'rgba(90, 166, 226, 0.08)',
@@ -1432,7 +1442,7 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
                         textTransform: 'none',
                         px: 2,
                         py: 0.6,
-                        borderRadius: 2,
+                        borderRadius: 1,
                         '&:hover': {
                           borderColor: PALETTE_COLORS.secondary,
                           backgroundColor: 'rgba(90, 166, 226, 0.08)',
@@ -1471,7 +1481,7 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
             )}
 
             {/* Gerenciamento de Textos de Apoio / Referências Textuais */}
-            <Paper variant="outlined" sx={{ p: 2, borderRadius: 2, bgcolor: isDark ? 'background.paper' : '#fbfbfb', minWidth: 0, maxWidth: '100%', overflow: 'hidden' }}>
+            <Paper variant="outlined" sx={{ p: 2, borderRadius: 1, bgcolor: isDark ? 'background.paper' : '#fbfbfb', minWidth: 0, maxWidth: '100%', overflow: 'hidden' }}>
               <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1, minWidth: 0 }}>
                 <Stack direction="row" spacing={1} alignItems="center" sx={{ minWidth: 0, flex: 1, mr: 1 }}>
                   <MenuBookIcon color="primary" sx={{ flexShrink: 0 }} />
@@ -1515,7 +1525,7 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
                       sx={{
                         border: '1px solid',
                         borderColor: 'divider',
-                        borderRadius: '8px !important',
+                        borderRadius: '6px !important',
                         mb: 1,
                         width: '100%',
                         maxWidth: '100%',
@@ -1622,7 +1632,7 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
                         )}
 
                         {ref.content && (
-                          <Paper variant="outlined" sx={{ p: 2, bgcolor: isDark ? 'rgba(0,0,0,0.2)' : '#fff', borderRadius: 1.5, maxHeight: 360, overflowY: 'auto', wordBreak: 'break-word' }}>
+                          <Paper variant="outlined" sx={{ p: 2, bgcolor: isDark ? 'rgba(0,0,0,0.2)' : '#fff', borderRadius: 1, maxHeight: 360, overflowY: 'auto', wordBreak: 'break-word' }}>
                             <FormattedText text={ref.content} fontSize="0.92rem" lineHeight={1.65} />
                           </Paper>
                         )}
@@ -1706,7 +1716,7 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
                   sx={{
                     border: isDuplicate ? '1.5px solid #f44336' : '1px solid',
                     borderColor: isDuplicate ? 'error.main' : 'divider',
-                    borderRadius: '8px !important',
+                    borderRadius: '6px !important',
                     mb: 1.5,
                     width: '100%',
                     maxWidth: '100%',
@@ -1831,7 +1841,7 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
                               sx={{
                                 height: 30,
                                 fontSize: '0.78rem',
-                                borderRadius: '8px',
+                                borderRadius: '6px',
                                 bgcolor: (q.textualReferenceIndices?.length || 0) > 0
                                   ? (isDark ? 'rgba(217, 183, 99, 0.15)' : 'rgba(217, 183, 99, 0.2)')
                                   : 'action.hover',
@@ -2010,7 +2020,7 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
         {/* STEP 2: GABARITO OFICIAL */}
         {activeStep === 2 && (
           <Stack spacing={2.5}>
-            <Paper variant="outlined" sx={{ p: 2, borderRadius: 2, bgcolor: 'background.default' }}>
+            <Paper variant="outlined" sx={{ p: 2, borderRadius: 1, bgcolor: 'background.default' }}>
               <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>
                 Importação Automática do Gabarito (Opcional)
               </Typography>
@@ -2176,7 +2186,7 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
                     variant="outlined"
                     sx={{
                       p: 1.5,
-                      borderRadius: 2,
+                      borderRadius: 1,
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'space-between',
@@ -2225,7 +2235,7 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
                         sx={{
                           height: 38,
                           fontWeight: 700,
-                          borderRadius: 2,
+                          borderRadius: 1,
                           px: 1.5,
                           textTransform: 'none',
                           backgroundColor: isAnnulled ? PALETTE_COLORS.warning : 'transparent',
@@ -2272,7 +2282,7 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
         {/* STEP 3: REVISÃO FINAL */}
         {activeStep === 3 && (
           <Stack spacing={2.5}>
-            <Paper variant="outlined" sx={{ p: 2, borderRadius: 2 }}>
+            <Paper variant="outlined" sx={{ p: 2, borderRadius: 1 }}>
               <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>
                 Resumo da Prova
               </Typography>
@@ -2321,7 +2331,7 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
                 const isAnnulled = q.alternatives.length > 0 && q.alternatives.every((a) => a.isCorrect);
                 const correct = isAnnulled ? null : q.alternatives.find((a) => a.isCorrect);
                 return (
-                  <Paper key={q.id} variant="outlined" sx={{ p: 1.5, borderRadius: 2 }}>
+                  <Paper key={q.id} variant="outlined" sx={{ p: 1.5, borderRadius: 1 }}>
                     <Stack direction="row" spacing={1.5} alignItems="center">
                       <Chip label={`#${q.identifier || idx + 1}`} size="small" sx={{ fontWeight: 700 }} />
                       <Typography variant="body2" sx={{ flex: 1 }} noWrap>

@@ -16,10 +16,17 @@ import {
   Box,
   Paper,
   Typography,
+  IconButton,
+  Tooltip,
 } from '@mui/material';
+import AddIcon from '@mui/icons-material/Add';
 import { Area, Origin } from '../../types';
 import { createTest, getAreas, getOrigins } from '../../services/api';
 import { PALETTE_COLORS } from '../../theme/theme';
+import { useNotification } from '../../context/NotificationContext';
+import { useAuth } from '../../context/AuthContext';
+import { CreateOriginModal } from './CreateOriginModal';
+import { CreateAreaModal } from './CreateAreaModal';
 
 interface CreateTestModalProps {
   open: boolean;
@@ -32,6 +39,8 @@ export const CreateTestModal: React.FC<CreateTestModalProps> = ({
   onClose,
   onCreated,
 }) => {
+  const { notifyError, notifySuccess } = useNotification();
+  const { requireAuth } = useAuth();
   const [name, setName] = useState('');
   const [year, setYear] = useState<number | ''>(new Date().getFullYear());
   const [originId, setOriginId] = useState<number | ''>('');
@@ -42,6 +51,8 @@ export const CreateTestModal: React.FC<CreateTestModalProps> = ({
   const [origins, setOrigins] = useState<Origin[]>([]);
   const [areas, setAreas] = useState<Area[]>([]);
   const [loading, setLoading] = useState(false);
+  const [openCreateOrigin, setOpenCreateOrigin] = useState(false);
+  const [openCreateArea, setOpenCreateArea] = useState(false);
 
   useEffect(() => {
     if (open) {
@@ -76,16 +87,19 @@ export const CreateTestModal: React.FC<CreateTestModalProps> = ({
       setOriginId('');
       setAreaId('');
       setIsPublic(true);
+      notifySuccess('Prova cadastrada com sucesso!');
       onClose();
       if (onCreated) onCreated();
-    } catch (err) {
+    } catch (err: any) {
       console.error('Erro ao criar prova:', err);
+      notifyError(err.response?.data?.message || 'Erro ao cadastrar a prova.');
     } finally {
       setLoading(false);
     }
   };
 
   return (
+    <>
     <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
       <DialogTitle sx={{ fontWeight: 800 }}>Cadastrar Nova Prova / Simulado</DialogTitle>
       <DialogContent dividers>
@@ -110,35 +124,57 @@ export const CreateTestModal: React.FC<CreateTestModalProps> = ({
               size="small"
             />
 
-            <FormControl fullWidth required size="small">
-              <InputLabel>Banca</InputLabel>
-              <Select
-                value={originId}
-                label="Banca"
-                onChange={(e) => setOriginId(e.target.value as number)}
-              >
-                {origins.map((o) => (
-                  <MenuItem key={o.id} value={o.id}>
-                    {o.name}
-                  </MenuItem>
-                ))}
-              </Select>
-            </FormControl>
+            <Box sx={{ display: 'flex', gap: 0.5, flex: 1, width: '100%', alignItems: 'center' }}>
+              <FormControl fullWidth required size="small">
+                <InputLabel>Banca</InputLabel>
+                <Select
+                  value={originId}
+                  label="Banca"
+                  onChange={(e) => setOriginId(e.target.value as number)}
+                >
+                  {origins.map((o) => (
+                    <MenuItem key={o.id} value={o.id}>
+                      {o.name}
+                    </MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+              <Tooltip title="Cadastrar nova Banca">
+                <IconButton
+                  color="primary"
+                  onClick={() => requireAuth('cadastrar uma banca', () => setOpenCreateOrigin(true))}
+                  sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1, p: '7px' }}
+                >
+                  <AddIcon fontSize="small" />
+                </IconButton>
+              </Tooltip>
+            </Box>
 
-            <FormControl fullWidth required size="small">
-              <InputLabel>Área</InputLabel>
-              <Select
-                value={areaId}
-                label="Área"
-                onChange={(e) => setAreaId(e.target.value as number)}
-              >
-                {areas.map((a) => (
-                  <MenuItem key={a.id} value={a.id}>
-                    {a.name}
-                  </MenuItem>
-                ))}
-              </Select>
-            </FormControl>
+            <Box sx={{ display: 'flex', gap: 0.5, flex: 1, width: '100%', alignItems: 'center' }}>
+              <FormControl fullWidth required size="small">
+                <InputLabel>Área</InputLabel>
+                <Select
+                  value={areaId}
+                  label="Área"
+                  onChange={(e) => setAreaId(e.target.value as number)}
+                >
+                  {areas.map((a) => (
+                    <MenuItem key={a.id} value={a.id}>
+                      {a.name}
+                    </MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+              <Tooltip title="Cadastrar nova Área">
+                <IconButton
+                  color="primary"
+                  onClick={() => requireAuth('cadastrar uma área', () => setOpenCreateArea(true))}
+                  sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1, p: '7px' }}
+                >
+                  <AddIcon fontSize="small" />
+                </IconButton>
+              </Tooltip>
+            </Box>
           </Stack>
 
           <TextField
@@ -155,7 +191,7 @@ export const CreateTestModal: React.FC<CreateTestModalProps> = ({
             elevation={0}
             sx={{
               p: 1.5,
-              borderRadius: 2,
+              borderRadius: 1,
               border: '1px solid',
               borderColor: 'divider',
               display: 'flex',
@@ -201,5 +237,30 @@ export const CreateTestModal: React.FC<CreateTestModalProps> = ({
         </Button>
       </DialogActions>
     </Dialog>
+
+    <CreateOriginModal
+      open={openCreateOrigin}
+      onClose={() => setOpenCreateOrigin(false)}
+      onCreated={(newOrigin) => {
+        if (newOrigin) {
+          setOrigins((prev) => [...prev, newOrigin]);
+          setOriginId(newOrigin.id);
+        }
+        setOpenCreateOrigin(false);
+      }}
+    />
+
+    <CreateAreaModal
+      open={openCreateArea}
+      onClose={() => setOpenCreateArea(false)}
+      onCreated={(newArea) => {
+        if (newArea) {
+          setAreas((prev) => [...prev, newArea]);
+          setAreaId(newArea.id);
+        }
+        setOpenCreateArea(false);
+      }}
+    />
+    </>
   );
 };

@@ -18,11 +18,14 @@ import MenuBookOutlinedIcon from '@mui/icons-material/MenuBookOutlined';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import SearchIcon from '@mui/icons-material/Search';
 import ClearIcon from '@mui/icons-material/Clear';
+import AddIcon from '@mui/icons-material/Add';
 import { useNavigate } from 'react-router-dom';
 import { OriginCard } from '../types';
 import { getOriginCards } from '../services/api';
 import { PALETTE_COLORS } from '../theme/theme';
 import { useAppTheme } from '../theme/ThemeContext';
+import { useAuth } from '../context/AuthContext';
+import { CreateOriginModal } from '../components/crud/CreateOriginModal';
 
 import { CardGridSkeleton } from '../components/skeletons';
 
@@ -30,10 +33,12 @@ export const OriginsPage: React.FC = () => {
   const navigate = useNavigate();
   const { mode } = useAppTheme();
   const isDark = mode === 'dark';
+  const { requireAuth } = useAuth();
 
   const [origins, setOrigins] = useState<OriginCard[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [searchTerm, setSearchTerm] = useState<string>('');
+  const [createModalOpen, setCreateModalOpen] = useState<boolean>(false);
 
   useEffect(() => {
     loadOrigins();
@@ -77,13 +82,23 @@ export const OriginsPage: React.FC = () => {
 
   return (
     <Box sx={{ mb: 6 }}>
-      <Box sx={{ mb: 3 }}>
-        <Typography variant="h5" sx={{ fontWeight: 800, mb: 0.5 }}>
-          Bancas Examinadoras
-        </Typography>
-        <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-          Explore as questões e provas organizadas por banca organizadora em ordem alfabética. Selecione uma banca para visualizar suas questões mais respondidas.
-        </Typography>
+      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 3, flexWrap: 'wrap', gap: 2 }}>
+        <Box>
+          <Typography variant="h5" sx={{ fontWeight: 800, mb: 0.5 }}>
+            Bancas Examinadoras
+          </Typography>
+          <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+            Explore as questões e provas organizadas por banca organizadora em ordem alfabética. Selecione uma banca para visualizar suas questões mais respondidas.
+          </Typography>
+        </Box>
+        <Button
+          variant="contained"
+          startIcon={<AddIcon />}
+          onClick={() => requireAuth('cadastrar uma banca', () => setCreateModalOpen(true))}
+          sx={{ fontWeight: 700, backgroundColor: PALETTE_COLORS.primary }}
+        >
+          Nova Banca
+        </Button>
       </Box>
 
       {/* Barra de Pesquisa */}
@@ -92,7 +107,7 @@ export const OriginsPage: React.FC = () => {
         sx={{
           p: { xs: 2, md: 2.5 },
           mb: 3.5,
-          borderRadius: 3,
+          borderRadius: 1,
           border: '1px solid',
           borderColor: 'divider',
           backgroundColor: 'background.paper',
@@ -106,7 +121,7 @@ export const OriginsPage: React.FC = () => {
             onChange={(e) => setSearchTerm(e.target.value)}
             sx={{
               '& .MuiOutlinedInput-root': {
-                borderRadius: 2,
+                borderRadius: 1,
                 backgroundColor: isDark ? 'rgba(255, 255, 255, 0.03)' : 'rgba(0, 0, 0, 0.02)',
               },
             }}
@@ -143,13 +158,13 @@ export const OriginsPage: React.FC = () => {
       </Paper>
 
       {origins.length === 0 ? (
-        <Alert severity="info" sx={{ borderRadius: 2 }}>
+        <Alert severity="info" sx={{ borderRadius: 1 }}>
           Nenhuma banca encontrada cadastrada no sistema.
         </Alert>
       ) : filteredOrigins.length === 0 ? (
         <Alert
           severity="info"
-          sx={{ borderRadius: 2 }}
+          sx={{ borderRadius: 1 }}
           action={
             <Button color="inherit" size="small" onClick={() => setSearchTerm('')}>
               Limpar busca
@@ -171,7 +186,7 @@ export const OriginsPage: React.FC = () => {
                   display: 'flex',
                   flexDirection: 'column',
                   justifyContent: 'space-between',
-                  borderRadius: 3,
+                  borderRadius: 1,
                   cursor: 'pointer',
                   transition: 'transform 0.2s, box-shadow 0.2s',
                   '&:hover': {
@@ -187,7 +202,7 @@ export const OriginsPage: React.FC = () => {
                       sx={{
                         width: 44,
                         height: 44,
-                        borderRadius: 2,
+                        borderRadius: 1,
                         backgroundColor: isDark ? 'rgba(90, 166, 226, 0.15)' : 'rgba(90, 166, 226, 0.12)',
                         display: 'flex',
                         alignItems: 'center',
@@ -247,7 +262,7 @@ export const OriginsPage: React.FC = () => {
                   endIcon={<ArrowForwardIcon />}
                   sx={{
                     fontWeight: 600,
-                    borderRadius: 2,
+                    borderRadius: 1,
                     borderColor: 'divider',
                     color: 'text.primary',
                   }}
@@ -259,6 +274,14 @@ export const OriginsPage: React.FC = () => {
           ))}
         </Grid>
       )}
+
+      <CreateOriginModal
+        open={createModalOpen}
+        onClose={() => setCreateModalOpen(false)}
+        onCreated={() => {
+          loadOrigins();
+        }}
+      />
     </Box>
   );
 };

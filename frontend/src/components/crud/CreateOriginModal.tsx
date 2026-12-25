@@ -11,6 +11,7 @@ import {
 import { createOrigin } from '../../services/api';
 import { PALETTE_COLORS } from '../../theme/theme';
 import { Origin } from '../../types';
+import { useNotification } from '../../context/NotificationContext';
 
 interface CreateOriginModalProps {
   open: boolean;
@@ -23,6 +24,7 @@ export const CreateOriginModal: React.FC<CreateOriginModalProps> = ({
   onClose,
   onCreated,
 }) => {
+  const { notifySuccess, notifyError } = useNotification();
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [loading, setLoading] = useState(false);
@@ -34,10 +36,12 @@ export const CreateOriginModal: React.FC<CreateOriginModalProps> = ({
       const created = await createOrigin({ name: name.trim(), description: description.trim() });
       setName('');
       setDescription('');
+      notifySuccess('Banca cadastrada com sucesso!');
       onClose();
       if (onCreated) onCreated(created);
-    } catch (err) {
+    } catch (err: any) {
       console.error('Erro ao criar banca:', err);
+      notifyError(err?.response?.data?.message || 'Não foi possível cadastrar a banca.');
     } finally {
       setLoading(false);
     }

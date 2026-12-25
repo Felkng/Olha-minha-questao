@@ -11,6 +11,7 @@ import {
 import { createArea } from '../../services/api';
 import { PALETTE_COLORS } from '../../theme/theme';
 import { Area } from '../../types';
+import { useNotification } from '../../context/NotificationContext';
 
 interface CreateAreaModalProps {
   open: boolean;
@@ -23,6 +24,7 @@ export const CreateAreaModal: React.FC<CreateAreaModalProps> = ({
   onClose,
   onCreated,
 }) => {
+  const { notifySuccess, notifyError } = useNotification();
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [loading, setLoading] = useState(false);
@@ -34,10 +36,12 @@ export const CreateAreaModal: React.FC<CreateAreaModalProps> = ({
       const created = await createArea({ name: name.trim(), description: description.trim() });
       setName('');
       setDescription('');
+      notifySuccess('Área cadastrada com sucesso!');
       onClose();
       if (onCreated) onCreated(created);
-    } catch (err) {
+    } catch (err: any) {
       console.error('Erro ao criar área:', err);
+      notifyError(err?.response?.data?.message || 'Não foi possível cadastrar a área.');
     } finally {
       setLoading(false);
     }

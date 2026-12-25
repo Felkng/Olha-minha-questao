@@ -38,22 +38,17 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { PALETTE_COLORS } from '../../theme/theme';
 import { useAuth } from '../../context/AuthContext';
-import { LoginModal } from '../auth/LoginModal';
-import { RegisterModal } from '../auth/RegisterModal';
 
 export const Navbar: React.FC = () => {
   const { mode, toggleColorMode } = useAppTheme();
   const isDark = mode === 'dark';
   const location = useLocation();
   const navigate = useNavigate();
-  const { user, isAdmin, logout } = useAuth();
+  const { user, isAdmin, logout, openLoginModal, openRegisterModal } = useAuth();
 
   const [userMenuAnchor, setUserMenuAnchor] = useState<null | HTMLElement>(null);
   const openUserMenu = Boolean(userMenuAnchor);
 
-  // Auth Modals
-  const [openLogin, setOpenLogin] = useState(false);
-  const [openRegister, setOpenRegister] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   const baseNavItems = [
@@ -100,7 +95,7 @@ export const Navbar: React.FC = () => {
               display: { xs: 'flex', md: 'none' },
               border: '1px solid',
               borderColor: 'divider',
-              borderRadius: 2,
+              borderRadius: 1,
               p: 1,
               mr: 0.5,
             }}
@@ -126,7 +121,7 @@ export const Navbar: React.FC = () => {
               sx={{
                 width: { xs: 32, sm: 36 },
                 height: { xs: 32, sm: 36 },
-                borderRadius: 2,
+                borderRadius: 1,
                 backgroundColor: PALETTE_COLORS.primary,
                 display: 'flex',
                 alignItems: 'center',
@@ -182,7 +177,7 @@ export const Navbar: React.FC = () => {
                   sx={{
                     px: 2,
                     py: 1,
-                    borderRadius: 2,
+                    borderRadius: 1,
                     color: isActive ? PALETTE_COLORS.primary : 'text.secondary',
                     backgroundColor: isActive
                       ? isDark
@@ -245,7 +240,7 @@ export const Navbar: React.FC = () => {
                   onClose={handleCloseUserMenu}
                   PaperProps={{
                     elevation: 4,
-                    sx: { borderRadius: 2.5, mt: 1, minWidth: 200 },
+                    sx: { borderRadius: 1, mt: 1, minWidth: 200 },
                   }}
                 >
                   <Box sx={{ px: 2, py: 1.5, borderBottom: '1px solid', borderColor: 'divider' }}>
@@ -305,10 +300,10 @@ export const Navbar: React.FC = () => {
                 <Button
                   variant="outlined"
                   size="small"
-                  onClick={() => setOpenLogin(true)}
+                  onClick={openLoginModal}
                   sx={{
                     fontWeight: 700,
-                    borderRadius: 2,
+                    borderRadius: 1,
                     px: { xs: 1.2, sm: 2 },
                     py: { xs: 0.4, sm: 0.6 },
                     fontSize: { xs: '0.8rem', sm: '0.875rem' },
@@ -320,10 +315,10 @@ export const Navbar: React.FC = () => {
                   variant="contained"
                   color="secondary"
                   size="small"
-                  onClick={() => setOpenRegister(true)}
+                  onClick={openRegisterModal}
                   sx={{
                     fontWeight: 700,
-                    borderRadius: 2,
+                    borderRadius: 1,
                     display: { xs: 'none', sm: 'inline-flex' },
                     px: 2,
                     py: 0.6,
@@ -340,7 +335,7 @@ export const Navbar: React.FC = () => {
                 sx={{
                   border: '1px solid',
                   borderColor: 'divider',
-                  borderRadius: 2,
+                  borderRadius: 1,
                   p: 1,
                 }}
               >
@@ -354,18 +349,6 @@ export const Navbar: React.FC = () => {
           </Box>
         </Toolbar>
       </Container>
-
-      {/* Auth Modals */}
-      <LoginModal
-        open={openLogin}
-        onClose={() => setOpenLogin(false)}
-        onSwitchToRegister={() => setOpenRegister(true)}
-      />
-      <RegisterModal
-        open={openRegister}
-        onClose={() => setOpenRegister(false)}
-        onSwitchToLogin={() => setOpenLogin(true)}
-      />
 
       {/* Mobile Navigation Drawer */}
       <Drawer
@@ -393,7 +376,7 @@ export const Navbar: React.FC = () => {
               sx={{
                 width: 32,
                 height: 32,
-                borderRadius: 2,
+                borderRadius: 1,
                 backgroundColor: PALETTE_COLORS.primary,
                 display: 'flex',
                 alignItems: 'center',
@@ -429,7 +412,7 @@ export const Navbar: React.FC = () => {
                   navigate(item.path);
                 }}
                 sx={{
-                  borderRadius: 2,
+                  borderRadius: 1,
                   mb: 0.5,
                   color: isActive ? PALETTE_COLORS.primary : 'text.primary',
                   backgroundColor: isActive
@@ -468,7 +451,7 @@ export const Navbar: React.FC = () => {
                   setMobileNavOpen(false);
                   navigate(`/perfil/${user.id}`);
                 }}
-                sx={{ borderRadius: 2, mb: 0.5 }}
+                sx={{ borderRadius: 1, mb: 0.5 }}
               >
                 <ListItemIcon sx={{ minWidth: 38 }}>
                   <PersonIcon fontSize="small" />
@@ -480,7 +463,7 @@ export const Navbar: React.FC = () => {
                   setMobileNavOpen(false);
                   logout();
                 }}
-                sx={{ borderRadius: 2, mb: 0.5, color: 'error.main' }}
+                sx={{ borderRadius: 1, mb: 0.5, color: 'error.main' }}
               >
                 <ListItemIcon sx={{ minWidth: 38, color: 'error.main' }}>
                   <LogoutIcon fontSize="small" />
@@ -503,9 +486,9 @@ export const Navbar: React.FC = () => {
                 startIcon={<LoginIcon fontSize="small" />}
                 onClick={() => {
                   setMobileNavOpen(false);
-                  setOpenLogin(true);
+                  openLoginModal();
                 }}
-                sx={{ fontWeight: 700, borderRadius: 2, py: 1 }}
+                sx={{ fontWeight: 700, borderRadius: 1, py: 1 }}
               >
                 Entrar
               </Button>
@@ -516,9 +499,9 @@ export const Navbar: React.FC = () => {
                 startIcon={<PersonAddOutlinedIcon fontSize="small" />}
                 onClick={() => {
                   setMobileNavOpen(false);
-                  setOpenRegister(true);
+                  openRegisterModal();
                 }}
-                sx={{ fontWeight: 700, borderRadius: 2, py: 1 }}
+                sx={{ fontWeight: 700, borderRadius: 1, py: 1 }}
               >
                 Criar Nova Conta
               </Button>

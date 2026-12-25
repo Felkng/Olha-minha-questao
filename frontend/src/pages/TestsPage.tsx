@@ -46,7 +46,7 @@ export const TestsPage: React.FC = () => {
   const navigate = useNavigate();
   const { mode } = useAppTheme();
   const isDark = mode === 'dark';
-  const { user, isAdmin } = useAuth();
+  const { user, isAdmin, requireAuth } = useAuth();
 
   const [tests, setTests] = useState<TestCard[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -181,7 +181,7 @@ export const TestsPage: React.FC = () => {
         <Button
           variant="contained"
           startIcon={<AddIcon />}
-          onClick={() => setCreateModalOpen(true)}
+          onClick={() => requireAuth('criar uma prova', () => setCreateModalOpen(true))}
           sx={{ fontWeight: 700, backgroundColor: PALETTE_COLORS.primary }}
         >
           Nova Prova
@@ -194,7 +194,7 @@ export const TestsPage: React.FC = () => {
         sx={{
           p: { xs: 2, md: 2.5 },
           mb: 3.5,
-          borderRadius: 3,
+          borderRadius: 1,
           border: '1px solid',
           borderColor: 'divider',
           backgroundColor: 'background.paper',
@@ -208,7 +208,7 @@ export const TestsPage: React.FC = () => {
             onChange={(e) => setSearchTerm(e.target.value)}
             sx={{
               '& .MuiOutlinedInput-root': {
-                borderRadius: 2,
+                borderRadius: 1,
                 backgroundColor: isDark ? 'rgba(255, 255, 255, 0.03)' : 'rgba(0, 0, 0, 0.02)',
               },
             }}
@@ -245,13 +245,13 @@ export const TestsPage: React.FC = () => {
       </Paper>
 
       {tests.length === 0 ? (
-        <Alert severity="info" sx={{ borderRadius: 2 }}>
+        <Alert severity="info" sx={{ borderRadius: 1 }}>
           Nenhuma prova encontrada cadastrada no sistema.
         </Alert>
       ) : filteredTests.length === 0 ? (
         <Alert
           severity="info"
-          sx={{ borderRadius: 2 }}
+          sx={{ borderRadius: 1 }}
           action={
             <Button color="inherit" size="small" onClick={() => setSearchTerm('')}>
               Limpar busca
@@ -278,7 +278,7 @@ export const TestsPage: React.FC = () => {
                     display: 'flex',
                     flexDirection: 'column',
                     justifyContent: 'space-between',
-                    borderRadius: 3,
+                    borderRadius: 1,
                     transition: 'transform 0.2s, box-shadow 0.2s',
                     '&:hover': {
                       transform: 'translateY(-3px)',
@@ -393,7 +393,7 @@ export const TestsPage: React.FC = () => {
                     <Box
                       sx={{
                         p: 1.5,
-                        borderRadius: 2,
+                        borderRadius: 1,
                         backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.02)',
                         mb: 2.5,
                         display: 'flex',
@@ -428,7 +428,7 @@ export const TestsPage: React.FC = () => {
                     fullWidth
                     startIcon={<PlayArrowIcon />}
                     onClick={() => navigate(`/provas/${test.id}`)}
-                    sx={{ fontWeight: 700, py: 1.2, borderRadius: 2 }}
+                    sx={{ fontWeight: 700, py: 1.2, borderRadius: 1 }}
                   >
                     Iniciar Avaliação
                   </Button>
@@ -481,7 +481,7 @@ export const TestsPage: React.FC = () => {
           <Box
             sx={{
               p: 1.5,
-              borderRadius: 2,
+              borderRadius: 1,
               border: '1px solid',
               borderColor: deleteQuestionsAlso ? 'error.main' : 'divider',
               backgroundColor: deleteQuestionsAlso ? 'rgba(250, 66, 75, 0.08)' : 'action.hover',
