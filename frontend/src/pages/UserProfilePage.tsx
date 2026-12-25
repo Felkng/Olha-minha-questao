@@ -136,6 +136,7 @@ import {
 import { stripRichTextMarkup } from '../components/common/FormattedText';
 import { PALETTE_COLORS } from '../theme/theme';
 import { useAuth } from '../context/AuthContext';
+import { useNotification } from '../context/NotificationContext';
 import { ShareResultsModal } from '../components/simulations/ShareResultsModal';
 import { DiscursiveGradeCard } from '../components/questions/DiscursiveAnswerSection';
 
@@ -304,7 +305,7 @@ export const StudySessionLineChart: React.FC<StudySessionLineChartProps> = ({
       variant="outlined"
       sx={{
         p: { xs: 2, sm: 3 },
-        borderRadius: 3,
+        borderRadius: 1,
         bgcolor: isDark ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.01)',
         borderColor: 'divider',
         mb: 3,
@@ -324,7 +325,7 @@ export const StudySessionLineChart: React.FC<StudySessionLineChartProps> = ({
         </Box>
 
         <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
-          <ButtonGroup size="small" variant="outlined" sx={{ borderRadius: 2 }}>
+          <ButtonGroup size="small" variant="outlined" sx={{ borderRadius: 1 }}>
             <Button
               onClick={() => setMetric('time')}
               variant={metric === 'time' ? 'contained' : 'outlined'}
@@ -349,7 +350,7 @@ export const StudySessionLineChart: React.FC<StudySessionLineChartProps> = ({
             </Button>
           </ButtonGroup>
 
-          <ButtonGroup size="small" variant="outlined" sx={{ borderRadius: 2 }}>
+          <ButtonGroup size="small" variant="outlined" sx={{ borderRadius: 1 }}>
             <Button
               onClick={() => { setPeriod('30days'); setHoverIndex(null); }}
               variant={period === '30days' ? 'contained' : 'outlined'}
@@ -383,7 +384,7 @@ export const StudySessionLineChart: React.FC<StudySessionLineChartProps> = ({
           gap: 2,
           flexWrap: 'wrap',
           p: 1.5,
-          borderRadius: 2,
+          borderRadius: 1,
           bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.02)',
           mb: 2,
         }}
@@ -512,7 +513,7 @@ export const StudySessionLineChart: React.FC<StudySessionLineChartProps> = ({
               border: '1px solid',
               borderColor: PALETTE_COLORS.primary,
               boxShadow: '0 8px 24px rgba(0,0,0,0.3)',
-              borderRadius: 2,
+              borderRadius: 1,
               p: 1.5,
               pointerEvents: 'none',
               zIndex: 30,
@@ -617,7 +618,7 @@ export const StudySessionCalendar: React.FC<StudySessionCalendarProps> = ({
       variant="outlined"
       sx={{
         p: { xs: 2, sm: 3 },
-        borderRadius: 3,
+        borderRadius: 1,
         bgcolor: isDark ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.01)',
         borderColor: 'divider',
         mb: 3,
@@ -642,7 +643,7 @@ export const StudySessionCalendar: React.FC<StudySessionCalendarProps> = ({
             variant="outlined"
             startIcon={<TodayIcon fontSize="small" />}
             onClick={handleToday}
-            sx={{ textTransform: 'none', borderRadius: 2, fontWeight: 600 }}
+            sx={{ textTransform: 'none', borderRadius: 1, fontWeight: 600 }}
           >
             Hoje
           </Button>
@@ -665,7 +666,7 @@ export const StudySessionCalendar: React.FC<StudySessionCalendarProps> = ({
           gap: 2,
           flexWrap: 'wrap',
           p: 1.5,
-          borderRadius: 2,
+          borderRadius: 1,
           bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.02)',
           mb: 2,
         }}
@@ -709,7 +710,7 @@ export const StudySessionCalendar: React.FC<StudySessionCalendarProps> = ({
               sx={{
                 minHeight: { xs: 48, sm: 64 },
                 p: 0.5,
-                borderRadius: 2,
+                borderRadius: 1,
                 cursor: 'pointer',
                 transition: 'all 0.2s',
                 display: 'flex',
@@ -783,7 +784,7 @@ export const StudySessionCalendar: React.FC<StudySessionCalendarProps> = ({
           variant="outlined"
           sx={{
             p: 2,
-            borderRadius: 2.5,
+            borderRadius: 1,
             bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.02)',
             borderColor: PALETTE_COLORS.primary,
           }}
@@ -812,26 +813,26 @@ export const StudySessionCalendar: React.FC<StudySessionCalendarProps> = ({
             <>
               <Grid container spacing={1.5} sx={{ mb: 2 }}>
                 <Grid item xs={6} sm={3}>
-                  <Box sx={{ p: 1, borderRadius: 2, bgcolor: isDark ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.02)', border: '1px solid', borderColor: 'divider' }}>
+                  <Box sx={{ p: 1, borderRadius: 1, bgcolor: isDark ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.02)', border: '1px solid', borderColor: 'divider' }}>
                     <Typography variant="caption" color="text.secondary">Tempo Estudado</Typography>
                     <Typography variant="h6" fontWeight="bold">{formatStudyDuration(selectedDaySeconds)}</Typography>
                   </Box>
                 </Grid>
                 <Grid item xs={6} sm={3}>
-                  <Box sx={{ p: 1, borderRadius: 2, bgcolor: isDark ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.02)', border: '1px solid', borderColor: 'divider' }}>
+                  <Box sx={{ p: 1, borderRadius: 1, bgcolor: isDark ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.02)', border: '1px solid', borderColor: 'divider' }}>
                     <Typography variant="caption" color="text.secondary">Sessões Realizadas</Typography>
                     <Typography variant="h6" fontWeight="bold">{selectedDaySessions.length}</Typography>
                   </Box>
                 </Grid>
                 <Grid item xs={6} sm={3}>
-                  <Box sx={{ p: 1, borderRadius: 2, bgcolor: isDark ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.02)', border: '1px solid', borderColor: 'divider' }}>
+                  <Box sx={{ p: 1, borderRadius: 1, bgcolor: isDark ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.02)', border: '1px solid', borderColor: 'divider' }}>
                     <Typography variant="caption" color="text.secondary">Cards Praticados</Typography>
                     <Typography variant="h6" fontWeight="bold">{selectedDayCards}</Typography>
                     <Typography variant="caption" color="text.secondary">{selectedDayCorrect} acertos • {selectedDayWrong} erros</Typography>
                   </Box>
                 </Grid>
                 <Grid item xs={6} sm={3}>
-                  <Box sx={{ p: 1, borderRadius: 2, bgcolor: isDark ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.02)', border: '1px solid', borderColor: 'divider' }}>
+                  <Box sx={{ p: 1, borderRadius: 1, bgcolor: isDark ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.02)', border: '1px solid', borderColor: 'divider' }}>
                     <Typography variant="caption" color="text.secondary">Taxa de Acerto</Typography>
                     <Typography variant="h6" fontWeight="bold" sx={{ color: selectedDayAccuracy >= 70 ? PALETTE_COLORS.success : PALETTE_COLORS.primary }}>
                       {selectedDayAccuracy.toFixed(1)}%
@@ -854,7 +855,7 @@ export const StudySessionCalendar: React.FC<StudySessionCalendarProps> = ({
                       variant="outlined"
                       sx={{
                         p: 1.5,
-                        borderRadius: 2,
+                        borderRadius: 1,
                         display: 'flex',
                         justifyContent: 'space-between',
                         alignItems: 'center',
@@ -911,6 +912,7 @@ export const UserProfilePage: React.FC = () => {
   const userId = id ? Number(id) : null;
   const navigate = useNavigate();
   const { user: currentUser, login } = useAuth();
+  const { notifySuccess, notifyError } = useNotification();
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
 
@@ -920,7 +922,11 @@ export const UserProfilePage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [promoting, setPromoting] = useState(false);
-  const [actionSuccess, setActionSuccess] = useState<string | null>(null);
+  const setActionSuccess = (msg: string | null) => {
+    if (msg) {
+      notifySuccess(msg);
+    }
+  };
 
   // Tabs de Categoria em Estatísticas: 0 = Área, 1 = Matéria, 2 = Banca
   const [categoryTab, setCategoryTab] = useState<number>(0);
@@ -1351,7 +1357,7 @@ export const UserProfilePage: React.FC = () => {
       }
       fetchProfile();
     } catch (err: any) {
-      setError('Falha ao promover usuário.');
+      notifyError('Falha ao promover usuário.');
     } finally {
       setPromoting(false);
     }
@@ -1396,7 +1402,7 @@ export const UserProfilePage: React.FC = () => {
       setDeleteDialog((prev) => ({ ...prev, open: false }));
     } catch (err: any) {
       console.error(err);
-      setError(err.response?.data?.message || 'Erro ao excluir item.');
+      notifyError(err.response?.data?.message || 'Erro ao excluir item.');
     } finally {
       setDeleting(false);
     }
@@ -1669,18 +1675,6 @@ export const UserProfilePage: React.FC = () => {
 
   return (
     <Box sx={{ maxWidth: 1280, mx: 'auto', py: 3, px: { xs: 1, sm: 2 } }}>
-      {actionSuccess && (
-        <Alert severity="success" sx={{ mb: 3 }} onClose={() => setActionSuccess(null)}>
-          {actionSuccess}
-        </Alert>
-      )}
-
-      {error && (
-        <Alert severity="error" sx={{ mb: 3 }} onClose={() => setError(null)}>
-          {error}
-        </Alert>
-      )}
-
       <Grid container spacing={3}>
         {/* ========================================================= */}
         {/* COLUNA LATERAL ESQUERDA: PERFIL & NAVEGAÇÃO */}
@@ -1688,7 +1682,7 @@ export const UserProfilePage: React.FC = () => {
         <Grid item xs={12} md={3.5} lg={3}>
           <Stack spacing={2.5}>
             {/* Card de Informações do Usuário */}
-            <Paper elevation={3} sx={{ p: 3, borderRadius: 3, textAlign: 'center' }}>
+            <Paper elevation={3} sx={{ p: 3, borderRadius: 1, textAlign: 'center' }}>
               <Avatar
                 sx={{
                   width: 72,
@@ -1732,7 +1726,7 @@ export const UserProfilePage: React.FC = () => {
                   sx={{
                     mt: 2,
                     fontWeight: 'bold',
-                    borderRadius: 2,
+                    borderRadius: 1,
                     borderColor: PALETTE_COLORS.primary,
                     color: PALETTE_COLORS.primary,
                     '&:hover': {
@@ -1754,7 +1748,7 @@ export const UserProfilePage: React.FC = () => {
                   startIcon={<AdminPanelSettingsIcon />}
                   onClick={handlePromote}
                   disabled={promoting}
-                  sx={{ mt: 1.5, fontWeight: 'bold', borderRadius: 2 }}
+                  sx={{ mt: 1.5, fontWeight: 'bold', borderRadius: 1 }}
                   fullWidth
                 >
                   {promoting ? 'Promovendo...' : 'Tornar ADMIN'}
@@ -1763,13 +1757,13 @@ export const UserProfilePage: React.FC = () => {
             </Paper>
 
             {/* Menu de Navegação Lateral */}
-            <Paper elevation={3} sx={{ borderRadius: 3, overflow: 'hidden' }}>
+            <Paper elevation={3} sx={{ borderRadius: 1, overflow: 'hidden' }}>
               <List component="nav" sx={{ p: 1 }}>
                 <ListItemButton
                   selected={activeNavTab === 'visao_geral'}
                   onClick={() => setActiveNavTab('visao_geral')}
                   sx={{
-                    borderRadius: 2,
+                    borderRadius: 1,
                     mb: 0.5,
                     '&.Mui-selected': {
                       backgroundColor: isDark ? 'rgba(217, 183, 99, 0.15)' : 'rgba(217, 183, 99, 0.12)',
@@ -1788,7 +1782,7 @@ export const UserProfilePage: React.FC = () => {
                   selected={activeNavTab === 'questoes_respondidas'}
                   onClick={() => setActiveNavTab('questoes_respondidas')}
                   sx={{
-                    borderRadius: 2,
+                    borderRadius: 1,
                     mb: 0.5,
                     '&.Mui-selected': {
                       backgroundColor: isDark ? 'rgba(217, 183, 99, 0.15)' : 'rgba(217, 183, 99, 0.12)',
@@ -1807,7 +1801,7 @@ export const UserProfilePage: React.FC = () => {
                   selected={activeNavTab === 'meus_simulados'}
                   onClick={() => setActiveNavTab('meus_simulados')}
                   sx={{
-                    borderRadius: 2,
+                    borderRadius: 1,
                     mb: 0.5,
                     '&.Mui-selected': {
                       backgroundColor: isDark ? 'rgba(217, 183, 99, 0.15)' : 'rgba(217, 183, 99, 0.12)',
@@ -1826,7 +1820,7 @@ export const UserProfilePage: React.FC = () => {
                   selected={activeNavTab === 'sessoes_estudo'}
                   onClick={() => setActiveNavTab('sessoes_estudo')}
                   sx={{
-                    borderRadius: 2,
+                    borderRadius: 1,
                     mb: 0.5,
                     '&.Mui-selected': {
                       backgroundColor: isDark ? 'rgba(217, 183, 99, 0.15)' : 'rgba(217, 183, 99, 0.12)',
@@ -1847,7 +1841,7 @@ export const UserProfilePage: React.FC = () => {
                       selected={activeNavTab === 'minhas_questoes'}
                       onClick={() => setActiveNavTab('minhas_questoes')}
                       sx={{
-                        borderRadius: 2,
+                        borderRadius: 1,
                         mb: 0.5,
                         '&.Mui-selected': {
                           backgroundColor: isDark ? 'rgba(217, 183, 99, 0.15)' : 'rgba(217, 183, 99, 0.12)',
@@ -1866,7 +1860,7 @@ export const UserProfilePage: React.FC = () => {
                       selected={activeNavTab === 'minhas_provas'}
                       onClick={() => setActiveNavTab('minhas_provas')}
                       sx={{
-                        borderRadius: 2,
+                        borderRadius: 1,
                         mb: 0.5,
                         '&.Mui-selected': {
                           backgroundColor: isDark ? 'rgba(217, 183, 99, 0.15)' : 'rgba(217, 183, 99, 0.12)',
@@ -1885,7 +1879,7 @@ export const UserProfilePage: React.FC = () => {
                       selected={activeNavTab === 'minhas_pastas'}
                       onClick={() => setActiveNavTab('minhas_pastas')}
                       sx={{
-                        borderRadius: 2,
+                        borderRadius: 1,
                         mb: 0.5,
                         '&.Mui-selected': {
                           backgroundColor: isDark ? 'rgba(217, 183, 99, 0.15)' : 'rgba(217, 183, 99, 0.12)',
@@ -1904,7 +1898,7 @@ export const UserProfilePage: React.FC = () => {
                       selected={activeNavTab === 'meus_flashcards'}
                       onClick={() => setActiveNavTab('meus_flashcards')}
                       sx={{
-                        borderRadius: 2,
+                        borderRadius: 1,
                         mb: 0.5,
                         '&.Mui-selected': {
                           backgroundColor: isDark ? 'rgba(217, 183, 99, 0.15)' : 'rgba(217, 183, 99, 0.12)',
@@ -1942,7 +1936,7 @@ export const UserProfilePage: React.FC = () => {
                       selected={activeNavTab === 'admin_bancas'}
                       onClick={() => setActiveNavTab('admin_bancas')}
                       sx={{
-                        borderRadius: 2,
+                        borderRadius: 1,
                         mb: 0.5,
                         '&.Mui-selected': {
                           backgroundColor: isDark ? 'rgba(217, 183, 99, 0.15)' : 'rgba(217, 183, 99, 0.12)',
@@ -1961,7 +1955,7 @@ export const UserProfilePage: React.FC = () => {
                       selected={activeNavTab === 'admin_areas'}
                       onClick={() => setActiveNavTab('admin_areas')}
                       sx={{
-                        borderRadius: 2,
+                        borderRadius: 1,
                         mb: 0.5,
                         '&.Mui-selected': {
                           backgroundColor: isDark ? 'rgba(217, 183, 99, 0.15)' : 'rgba(217, 183, 99, 0.12)',
@@ -1980,7 +1974,7 @@ export const UserProfilePage: React.FC = () => {
                       selected={activeNavTab === 'admin_materias'}
                       onClick={() => setActiveNavTab('admin_materias')}
                       sx={{
-                        borderRadius: 2,
+                        borderRadius: 1,
                         mb: 0.5,
                         '&.Mui-selected': {
                           backgroundColor: isDark ? 'rgba(217, 183, 99, 0.15)' : 'rgba(217, 183, 99, 0.12)',
@@ -2014,7 +2008,7 @@ export const UserProfilePage: React.FC = () => {
                   elevation={5}
                   sx={{
                     p: { xs: 3, md: 4 },
-                    borderRadius: 3,
+                    borderRadius: 1,
                     position: 'relative',
                     overflow: 'hidden',
                     border: '1.5px solid',
@@ -2031,7 +2025,7 @@ export const UserProfilePage: React.FC = () => {
                           sx={{
                             width: 44,
                             height: 44,
-                            borderRadius: 2,
+                            borderRadius: 1,
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
@@ -2078,11 +2072,11 @@ export const UserProfilePage: React.FC = () => {
                           value={Math.min(100, Math.max(5, comparison.percentileRank))}
                           sx={{
                             height: 10,
-                            borderRadius: 5,
+                            borderRadius: 1,
                             backgroundColor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)',
                             '& .MuiLinearProgress-bar': {
                               backgroundColor: PALETTE_COLORS.primary,
-                              borderRadius: 5,
+                              borderRadius: 1,
                             },
                           }}
                         />
@@ -2094,7 +2088,7 @@ export const UserProfilePage: React.FC = () => {
                         elevation={0}
                         sx={{
                           p: 2.5,
-                          borderRadius: 2.5,
+                          borderRadius: 1,
                           border: '1px solid',
                           borderColor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.08)',
                           backgroundColor: isDark ? 'rgba(26, 30, 36, 0.7)' : 'rgba(255, 255, 255, 0.8)',
@@ -2164,7 +2158,7 @@ export const UserProfilePage: React.FC = () => {
                   width: '100%',
                 }}
               >
-                <Card elevation={3} sx={{ textAlign: 'center', py: 2, borderRadius: 2.5, height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+                <Card elevation={3} sx={{ textAlign: 'center', py: 2, borderRadius: 1, height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
                   <CardContent sx={{ pb: '16px !important' }}>
                     <Typography variant="h3" fontWeight="bold" color="primary">
                       {profile.totalResolved ?? 0}
@@ -2178,7 +2172,7 @@ export const UserProfilePage: React.FC = () => {
                   </CardContent>
                 </Card>
 
-                <Card elevation={3} sx={{ textAlign: 'center', py: 2, borderRadius: 2.5, height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+                <Card elevation={3} sx={{ textAlign: 'center', py: 2, borderRadius: 1, height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
                   <CardContent sx={{ pb: '16px !important' }}>
                     <Typography variant="h3" fontWeight="bold" sx={{ color: '#4bf151' }}>
                       {(profile.easyAccuracy ?? 0).toFixed(1)}%
@@ -2190,13 +2184,13 @@ export const UserProfilePage: React.FC = () => {
                       <LinearProgress
                         variant="determinate"
                         value={profile.easyAccuracy ?? 0}
-                        sx={{ height: 6, borderRadius: 3, bgcolor: 'rgba(75, 241, 81, 0.15)', '& .MuiLinearProgress-bar': { bgcolor: '#4bf151' } }}
+                        sx={{ height: 6, borderRadius: 1, bgcolor: 'rgba(75, 241, 81, 0.15)', '& .MuiLinearProgress-bar': { bgcolor: '#4bf151' } }}
                       />
                     </Box>
                   </CardContent>
                 </Card>
 
-                <Card elevation={3} sx={{ textAlign: 'center', py: 2, borderRadius: 2.5, height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+                <Card elevation={3} sx={{ textAlign: 'center', py: 2, borderRadius: 1, height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
                   <CardContent sx={{ pb: '16px !important' }}>
                     <Typography variant="h3" fontWeight="bold" sx={{ color: '#f3ff3d' }}>
                       {(profile.mediumAccuracy ?? 0).toFixed(1)}%
@@ -2208,13 +2202,13 @@ export const UserProfilePage: React.FC = () => {
                       <LinearProgress
                         variant="determinate"
                         value={profile.mediumAccuracy ?? 0}
-                        sx={{ height: 6, borderRadius: 3, bgcolor: 'rgba(243, 255, 61, 0.15)', '& .MuiLinearProgress-bar': { bgcolor: '#f3ff3d' } }}
+                        sx={{ height: 6, borderRadius: 1, bgcolor: 'rgba(243, 255, 61, 0.15)', '& .MuiLinearProgress-bar': { bgcolor: '#f3ff3d' } }}
                       />
                     </Box>
                   </CardContent>
                 </Card>
 
-                <Card elevation={3} sx={{ textAlign: 'center', py: 2, borderRadius: 2.5, height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+                <Card elevation={3} sx={{ textAlign: 'center', py: 2, borderRadius: 1, height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
                   <CardContent sx={{ pb: '16px !important' }}>
                     <Typography variant="h3" fontWeight="bold" sx={{ color: '#fa424b' }}>
                       {(profile.hardAccuracy ?? 0).toFixed(1)}%
@@ -2226,7 +2220,7 @@ export const UserProfilePage: React.FC = () => {
                       <LinearProgress
                         variant="determinate"
                         value={profile.hardAccuracy ?? 0}
-                        sx={{ height: 6, borderRadius: 3, bgcolor: 'rgba(250, 66, 75, 0.15)', '& .MuiLinearProgress-bar': { bgcolor: '#fa424b' } }}
+                        sx={{ height: 6, borderRadius: 1, bgcolor: 'rgba(250, 66, 75, 0.15)', '& .MuiLinearProgress-bar': { bgcolor: '#fa424b' } }}
                       />
                     </Box>
                   </CardContent>
@@ -2247,7 +2241,7 @@ export const UserProfilePage: React.FC = () => {
                   : totalCards > 0 ? Math.round((totalCorrect / totalCards) * 100) : 0;
 
                 return (
-                  <Paper elevation={4} sx={{ p: { xs: 2.5, md: 3.5 }, borderRadius: 3 }}>
+                  <Paper elevation={4} sx={{ p: { xs: 2.5, md: 3.5 }, borderRadius: 1 }}>
                     <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2.5, flexWrap: 'wrap', gap: 2 }}>
                       <Box>
                         <Stack direction="row" spacing={1} alignItems="center">
@@ -2267,7 +2261,7 @@ export const UserProfilePage: React.FC = () => {
                           variant="outlined"
                           startIcon={<HistoryIcon />}
                           onClick={() => setActiveNavTab('sessoes_estudo')}
-                          sx={{ textTransform: 'none', borderRadius: 2, fontWeight: 700 }}
+                          sx={{ textTransform: 'none', borderRadius: 1, fontWeight: 700 }}
                         >
                           Ver Histórico Completo
                         </Button>
@@ -2278,7 +2272,7 @@ export const UserProfilePage: React.FC = () => {
                           onClick={() => navigate('/flashcards')}
                           sx={{
                             textTransform: 'none',
-                            borderRadius: 2,
+                            borderRadius: 1,
                             fontWeight: 700,
                             backgroundColor: PALETTE_COLORS.primary,
                             color: '#1a1e24',
@@ -2311,7 +2305,7 @@ export const UserProfilePage: React.FC = () => {
                           },
                           minWidth: { xs: '100%', sm: 180 },
                           p: 2.5,
-                          borderRadius: 2.5,
+                          borderRadius: 1,
                           backgroundColor: isDark ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.02)',
                           display: 'flex',
                           flexDirection: 'column',
@@ -2340,7 +2334,7 @@ export const UserProfilePage: React.FC = () => {
                           },
                           minWidth: { xs: '100%', sm: 180 },
                           p: 2.5,
-                          borderRadius: 2.5,
+                          borderRadius: 1,
                           backgroundColor: isDark ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.02)',
                           display: 'flex',
                           flexDirection: 'column',
@@ -2369,7 +2363,7 @@ export const UserProfilePage: React.FC = () => {
                           },
                           minWidth: { xs: '100%', sm: 180 },
                           p: 2.5,
-                          borderRadius: 2.5,
+                          borderRadius: 1,
                           backgroundColor: isDark ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.02)',
                           display: 'flex',
                           flexDirection: 'column',
@@ -2398,7 +2392,7 @@ export const UserProfilePage: React.FC = () => {
                           },
                           minWidth: { xs: '100%', sm: 180 },
                           p: 2.5,
-                          borderRadius: 2.5,
+                          borderRadius: 1,
                           backgroundColor: isDark ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.02)',
                           display: 'flex',
                           flexDirection: 'column',
@@ -2427,7 +2421,7 @@ export const UserProfilePage: React.FC = () => {
                           },
                           minWidth: { xs: '100%', sm: 180 },
                           p: 2.5,
-                          borderRadius: 2.5,
+                          borderRadius: 1,
                           backgroundColor: isDark ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.02)',
                           display: 'flex',
                           flexDirection: 'column',
@@ -2457,7 +2451,7 @@ export const UserProfilePage: React.FC = () => {
                           },
                           minWidth: { xs: '100%', sm: 180 },
                           p: 2.5,
-                          borderRadius: 2.5,
+                          borderRadius: 1,
                           backgroundColor: isDark ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.02)',
                           display: 'flex',
                           flexDirection: 'column',
@@ -2483,7 +2477,7 @@ export const UserProfilePage: React.FC = () => {
                             value={Math.min(100, accuracy)}
                             sx={{
                               height: 6,
-                              borderRadius: 3,
+                              borderRadius: 1,
                               bgcolor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)',
                               '& .MuiLinearProgress-bar': {
                                 bgcolor: accuracy >= 70 ? PALETTE_COLORS.success : PALETTE_COLORS.primary,
@@ -2530,7 +2524,7 @@ export const UserProfilePage: React.FC = () => {
               })()}
 
               {/* Painel Interativo de Análise por Categorias */}
-              <Paper elevation={4} sx={{ p: { xs: 2.5, md: 4 }, borderRadius: 3 }}>
+              <Paper elevation={4} sx={{ p: { xs: 2.5, md: 4 }, borderRadius: 1 }}>
                 <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 2, mb: 3 }}>
                   <Box>
                     <Stack direction="row" spacing={1} alignItems="center">
@@ -2549,7 +2543,7 @@ export const UserProfilePage: React.FC = () => {
                     variant="outlined"
                     startIcon={<SortIcon />}
                     onClick={() => setCategorySortBy((prev) => (prev === 'resolved' ? 'accuracy' : 'resolved'))}
-                    sx={{ textTransform: 'none', borderRadius: 2, fontWeight: 600 }}
+                    sx={{ textTransform: 'none', borderRadius: 1, fontWeight: 600 }}
                   >
                     Ordenar: {categorySortBy === 'resolved' ? 'Mais Resolvidas' : 'Maior Taxa de Acerto'}
                   </Button>
@@ -2574,7 +2568,7 @@ export const UserProfilePage: React.FC = () => {
                 </Tabs>
 
                 {currentCategoryList.length === 0 ? (
-                  <Alert severity="info" sx={{ borderRadius: 2 }}>
+                  <Alert severity="info" sx={{ borderRadius: 1 }}>
                     Nenhuma questão resolvida nesta categoria até o momento.
                   </Alert>
                 ) : (
@@ -2586,7 +2580,7 @@ export const UserProfilePage: React.FC = () => {
                           key={cat.id || cat.name}
                           sx={{
                             p: 2,
-                            borderRadius: 2,
+                            borderRadius: 1,
                             border: '1px solid',
                             borderColor: 'divider',
                             backgroundColor: isDark ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.01)',
@@ -2625,11 +2619,11 @@ export const UserProfilePage: React.FC = () => {
                               value={cat.accuracyPercentage}
                               sx={{
                                 height: 8,
-                                borderRadius: 4,
+                                borderRadius: 1,
                                 backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)',
                                 '& .MuiLinearProgress-bar': {
                                   backgroundColor: accColor,
-                                  borderRadius: 4,
+                                  borderRadius: 1,
                                 },
                               }}
                             />
@@ -2642,7 +2636,7 @@ export const UserProfilePage: React.FC = () => {
               </Paper>
 
               {/* Histórico Diário (Heatmap) */}
-              <Paper elevation={4} sx={{ p: { xs: 3, md: 4 }, borderRadius: 3 }}>
+              <Paper elevation={4} sx={{ p: { xs: 3, md: 4 }, borderRadius: 1 }}>
                 <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 1 }}>
                   <CheckCircleOutlineIcon color="secondary" />
                   <Typography variant="h6" fontWeight="bold">
@@ -2693,7 +2687,7 @@ export const UserProfilePage: React.FC = () => {
 
           {/* ABA: HISTÓRICO DE QUESTÕES RESPONDIDAS */}
           {activeNavTab === 'questoes_respondidas' && (
-            <Paper elevation={3} sx={{ p: 3, borderRadius: 3 }}>
+            <Paper elevation={3} sx={{ p: 3, borderRadius: 1 }}>
               <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3, flexWrap: 'wrap', gap: 2 }}>
                 <Box>
                   <Typography variant="h5" fontWeight="bold">
@@ -2812,7 +2806,7 @@ export const UserProfilePage: React.FC = () => {
                           variant="outlined"
                           sx={{
                             p: 2.5,
-                            borderRadius: 1.5,
+                            borderRadius: 1,
                             borderLeft: `5px solid ${
                               isDiscursiveAtt
                                 ? (att.discursiveScore ?? 0) >= 60
@@ -3042,7 +3036,7 @@ export const UserProfilePage: React.FC = () => {
 
           {/* ABA: MEUS SIMULADOS REALIZADOS */}
           {activeNavTab === 'meus_simulados' && (
-            <Paper elevation={3} sx={{ p: 3, borderRadius: 3 }}>
+            <Paper elevation={3} sx={{ p: 3, borderRadius: 1 }}>
               <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3, flexWrap: 'wrap', gap: 2 }}>
                 <Box>
                   <Typography variant="h5" fontWeight="bold">
@@ -3081,7 +3075,7 @@ export const UserProfilePage: React.FC = () => {
                           elevation={2}
                           sx={{
                             p: 2.5,
-                            borderRadius: 2.5,
+                            borderRadius: 1,
                             border: '1.5px solid',
                             borderColor: PALETTE_COLORS.primary,
                             background: isDark
@@ -3214,7 +3208,7 @@ export const UserProfilePage: React.FC = () => {
                           variant="outlined"
                           sx={{
                             p: 2.5,
-                            borderRadius: 2.5,
+                            borderRadius: 1,
                             display: 'flex',
                             justifyContent: 'space-between',
                             alignItems: 'center',
@@ -3293,7 +3287,7 @@ export const UserProfilePage: React.FC = () => {
                                   color: PALETTE_COLORS.primary,
                                   fontWeight: 700,
                                   textTransform: 'none',
-                                  borderRadius: 2,
+                                  borderRadius: 1,
                                   px: 1.5,
                                   '&:hover': {
                                     borderColor: PALETTE_COLORS.primary,
@@ -3312,7 +3306,7 @@ export const UserProfilePage: React.FC = () => {
                                   color: '#1a1e24',
                                   fontWeight: 800,
                                   textTransform: 'none',
-                                  borderRadius: 2,
+                                  borderRadius: 1,
                                   px: 2,
                                   '&:hover': {
                                     backgroundColor: '#c4a251',
@@ -3333,7 +3327,7 @@ export const UserProfilePage: React.FC = () => {
 
           {/* ABA: SESSÕES DE ESTUDO */}
           {activeNavTab === 'sessoes_estudo' && (
-            <Paper elevation={3} sx={{ p: 3, borderRadius: 3 }}>
+            <Paper elevation={3} sx={{ p: 3, borderRadius: 1 }}>
               <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3, flexWrap: 'wrap', gap: 2 }}>
                 <Box>
                   <Typography variant="h5" fontWeight="bold">
@@ -3353,7 +3347,7 @@ export const UserProfilePage: React.FC = () => {
                       backgroundColor: PALETTE_COLORS.primary,
                       color: '#1a1e24',
                       textTransform: 'none',
-                      borderRadius: 2,
+                      borderRadius: 1,
                     }}
                   >
                     Estudar Questões
@@ -3365,7 +3359,7 @@ export const UserProfilePage: React.FC = () => {
                     sx={{
                       fontWeight: 700,
                       textTransform: 'none',
-                      borderRadius: 2,
+                      borderRadius: 1,
                     }}
                   >
                     Praticar Flashcards
@@ -3385,7 +3379,7 @@ export const UserProfilePage: React.FC = () => {
                     sx={{
                       p: 2.5,
                       mb: 3,
-                      borderRadius: 2.5,
+                      borderRadius: 1,
                       border: '1.5px solid',
                       borderColor: PALETTE_COLORS.primary,
                       background: isDark
@@ -3471,7 +3465,7 @@ export const UserProfilePage: React.FC = () => {
                     sx={{
                       p: 2.5,
                       mb: 3,
-                      borderRadius: 2.5,
+                      borderRadius: 1,
                       border: '1.5px solid',
                       borderColor: PALETTE_COLORS.primary,
                       background: isDark
@@ -3522,7 +3516,7 @@ export const UserProfilePage: React.FC = () => {
                         fontWeight: 800,
                         backgroundColor: PALETTE_COLORS.primary,
                         color: '#1a1e24',
-                        borderRadius: 2,
+                        borderRadius: 1,
                         px: 3,
                         py: 1,
                         textTransform: 'none',
@@ -3574,7 +3568,7 @@ export const UserProfilePage: React.FC = () => {
                         },
                         minWidth: { xs: '100%', sm: 180 },
                         p: 2.5,
-                        borderRadius: 2.5,
+                        borderRadius: 1,
                         backgroundColor: isDark ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.02)',
                         display: 'flex',
                         flexDirection: 'column',
@@ -3603,7 +3597,7 @@ export const UserProfilePage: React.FC = () => {
                         },
                         minWidth: { xs: '100%', sm: 180 },
                         p: 2.5,
-                        borderRadius: 2.5,
+                        borderRadius: 1,
                         backgroundColor: isDark ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.02)',
                         display: 'flex',
                         flexDirection: 'column',
@@ -3632,7 +3626,7 @@ export const UserProfilePage: React.FC = () => {
                         },
                         minWidth: { xs: '100%', sm: 180 },
                         p: 2.5,
-                        borderRadius: 2.5,
+                        borderRadius: 1,
                         backgroundColor: isDark ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.02)',
                         display: 'flex',
                         flexDirection: 'column',
@@ -3661,7 +3655,7 @@ export const UserProfilePage: React.FC = () => {
                         },
                         minWidth: { xs: '100%', sm: 180 },
                         p: 2.5,
-                        borderRadius: 2.5,
+                        borderRadius: 1,
                         backgroundColor: isDark ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.02)',
                         display: 'flex',
                         flexDirection: 'column',
@@ -3690,7 +3684,7 @@ export const UserProfilePage: React.FC = () => {
                         },
                         minWidth: { xs: '100%', sm: 180 },
                         p: 2.5,
-                        borderRadius: 2.5,
+                        borderRadius: 1,
                         backgroundColor: isDark ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.02)',
                         display: 'flex',
                         flexDirection: 'column',
@@ -3719,7 +3713,7 @@ export const UserProfilePage: React.FC = () => {
                         },
                         minWidth: { xs: '100%', sm: 180 },
                         p: 2.5,
-                        borderRadius: 2.5,
+                        borderRadius: 1,
                         backgroundColor: isDark ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.02)',
                         display: 'flex',
                         flexDirection: 'column',
@@ -3748,7 +3742,7 @@ export const UserProfilePage: React.FC = () => {
                           value={Math.min(100, avgAccuracy)}
                           sx={{
                             height: 6,
-                            borderRadius: 3,
+                            borderRadius: 1,
                             bgcolor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)',
                             '& .MuiLinearProgress-bar': {
                               bgcolor: avgAccuracy >= 70 ? PALETTE_COLORS.success : PALETTE_COLORS.primary,
@@ -3777,7 +3771,7 @@ export const UserProfilePage: React.FC = () => {
               />
 
               {/* Painel Interativo de Avaliação de Desempenho em Flashcards */}
-              <Paper elevation={4} sx={{ p: { xs: 2.5, md: 4 }, borderRadius: 3, mb: 4 }}>
+              <Paper elevation={4} sx={{ p: { xs: 2.5, md: 4 }, borderRadius: 1, mb: 4 }}>
                 <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 2, mb: 3 }}>
                   <Box>
                     <Stack direction="row" spacing={1} alignItems="center">
@@ -3796,7 +3790,7 @@ export const UserProfilePage: React.FC = () => {
                     variant="outlined"
                     startIcon={<SortIcon />}
                     onClick={() => setStudyCategorySortBy((prev) => (prev === 'studied' ? 'accuracy' : 'studied'))}
-                    sx={{ textTransform: 'none', borderRadius: 2, fontWeight: 600 }}
+                    sx={{ textTransform: 'none', borderRadius: 1, fontWeight: 600 }}
                   >
                     Ordenar: {studyCategorySortBy === 'studied' ? 'Mais Praticados' : 'Maior Taxa de Acerto'}
                   </Button>
@@ -3813,7 +3807,7 @@ export const UserProfilePage: React.FC = () => {
                   const skippedPct = totalCards > 0 ? (totalSkipped / totalCards) * 100 : 0;
 
                   return (
-                    <Box sx={{ mb: 4, p: 2, borderRadius: 2, bgcolor: isDark ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.02)', border: '1px solid', borderColor: 'divider' }}>
+                    <Box sx={{ mb: 4, p: 2, borderRadius: 1, bgcolor: isDark ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.02)', border: '1px solid', borderColor: 'divider' }}>
                       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1.5, flexWrap: 'wrap', gap: 1 }}>
                         <Typography variant="subtitle2" fontWeight={700}>
                           Distribuição Geral de Respostas
@@ -3850,7 +3844,7 @@ export const UserProfilePage: React.FC = () => {
                         <Box
                           sx={{
                             height: 12,
-                            borderRadius: 6,
+                            borderRadius: 1,
                             overflow: 'hidden',
                             display: 'flex',
                             width: '100%',
@@ -3891,7 +3885,7 @@ export const UserProfilePage: React.FC = () => {
                 </Tabs>
 
                 {currentStudyCategoryList.length === 0 ? (
-                  <Alert severity="info" sx={{ borderRadius: 2 }}>
+                  <Alert severity="info" sx={{ borderRadius: 1 }}>
                     Nenhuma sessão de estudo concluída nesta categoria até o momento.
                   </Alert>
                 ) : (
@@ -3903,7 +3897,7 @@ export const UserProfilePage: React.FC = () => {
                           key={cat.id || cat.name}
                           sx={{
                             p: 2,
-                            borderRadius: 2,
+                            borderRadius: 1,
                             border: '1px solid',
                             borderColor: 'divider',
                             backgroundColor: isDark ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.01)',
@@ -3949,11 +3943,11 @@ export const UserProfilePage: React.FC = () => {
                               value={Math.min(100, cat.accuracy)}
                               sx={{
                                 height: 8,
-                                borderRadius: 4,
+                                borderRadius: 1,
                                 backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)',
                                 '& .MuiLinearProgress-bar': {
                                   backgroundColor: accColor,
-                                  borderRadius: 4,
+                                  borderRadius: 1,
                                 },
                               }}
                             />
@@ -4014,7 +4008,7 @@ export const UserProfilePage: React.FC = () => {
                             backgroundColor: PALETTE_COLORS.primary,
                             color: '#1a1e24',
                             textTransform: 'none',
-                            borderRadius: 2,
+                            borderRadius: 1,
                           }}
                         >
                           Começar a Praticar Flashcards
@@ -4047,7 +4041,7 @@ export const UserProfilePage: React.FC = () => {
                             variant="outlined"
                             sx={{
                               p: 2.5,
-                              borderRadius: 2.5,
+                              borderRadius: 1,
                               display: 'flex',
                               alignItems: 'center',
                               justifyContent: 'space-between',
@@ -4203,7 +4197,7 @@ export const UserProfilePage: React.FC = () => {
                                 variant="outlined"
                                 startIcon={<VisibilityIcon fontSize="small" />}
                                 onClick={() => setSelectedSessionDetail(session)}
-                                sx={{ borderRadius: 2, fontWeight: 700, textTransform: 'none' }}
+                                sx={{ borderRadius: 1, fontWeight: 700, textTransform: 'none' }}
                               >
                                 Ver Detalhes
                               </Button>
@@ -4216,7 +4210,7 @@ export const UserProfilePage: React.FC = () => {
                                     startIcon={<PlayArrowIcon fontSize="small" />}
                                     onClick={() => navigate(`/flashcards/estudo?sessionId=${session.id}`)}
                                     sx={{
-                                      borderRadius: 2,
+                                      borderRadius: 1,
                                       fontWeight: 800,
                                       textTransform: 'none',
                                       backgroundColor: PALETTE_COLORS.primary,
@@ -4253,7 +4247,7 @@ export const UserProfilePage: React.FC = () => {
                                     navigate(`/flashcards/estudo?${params.toString()}`);
                                   }}
                                   sx={{
-                                    borderRadius: 2,
+                                    borderRadius: 1,
                                     fontWeight: 700,
                                     textTransform: 'none',
                                     backgroundColor: PALETTE_COLORS.primary,
@@ -4279,7 +4273,7 @@ export const UserProfilePage: React.FC = () => {
 
           {/* ABA 1: MINHAS QUESTÕES */}
           {activeNavTab === 'minhas_questoes' && (
-            <Paper elevation={3} sx={{ p: 3, borderRadius: 3 }}>
+            <Paper elevation={3} sx={{ p: 3, borderRadius: 1 }}>
               <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3, flexWrap: 'wrap', gap: 2 }}>
                 <Box>
                   <Typography variant="h5" fontWeight="bold">
@@ -4342,7 +4336,7 @@ export const UserProfilePage: React.FC = () => {
                         variant="outlined"
                         sx={{
                           p: 2.5,
-                          borderRadius: 2,
+                          borderRadius: 1,
                           display: 'flex',
                           flexDirection: { xs: 'column', sm: 'row' },
                           justifyContent: 'space-between',
@@ -4455,7 +4449,7 @@ export const UserProfilePage: React.FC = () => {
 
           {/* ABA 2: MINHAS PROVAS */}
           {activeNavTab === 'minhas_provas' && (
-            <Paper elevation={3} sx={{ p: 3, borderRadius: 3 }}>
+            <Paper elevation={3} sx={{ p: 3, borderRadius: 1 }}>
               <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3, flexWrap: 'wrap', gap: 2 }}>
                 <Box>
                   <Typography variant="h5" fontWeight="bold">
@@ -4518,7 +4512,7 @@ export const UserProfilePage: React.FC = () => {
                         variant="outlined"
                         sx={{
                           p: 2.5,
-                          borderRadius: 2,
+                          borderRadius: 1,
                           display: 'flex',
                           flexDirection: { xs: 'column', sm: 'row' },
                           justifyContent: 'space-between',
@@ -4620,7 +4614,7 @@ export const UserProfilePage: React.FC = () => {
 
           {/* ABA 3: MINHAS PASTAS */}
           {activeNavTab === 'minhas_pastas' && (
-            <Paper elevation={3} sx={{ p: 3, borderRadius: 3 }}>
+            <Paper elevation={3} sx={{ p: 3, borderRadius: 1 }}>
               <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3, flexWrap: 'wrap', gap: 2 }}>
                 <Box>
                   <Typography variant="h5" fontWeight="bold">
@@ -4688,7 +4682,7 @@ export const UserProfilePage: React.FC = () => {
                         variant="outlined"
                         sx={{
                           p: 2.5,
-                          borderRadius: 2.5,
+                          borderRadius: 1,
                           height: '100%',
                           display: 'flex',
                           flexDirection: 'column',
@@ -4774,7 +4768,7 @@ export const UserProfilePage: React.FC = () => {
 
           {/* ABA: MEUS FLASHCARDS */}
           {activeNavTab === 'meus_flashcards' && (
-            <Paper elevation={3} sx={{ p: { xs: 2, sm: 3 }, borderRadius: 3 }}>
+            <Paper elevation={3} sx={{ p: { xs: 2, sm: 3 }, borderRadius: 1 }}>
               <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: { xs: 'flex-start', sm: 'center' }, mb: 3, flexWrap: 'wrap', gap: 2 }}>
                 <Box>
                   <Typography variant="h5" fontWeight="bold">
@@ -4793,7 +4787,7 @@ export const UserProfilePage: React.FC = () => {
                       setFolderTypeTab('FLASHCARD');
                       setOpenCreateFolderDialog(true);
                     }}
-                    sx={{ fontWeight: 700, borderRadius: 2 }}
+                    sx={{ fontWeight: 700, borderRadius: 1 }}
                   >
                     Novo Deck
                   </Button>
@@ -4801,7 +4795,7 @@ export const UserProfilePage: React.FC = () => {
                     variant="contained"
                     startIcon={<AddIcon />}
                     onClick={() => setOpenCreateFlashcard(true)}
-                    sx={{ fontWeight: 700, backgroundColor: PALETTE_COLORS.primary, color: '#1a1e24', borderRadius: 2 }}
+                    sx={{ fontWeight: 700, backgroundColor: PALETTE_COLORS.primary, color: '#1a1e24', borderRadius: 1 }}
                   >
                     Novo Flashcard
                   </Button>
@@ -4896,7 +4890,7 @@ export const UserProfilePage: React.FC = () => {
                               variant="outlined"
                               sx={{
                                 p: 2.5,
-                                borderRadius: 2.5,
+                                borderRadius: 1,
                                 height: '100%',
                                 minHeight: 220,
                                 display: 'flex',
@@ -4983,7 +4977,7 @@ export const UserProfilePage: React.FC = () => {
                                       state: { from: `/perfil/${userId}?tab=flashcards`, fromTitle: 'Voltar para Meus Flashcards' },
                                     })
                                   }
-                                  sx={{ textTransform: 'none', fontWeight: 600, borderRadius: 2, flex: 1 }}
+                                  sx={{ textTransform: 'none', fontWeight: 600, borderRadius: 1, flex: 1 }}
                                 >
                                   Ver Cards
                                 </Button>
@@ -4999,7 +4993,7 @@ export const UserProfilePage: React.FC = () => {
                                   sx={{
                                     textTransform: 'none',
                                     fontWeight: 700,
-                                    borderRadius: 2,
+                                    borderRadius: 1,
                                     backgroundColor: PALETTE_COLORS.primary,
                                     color: '#1a1e24',
                                     flex: 1,
@@ -5052,20 +5046,21 @@ export const UserProfilePage: React.FC = () => {
                                 variant="outlined"
                                 sx={{
                                   p: 2.5,
-                                  borderRadius: 2.5,
-                                  height: '100%',
+                                  borderRadius: 1,
+                                  height: 300,
                                   display: 'flex',
                                   flexDirection: 'column',
                                   justifyContent: 'space-between',
+                                  overflow: 'hidden',
                                   position: 'relative',
                                   '&:hover': {
                                     borderColor: PALETTE_COLORS.primary,
                                   },
                                 }}
                               >
-                                <Box>
+                                <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden' }}>
                                   {/* Header do Card */}
-                                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 1, mb: 1.5, width: '100%' }}>
+                                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 1, mb: 1.5, width: '100%', flexShrink: 0 }}>
                                     <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.6, alignItems: 'center', flex: 1, minWidth: 0 }}>
                                       {card.areaName && (
                                         <Chip
@@ -5113,36 +5108,51 @@ export const UserProfilePage: React.FC = () => {
                                   <Box
                                     onClick={() => handleToggleProfileCardFlip(card.id)}
                                     sx={{
-                                      minHeight: 110,
-                                      py: 1,
+                                      flex: 1,
+                                      minHeight: 0,
+                                      py: 0.5,
                                       cursor: 'pointer',
                                       display: 'flex',
                                       flexDirection: 'column',
-                                      justifyContent: 'center',
+                                      overflow: 'hidden',
                                     }}
                                   >
-                                    <Typography variant="caption" sx={{ fontWeight: 800, color: PALETTE_COLORS.primary, textTransform: 'uppercase', letterSpacing: 0.5, mb: 0.5 }}>
+                                    <Typography variant="caption" sx={{ fontWeight: 800, color: PALETTE_COLORS.primary, textTransform: 'uppercase', letterSpacing: 0.5, mb: 0.5, flexShrink: 0 }}>
                                       {isFlipped ? 'Resposta (Verso):' : 'Pergunta (Frente):'}
                                     </Typography>
-                                    <Typography
-                                      variant="body2"
+                                    <Box
                                       sx={{
-                                        fontWeight: isFlipped ? 400 : 600,
-                                        wordBreak: 'break-word',
-                                        overflowWrap: 'break-word',
-                                        display: '-webkit-box',
-                                        WebkitLineClamp: 4,
-                                        WebkitBoxOrient: 'vertical',
-                                        overflow: 'hidden',
+                                        flex: 1,
+                                        minHeight: 0,
+                                        overflowY: 'auto',
+                                        pr: 1,
+                                        '&::-webkit-scrollbar': {
+                                          width: '6px',
+                                        },
+                                        '&::-webkit-scrollbar-thumb': {
+                                          backgroundColor: isDark ? 'rgba(255, 255, 255, 0.2)' : 'rgba(0, 0, 0, 0.2)',
+                                          borderRadius: '3px',
+                                        },
                                       }}
                                     >
-                                      {isFlipped ? card.back : card.front}
-                                    </Typography>
+                                      <Typography
+                                        variant="body2"
+                                        sx={{
+                                          fontWeight: isFlipped ? 400 : 600,
+                                          lineHeight: 1.5,
+                                          wordBreak: 'break-word',
+                                          overflowWrap: 'break-word',
+                                          whiteSpace: 'pre-line',
+                                        }}
+                                      >
+                                        {isFlipped ? card.back : card.front}
+                                      </Typography>
+                                    </Box>
                                   </Box>
                                 </Box>
 
                                 {/* Ações do Card */}
-                                <Box sx={{ mt: 1.5, pt: 1, borderTop: 1, borderColor: 'divider', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                <Box sx={{ mt: 1.5, pt: 1, borderTop: 1, borderColor: 'divider', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexShrink: 0 }}>
                                   <Button
                                     size="small"
                                     startIcon={<FlipCameraAndroidIcon />}
@@ -5242,7 +5252,7 @@ export const UserProfilePage: React.FC = () => {
                             variant="outlined"
                             sx={{
                               p: 2.5,
-                              borderRadius: 2.5,
+                              borderRadius: 1,
                               display: 'flex',
                               alignItems: 'center',
                               justifyContent: 'space-between',
@@ -5345,7 +5355,7 @@ export const UserProfilePage: React.FC = () => {
                                 variant="outlined"
                                 startIcon={<VisibilityIcon fontSize="small" />}
                                 onClick={() => setSelectedSessionDetail(session)}
-                                sx={{ borderRadius: 2, fontWeight: 700, textTransform: 'none' }}
+                                sx={{ borderRadius: 1, fontWeight: 700, textTransform: 'none' }}
                               >
                                 Detalhes
                               </Button>
@@ -5362,7 +5372,7 @@ export const UserProfilePage: React.FC = () => {
 
           {/* ABA 4: GERENCIAR BANCAS (ADMIN) */}
           {activeNavTab === 'admin_bancas' && isAdmin && (
-            <Paper elevation={3} sx={{ p: 3, borderRadius: 3 }}>
+            <Paper elevation={3} sx={{ p: 3, borderRadius: 1 }}>
               <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3, flexWrap: 'wrap', gap: 2 }}>
                 <Box>
                   <Typography variant="h5" fontWeight="bold">
@@ -5409,7 +5419,7 @@ export const UserProfilePage: React.FC = () => {
                         variant="outlined"
                         sx={{
                           p: 2,
-                          borderRadius: 2,
+                          borderRadius: 1,
                           display: 'flex',
                           justifyContent: 'space-between',
                           alignItems: 'center',
@@ -5466,7 +5476,7 @@ export const UserProfilePage: React.FC = () => {
 
           {/* ABA 5: GERENCIAR ÁREAS (ADMIN) */}
           {activeNavTab === 'admin_areas' && isAdmin && (
-            <Paper elevation={3} sx={{ p: 3, borderRadius: 3 }}>
+            <Paper elevation={3} sx={{ p: 3, borderRadius: 1 }}>
               <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3, flexWrap: 'wrap', gap: 2 }}>
                 <Box>
                   <Typography variant="h5" fontWeight="bold">
@@ -5513,7 +5523,7 @@ export const UserProfilePage: React.FC = () => {
                         variant="outlined"
                         sx={{
                           p: 2,
-                          borderRadius: 2,
+                          borderRadius: 1,
                           display: 'flex',
                           justifyContent: 'space-between',
                           alignItems: 'center',
@@ -5570,7 +5580,7 @@ export const UserProfilePage: React.FC = () => {
 
           {/* ABA 6: GERENCIAR MATÉRIAS (ADMIN) */}
           {activeNavTab === 'admin_materias' && isAdmin && (
-            <Paper elevation={3} sx={{ p: 3, borderRadius: 3 }}>
+            <Paper elevation={3} sx={{ p: 3, borderRadius: 1 }}>
               <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3, flexWrap: 'wrap', gap: 2 }}>
                 <Box>
                   <Typography variant="h5" fontWeight="bold">
@@ -5640,7 +5650,7 @@ export const UserProfilePage: React.FC = () => {
                         variant="outlined"
                         sx={{
                           p: 2,
-                          borderRadius: 2,
+                          borderRadius: 1,
                           display: 'flex',
                           justifyContent: 'space-between',
                           alignItems: 'center',
@@ -5960,7 +5970,7 @@ export const UserProfilePage: React.FC = () => {
           <Box
             sx={{
               p: 1.5,
-              borderRadius: 2,
+              borderRadius: 1,
               border: '1px solid',
               borderColor: deleteQuestionsAlso ? 'error.main' : 'divider',
               backgroundColor: deleteQuestionsAlso ? 'rgba(250, 66, 75, 0.08)' : 'action.hover',
@@ -6016,7 +6026,7 @@ export const UserProfilePage: React.FC = () => {
                 loadMyTests();
               } catch (err: any) {
                 console.error('Erro ao excluir prova:', err);
-                setError(err.response?.data?.message || 'Erro ao excluir prova.');
+                notifyError(err.response?.data?.message || 'Erro ao excluir prova.');
               } finally {
                 setIsDeletingTest(false);
               }
@@ -6144,7 +6154,7 @@ export const UserProfilePage: React.FC = () => {
                     variant="outlined"
                     sx={{
                       p: 2,
-                      borderRadius: 2,
+                      borderRadius: 1,
                       borderLeft: `5px solid ${
                         item.status === 'CORRECT'
                           ? PALETTE_COLORS.success
@@ -6213,7 +6223,7 @@ export const UserProfilePage: React.FC = () => {
         onClose={() => setSessionToDiscard(null)}
         maxWidth="xs"
         fullWidth
-        PaperProps={{ sx: { borderRadius: 3, p: 1 } }}
+        PaperProps={{ sx: { borderRadius: 1, p: 1 } }}
       >
         <DialogTitle sx={{ fontWeight: 800 }}>Descartar Estudo Incompleto?</DialogTitle>
         <DialogContent>
@@ -6225,7 +6235,7 @@ export const UserProfilePage: React.FC = () => {
           <Button
             variant="outlined"
             onClick={() => setSessionToDiscard(null)}
-            sx={{ textTransform: 'none', borderRadius: 2 }}
+            sx={{ textTransform: 'none', borderRadius: 1 }}
           >
             Cancelar
           </Button>
@@ -6243,7 +6253,7 @@ export const UserProfilePage: React.FC = () => {
               }
               setSessionToDiscard(null);
             }}
-            sx={{ textTransform: 'none', fontWeight: 700, borderRadius: 2 }}
+            sx={{ textTransform: 'none', fontWeight: 700, borderRadius: 1 }}
           >
             Descartar
           </Button>

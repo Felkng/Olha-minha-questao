@@ -322,7 +322,7 @@ export const FlashcardsPage: React.FC = () => {
             variant="outlined"
             startIcon={<FolderSpecialOutlinedIcon />}
             onClick={() => setCreateFolderOpen(true)}
-            sx={{ fontWeight: 700, borderRadius: 2 }}
+            sx={{ fontWeight: 700, borderRadius: 1 }}
           >
             Novo Deck / Pasta
           </Button>
@@ -331,7 +331,7 @@ export const FlashcardsPage: React.FC = () => {
             variant="contained"
             startIcon={<AddIcon />}
             onClick={() => setCreateCardModalOpen(true)}
-            sx={{ fontWeight: 700, borderRadius: 2, backgroundColor: PALETTE_COLORS.primary }}
+            sx={{ fontWeight: 700, borderRadius: 1, backgroundColor: PALETTE_COLORS.primary }}
           >
             Novo Flashcard
           </Button>
@@ -379,7 +379,7 @@ export const FlashcardsPage: React.FC = () => {
       {viewMode === 'decks' && (
         <Box>
           {/* Busca de Decks */}
-          <Paper elevation={2} sx={{ p: 2, borderRadius: 3, mb: 3 }}>
+          <Paper elevation={2} sx={{ p: 2, borderRadius: 1, mb: 3 }}>
             <TextField
               fullWidth
               size="small"
@@ -407,7 +407,7 @@ export const FlashcardsPage: React.FC = () => {
                       elevation={3}
                       sx={{
                         p: 3,
-                        borderRadius: 3,
+                        borderRadius: 1,
                         borderLeft: `6px solid ${folder.color || PALETTE_COLORS.primary}`,
                         display: 'flex',
                         flexDirection: 'column',
@@ -524,7 +524,7 @@ export const FlashcardsPage: React.FC = () => {
                                 state: { from: '/flashcards', fromTitle: 'Voltar para Flashcards' },
                               })
                             }
-                            sx={{ textTransform: 'none', fontWeight: 600, borderRadius: 2 }}
+                            sx={{ textTransform: 'none', fontWeight: 600, borderRadius: 1 }}
                           >
                             Ver Cartas
                           </Button>
@@ -538,7 +538,7 @@ export const FlashcardsPage: React.FC = () => {
                             disabled={!folder.flashcardCount || folder.flashcardCount === 0}
                             sx={{
                               fontWeight: 700,
-                              borderRadius: 2,
+                              borderRadius: 1,
                               backgroundColor: folder.color || PALETTE_COLORS.primary,
                               color: '#1a1e24',
                               textTransform: 'none',
@@ -554,7 +554,7 @@ export const FlashcardsPage: React.FC = () => {
                                 onClick={() => handleStartStudy(folder.id, true)}
                                 disabled={!folder.flashcardCount || folder.flashcardCount === 0}
                                 sx={{
-                                  borderRadius: 2,
+                                  borderRadius: 1,
                                   border: '1px solid',
                                   borderColor: 'divider',
                                   color: folder.color || PALETTE_COLORS.primary,
@@ -576,7 +576,7 @@ export const FlashcardsPage: React.FC = () => {
                                 }}
                                 disabled={!folder.flashcardCount || folder.flashcardCount === 0}
                                 sx={{
-                                  borderRadius: 2,
+                                  borderRadius: 1,
                                   border: '1px solid',
                                   borderColor: 'divider',
                                   color: 'text.secondary',
@@ -596,7 +596,7 @@ export const FlashcardsPage: React.FC = () => {
               })}
             </Grid>
           ) : (
-            <Paper elevation={3} sx={{ p: 6, textAlign: 'center', borderRadius: 3 }}>
+            <Paper elevation={3} sx={{ p: 6, textAlign: 'center', borderRadius: 1 }}>
               <FolderSpecialOutlinedIcon sx={{ fontSize: 52, color: 'text.secondary', mb: 2 }} />
               <Typography variant="h6" fontWeight="bold" sx={{ mb: 1 }}>
                 Nenhum deck de flashcards encontrado
@@ -623,7 +623,7 @@ export const FlashcardsPage: React.FC = () => {
       {viewMode === 'cards' && (
         <Box>
           {/* Filters Bar */}
-          <Paper elevation={3} sx={{ p: 2.5, borderRadius: 3, mb: 3 }}>
+          <Paper elevation={3} sx={{ p: 2.5, borderRadius: 1, mb: 3 }}>
             <Grid container spacing={2} alignItems="center">
               <Grid item xs={12} md={3.5}>
                 <Box component="form" onSubmit={handleSearchSubmit}>
@@ -708,7 +708,7 @@ export const FlashcardsPage: React.FC = () => {
                     disabled={totalElements === 0}
                     sx={{
                       fontWeight: 700,
-                      borderRadius: 2,
+                      borderRadius: 1,
                       backgroundColor: PALETTE_COLORS.success,
                       color: '#0f2910',
                       whiteSpace: 'nowrap',
@@ -724,7 +724,7 @@ export const FlashcardsPage: React.FC = () => {
                         onClick={() => handleStartStudy(undefined, true)}
                         disabled={totalElements === 0}
                         sx={{
-                          borderRadius: 2,
+                          borderRadius: 1,
                           minWidth: 44,
                           px: 1.5,
                           borderColor: 'divider',
@@ -758,11 +758,12 @@ export const FlashcardsPage: React.FC = () => {
                       elevation={3}
                       sx={{
                         p: 3,
-                        borderRadius: 3,
-                        height: '100%',
+                        borderRadius: 1,
+                        height: 320,
                         display: 'flex',
                         flexDirection: 'column',
                         justifyContent: 'space-between',
+                        overflow: 'hidden',
                         border: '1px solid',
                         borderColor: isFlipped ? PALETTE_COLORS.primary : 'divider',
                         backgroundColor: isFlipped
@@ -773,9 +774,9 @@ export const FlashcardsPage: React.FC = () => {
                         transition: 'all 0.2s ease',
                       }}
                     >
-                      <Box>
+                      <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden' }}>
                         {/* Card Top Metadata & Controls (com espaçamento limpo entre chips) */}
-                        <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', mb: 2, gap: 1, flexWrap: 'wrap', width: '100%' }}>
+                        <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', mb: 1.5, gap: 1, flexWrap: 'wrap', width: '100%', flexShrink: 0 }}>
                           <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.8, alignItems: 'center', flex: 1, minWidth: 0 }}>
                             {card.areaName && (
                               <Chip
@@ -892,7 +893,7 @@ export const FlashcardsPage: React.FC = () => {
                         </Box>
 
                         {/* Content Section (Front or Back) */}
-                        <Box sx={{ my: 2 }}>
+                        <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, my: 1, overflow: 'hidden' }}>
                           <Typography
                             variant="caption"
                             sx={{
@@ -900,12 +901,27 @@ export const FlashcardsPage: React.FC = () => {
                               color: isFlipped ? PALETTE_COLORS.primary : 'text.secondary',
                               display: 'block',
                               mb: 0.5,
+                              flexShrink: 0,
                             }}
                           >
                             {isFlipped ? 'VERSO (RESPOSTA):' : 'FRENTE (PERGUNTA):'}
                           </Typography>
 
-                          <Box sx={{ minHeight: 64 }}>
+                          <Box
+                            sx={{
+                              flex: 1,
+                              minHeight: 0,
+                              overflowY: 'auto',
+                              pr: 1,
+                              '&::-webkit-scrollbar': {
+                                width: '6px',
+                              },
+                              '&::-webkit-scrollbar-thumb': {
+                                backgroundColor: isDark ? 'rgba(255, 255, 255, 0.2)' : 'rgba(0, 0, 0, 0.2)',
+                                borderRadius: '3px',
+                              },
+                            }}
+                          >
                             <FormattedText
                               text={isFlipped ? card.back : card.front}
                               fontWeight={isFlipped ? 500 : 700}
@@ -917,7 +933,7 @@ export const FlashcardsPage: React.FC = () => {
                       </Box>
 
                       {/* Card Bottom Actions */}
-                      <Box sx={{ pt: 2, borderTop: '1px solid', borderColor: 'divider', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                      <Box sx={{ pt: 1.5, borderTop: '1px solid', borderColor: 'divider', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0 }}>
                         <Button
                           size="small"
                           startIcon={<FlipCameraAndroidIcon />}
@@ -955,7 +971,7 @@ export const FlashcardsPage: React.FC = () => {
             )}
           </>
         ) : (
-            <Paper elevation={3} sx={{ p: 6, textAlign: 'center', borderRadius: 3 }}>
+            <Paper elevation={3} sx={{ p: 6, textAlign: 'center', borderRadius: 1 }}>
               <StyleOutlinedIcon sx={{ fontSize: 52, color: 'text.secondary', mb: 2 }} />
               <Typography variant="h6" fontWeight="bold" sx={{ mb: 1 }}>
                 Nenhum flashcard encontrado
@@ -1051,7 +1067,7 @@ export const FlashcardsPage: React.FC = () => {
               alignItems: 'center',
               justifyContent: 'space-between',
               p: 1.5,
-              borderRadius: 2,
+              borderRadius: 1,
               border: '1px solid',
               borderColor: 'divider',
               backgroundColor: folderIsPublic ? 'rgba(75, 241, 81, 0.05)' : 'rgba(217, 183, 99, 0.05)',

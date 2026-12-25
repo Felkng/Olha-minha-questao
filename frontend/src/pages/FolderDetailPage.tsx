@@ -7,7 +7,6 @@ import {
   Chip,
   Grid,
   Alert,
-  Snackbar,
   Stack,
   IconButton,
   Tooltip,
@@ -48,6 +47,7 @@ import {
 import { QuestionCard } from '../components/questions/QuestionCard';
 import { PALETTE_COLORS } from '../theme/theme';
 import { useAuth } from '../context/AuthContext';
+import { useNotification } from '../context/NotificationContext';
 import { useAppTheme } from '../theme/ThemeContext';
 import { SaveFlashcardToFolderModal } from '../components/folders/SaveFlashcardToFolderModal';
 import { ExportDeckPdfModal } from '../components/folders/ExportDeckPdfModal';
@@ -73,7 +73,7 @@ export const FolderDetailPage: React.FC<FolderDetailPageProps> = ({
   const [tests, setTests] = useState<TestCard[]>([]);
   const [flashcards, setFlashcards] = useState<Flashcard[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
-  const [toastOpen, setToastOpen] = useState<boolean>(false);
+  const { notifyPrimary } = useNotification();
 
   const stateFrom = (location.state as { from?: string; fromTitle?: string } | null)?.from;
   const stateFromTitle = (location.state as { from?: string; fromTitle?: string } | null)?.fromTitle;
@@ -229,7 +229,7 @@ export const FolderDetailPage: React.FC<FolderDetailPageProps> = ({
 
   const handleShare = () => {
     navigator.clipboard.writeText(window.location.href);
-    setToastOpen(true);
+    notifyPrimary('Link da pasta copiado para a área de transferência!');
   };
 
   const toggleCardFlip = (cardId: number) => {
@@ -278,7 +278,7 @@ export const FolderDetailPage: React.FC<FolderDetailPageProps> = ({
         >
           {backLabel}
         </Button>
-        <Alert severity="error" sx={{ borderRadius: 2 }}>
+        <Alert severity="error" sx={{ borderRadius: 1 }}>
           Pasta não encontrada no sistema.
         </Alert>
       </Box>
@@ -326,7 +326,7 @@ export const FolderDetailPage: React.FC<FolderDetailPageProps> = ({
                 disabled={flashcards.length === 0}
                 sx={{
                   flexGrow: 1,
-                  borderRadius: 2,
+                  borderRadius: 1,
                   fontWeight: 700,
                   backgroundColor: PALETTE_COLORS.success,
                   color: '#0f2910',
@@ -343,7 +343,7 @@ export const FolderDetailPage: React.FC<FolderDetailPageProps> = ({
                     onClick={() => handleStartFolderStudy(true)}
                     disabled={flashcards.length === 0}
                     sx={{
-                      borderRadius: 2,
+                      borderRadius: 1,
                       fontWeight: 700,
                     }}
                   >
@@ -360,7 +360,7 @@ export const FolderDetailPage: React.FC<FolderDetailPageProps> = ({
                     onClick={() => setExportPdfModalOpen(true)}
                     disabled={flashcards.length === 0}
                     sx={{
-                      borderRadius: 2,
+                      borderRadius: 1,
                       fontWeight: 700,
                     }}
                   >
@@ -380,7 +380,7 @@ export const FolderDetailPage: React.FC<FolderDetailPageProps> = ({
                 disabled={questions.length === 0}
                 sx={{
                   flexGrow: 1,
-                  borderRadius: 2,
+                  borderRadius: 1,
                   fontWeight: 700,
                   backgroundColor: PALETTE_COLORS.primary,
                 }}
@@ -396,7 +396,7 @@ export const FolderDetailPage: React.FC<FolderDetailPageProps> = ({
                     onClick={() => navigate(`/questoes/estudo?folderId=${folder.id}&random=true`)}
                     disabled={questions.length === 0}
                     sx={{
-                      borderRadius: 2,
+                      borderRadius: 1,
                       fontWeight: 700,
                     }}
                   >
@@ -412,7 +412,7 @@ export const FolderDetailPage: React.FC<FolderDetailPageProps> = ({
               variant="outlined"
               startIcon={<EditIcon />}
               onClick={() => setEditFolderModalOpen(true)}
-              sx={{ borderRadius: 2, fontWeight: 700, flexGrow: { xs: 1, sm: 0 } }}
+              sx={{ borderRadius: 1, fontWeight: 700, flexGrow: { xs: 1, sm: 0 } }}
             >
               {isFlashcardFolder ? 'Editar Deck' : 'Editar Pasta'}
             </Button>
@@ -422,7 +422,7 @@ export const FolderDetailPage: React.FC<FolderDetailPageProps> = ({
             variant="outlined"
             startIcon={<ShareIcon />}
             onClick={handleShare}
-            sx={{ borderRadius: 2, fontWeight: 700, flexGrow: { xs: 1, sm: 0 } }}
+            sx={{ borderRadius: 1, fontWeight: 700, flexGrow: { xs: 1, sm: 0 } }}
           >
             Compartilhar Pasta
           </Button>
@@ -434,7 +434,7 @@ export const FolderDetailPage: React.FC<FolderDetailPageProps> = ({
         elevation={4}
         sx={{
           p: { xs: 2.5, sm: 4 },
-          borderRadius: 3,
+          borderRadius: 1,
           mb: 4,
           borderLeft: `8px solid ${folder.color}`,
           overflow: 'hidden',
@@ -509,7 +509,7 @@ export const FolderDetailPage: React.FC<FolderDetailPageProps> = ({
       {/* Conteúdo da Pasta */}
       {isTestFolder ? (
         tests.length === 0 ? (
-          <Alert severity="info" sx={{ borderRadius: 2 }}>
+          <Alert severity="info" sx={{ borderRadius: 1 }}>
             Nenhuma prova salva nesta pasta ainda.
           </Alert>
         ) : (
@@ -521,7 +521,7 @@ export const FolderDetailPage: React.FC<FolderDetailPageProps> = ({
                   onClick={() => navigate(`/provas/${t.id}`)}
                   sx={{
                     p: 3,
-                    borderRadius: 3,
+                    borderRadius: 1,
                     cursor: 'pointer',
                     transition: 'transform 0.2s',
                     '&:hover': { transform: 'translateY(-3px)' },
@@ -545,7 +545,7 @@ export const FolderDetailPage: React.FC<FolderDetailPageProps> = ({
       ) : isFlashcardFolder ? (
         <Box>
           {/* Barra de Filtros para Cards do Deck */}
-          <Paper elevation={2} sx={{ p: 2.5, borderRadius: 3, mb: 3 }}>
+          <Paper elevation={2} sx={{ p: 2.5, borderRadius: 1, mb: 3 }}>
             <Grid container spacing={2} alignItems="center">
               <Grid item xs={12} md={4}>
                 <TextField
@@ -601,7 +601,7 @@ export const FolderDetailPage: React.FC<FolderDetailPageProps> = ({
                   startIcon={<ClearIcon />}
                   onClick={handleClearFilters}
                   disabled={!hasActiveFilters}
-                  sx={{ borderRadius: 2, height: 40, textTransform: 'none', fontWeight: 600 }}
+                  sx={{ borderRadius: 1, height: 40, textTransform: 'none', fontWeight: 600 }}
                 >
                   Limpar
                 </Button>
@@ -612,7 +612,7 @@ export const FolderDetailPage: React.FC<FolderDetailPageProps> = ({
           {flashcards.length === 0 ? (
             <Alert
               severity="info"
-              sx={{ borderRadius: 2 }}
+              sx={{ borderRadius: 1 }}
               action={
                 hasActiveFilters ? (
                   <Button color="inherit" size="small" onClick={handleClearFilters} sx={{ fontWeight: 700 }}>
@@ -639,11 +639,12 @@ export const FolderDetailPage: React.FC<FolderDetailPageProps> = ({
                       elevation={3}
                       sx={{
                         p: 3,
-                        borderRadius: 3,
-                        height: '100%',
+                        borderRadius: 1,
+                        height: 320,
                         display: 'flex',
                         flexDirection: 'column',
                         justifyContent: 'space-between',
+                        overflow: 'hidden',
                         border: '1px solid',
                         borderColor: isFlipped ? PALETTE_COLORS.primary : 'divider',
                         backgroundColor: isFlipped
@@ -654,9 +655,9 @@ export const FolderDetailPage: React.FC<FolderDetailPageProps> = ({
                         transition: 'all 0.2s ease',
                       }}
                     >
-                      <Box>
+                      <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden' }}>
                         {/* Top Metadata & Actions */}
-                        <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', mb: 2, gap: 1, flexWrap: 'wrap' }}>
+                        <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', mb: 1.5, gap: 1, flexWrap: 'wrap', flexShrink: 0 }}>
                           <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.8, alignItems: 'center', flex: 1, minWidth: 0 }}>
                             {card.areaName && (
                               <Chip
@@ -754,7 +755,7 @@ export const FolderDetailPage: React.FC<FolderDetailPageProps> = ({
                         </Box>
 
                         {/* Content Section */}
-                        <Box sx={{ my: 2 }}>
+                        <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, my: 1, overflow: 'hidden' }}>
                           <Typography
                             variant="caption"
                             sx={{
@@ -762,29 +763,45 @@ export const FolderDetailPage: React.FC<FolderDetailPageProps> = ({
                               color: isFlipped ? PALETTE_COLORS.primary : 'text.secondary',
                               display: 'block',
                               mb: 0.5,
+                              flexShrink: 0,
                             }}
                           >
                             {isFlipped ? 'VERSO (RESPOSTA):' : 'FRENTE (PERGUNTA):'}
                           </Typography>
 
-                          <Typography
-                            variant="body1"
+                          <Box
                             sx={{
-                              fontWeight: isFlipped ? 500 : 700,
-                              minHeight: 64,
-                              lineHeight: 1.5,
-                              wordBreak: 'break-word',
-                              overflowWrap: 'break-word',
-                              whiteSpace: 'pre-line',
+                              flex: 1,
+                              minHeight: 0,
+                              overflowY: 'auto',
+                              pr: 1,
+                              '&::-webkit-scrollbar': {
+                                width: '6px',
+                              },
+                              '&::-webkit-scrollbar-thumb': {
+                                backgroundColor: isDark ? 'rgba(255, 255, 255, 0.2)' : 'rgba(0, 0, 0, 0.2)',
+                                borderRadius: '3px',
+                              },
                             }}
                           >
-                            {isFlipped ? card.back : card.front}
-                          </Typography>
+                            <Typography
+                              variant="body1"
+                              sx={{
+                                fontWeight: isFlipped ? 500 : 700,
+                                lineHeight: 1.5,
+                                wordBreak: 'break-word',
+                                overflowWrap: 'break-word',
+                                whiteSpace: 'pre-line',
+                              }}
+                            >
+                              {isFlipped ? card.back : card.front}
+                            </Typography>
+                          </Box>
                         </Box>
                       </Box>
 
                       {/* Bottom Actions */}
-                      <Box sx={{ pt: 2, borderTop: '1px solid', borderColor: 'divider', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                      <Box sx={{ pt: 1.5, borderTop: '1px solid', borderColor: 'divider', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0 }}>
                         <Button
                           size="small"
                           startIcon={<FlipCameraAndroidIcon />}
@@ -809,7 +826,7 @@ export const FolderDetailPage: React.FC<FolderDetailPageProps> = ({
         </Box>
       ) : (
         questions.length === 0 ? (
-          <Alert severity="info" sx={{ borderRadius: 2 }}>
+          <Alert severity="info" sx={{ borderRadius: 1 }}>
             Nenhuma questão salva nesta pasta ainda.
           </Alert>
         ) : (
@@ -869,13 +886,6 @@ export const FolderDetailPage: React.FC<FolderDetailPageProps> = ({
           search,
         }}
         onClose={() => setExportPdfModalOpen(false)}
-      />
-
-      <Snackbar
-        open={toastOpen}
-        autoHideDuration={3000}
-        onClose={() => setToastOpen(false)}
-        message="Link da pasta copiado para a área de transferência!"
       />
     </Box>
   );
