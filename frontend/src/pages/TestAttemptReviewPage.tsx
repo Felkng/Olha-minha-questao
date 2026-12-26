@@ -29,7 +29,7 @@ import { DiscursiveGradeCard } from '../components/questions/DiscursiveAnswerSec
 import { ShareResultsModal } from '../components/simulations/ShareResultsModal';
 import { FormattedText } from '../components/common/FormattedText';
 import { ZoomableImage } from '../components/common/ZoomableImage';
-import { sortQuestionsByIdentifier } from '../utils/questionUtils';
+import { sortQuestionsByIdentifier, getQuestionTextualReferences } from '../utils/questionUtils';
 import { isTrueFalseExam, computeAggregateErrorScore } from '../utils/scoringUtils';
 
 export const TestAttemptReviewPage: React.FC = () => {
@@ -46,6 +46,7 @@ export const TestAttemptReviewPage: React.FC = () => {
   const [scoringMode, setScoringMode] = useState<'normal' | 'aggregate'>('normal');
 
   const [activeDrawerRef, setActiveDrawerRef] = useState<TextualReference | null>(null);
+  const [activeDrawerRefs, setActiveDrawerRefs] = useState<TextualReference[]>([]);
   const [activeDrawerQuestionId, setActiveDrawerQuestionId] = useState<string | undefined>(undefined);
 
   useEffect(() => {
@@ -335,7 +336,8 @@ export const TestAttemptReviewPage: React.FC = () => {
                  (detail?.selectedAlternativeLetter && a.identifier.toUpperCase() === detail.selectedAlternativeLetter.toUpperCase())
         );
         const effectiveUserSelectedId = selectedAlt ? selectedAlt.id : userSelectedId;
-        const hasUserSelection = Boolean(effectiveUserSelectedId || detail?.selectedAlternativeLetter);
+        const hasDiscursiveAnswer = Boolean(detail?.discursiveAnswer?.trim());
+        const hasUserSelection = Boolean(effectiveUserSelectedId || detail?.selectedAlternativeLetter || hasDiscursiveAnswer);
 
         const isAnnulled = Boolean(q.alternatives && q.alternatives.length > 0 && q.alternatives.every((a) => a.isCorrect));
         const fallbackCorrectAlt = q.alternatives.find((a) => a.isCorrect);
@@ -382,28 +384,36 @@ export const TestAttemptReviewPage: React.FC = () => {
               )}
             </Box>
 
-            {q.textualReference && (
-              <Box sx={{ mb: 2 }}>
-                <Button
-                  size="small"
-                  variant="outlined"
-                  startIcon={<MenuBookIcon />}
-                  onClick={() => {
-                    setActiveDrawerRef(q.textualReference!);
-                    setActiveDrawerQuestionId(q.identifier);
-                  }}
-                  sx={{
-                    fontWeight: 700,
-                    borderColor: PALETTE_COLORS.primary,
-                    color: PALETTE_COLORS.primary,
-                    borderRadius: 1,
-                    textTransform: 'none',
-                  }}
-                >
-                  Ver Texto de Apoio: {q.textualReference.title || q.textualReference.subtitle || 'Referência'}
-                </Button>
-              </Box>
-            )}
+            {(() => {
+              const questionRefs = getQuestionTextualReferences(q);
+              if (questionRefs.length === 0) return null;
+              return (
+                <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap" sx={{ mb: 2 }}>
+                  {questionRefs.map((refItem, refIdx) => (
+                    <Button
+                      key={refItem.id ?? refIdx}
+                      size="small"
+                      variant="outlined"
+                      startIcon={<MenuBookIcon />}
+                      onClick={() => {
+                        setActiveDrawerRef(refItem);
+                        setActiveDrawerRefs(questionRefs);
+                        setActiveDrawerQuestionId(q.identifier);
+                      }}
+                      sx={{
+                        fontWeight: 700,
+                        borderColor: PALETTE_COLORS.primary,
+                        color: PALETTE_COLORS.primary,
+                        borderRadius: 1,
+                        textTransform: 'none',
+                      }}
+                    >
+                      Ver Texto de Apoio: {refItem.title || refItem.subtitle || `Referência ${refIdx + 1}`}
+                    </Button>
+                  ))}
+                </Stack>
+              );
+            })()}
 
             <FormattedText
               text={q.enunciado}
@@ -548,11 +558,17 @@ export const TestAttemptReviewPage: React.FC = () => {
         );
       })}
 
-      {/* Drawer lateral para textos de apoio */}
+      {/* Painel lateral para textos de apoio */}
       <TextualReferenceDrawer
         open={Boolean(activeDrawerRef)}
-        onClose={() => setActiveDrawerRef(null)}
+        onClose={() => {
+          setActiveDrawerRef(null);
+          setActiveDrawerRefs([]);
+          setActiveDrawerQuestionId(undefined);
+        }}
         reference={activeDrawerRef}
+        references={activeDrawerRefs}
+        onSelectReference={(ref) => setActiveDrawerRef(ref)}
         questionIdentifier={activeDrawerQuestionId}
       />
 

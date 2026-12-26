@@ -571,6 +571,7 @@ export interface ActiveTestSession {
   testId: number;
   testName: string;
   answers: Record<number, number>;
+  discursiveAnswers?: Record<number, string>;
   timeSpent: number;
   timerMinutes?: number;
   activeQuestionIndex: number;

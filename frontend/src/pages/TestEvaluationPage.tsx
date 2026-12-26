@@ -20,6 +20,8 @@ import {
   InputAdornment,
   ToggleButton,
   ToggleButtonGroup,
+  Backdrop,
+  CircularProgress,
 } from '@mui/material';
 import { DetailPageSkeleton } from '../components/skeletons';
 import TimerOutlinedIcon from '@mui/icons-material/TimerOutlined';
@@ -62,7 +64,8 @@ import { TestQuestionsNavigator } from '../components/questions/TestQuestionsNav
 import { QuestionWhiteboard } from '../components/whiteboard/QuestionWhiteboard';
 import { ShareResultsModal } from '../components/simulations/ShareResultsModal';
 import { useAuth } from '../context/AuthContext';
-import { sortQuestionsByIdentifier } from '../utils/questionUtils';
+import { useNotification } from '../context/NotificationContext';
+import { sortQuestionsByIdentifier, getQuestionTextualReferences } from '../utils/questionUtils';
 import { isTrueFalseExam, computeAggregateErrorScore } from '../utils/scoringUtils';
 
 export const TestEvaluationPage: React.FC = () => {
@@ -72,12 +75,14 @@ export const TestEvaluationPage: React.FC = () => {
   const { mode } = useAppTheme();
   const isDark = mode === 'dark';
   const { user } = useAuth();
+  const { notifyError } = useNotification();
 
   const sessionIdParam = searchParams.get('sessionId');
 
   const [evaluation, setEvaluation] = useState<TestEvaluation | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [activeDrawerRef, setActiveDrawerRef] = useState<TextualReference | null>(null);
+  const [activeDrawerRefs, setActiveDrawerRefs] = useState<TextualReference[]>([]);
   const [activeDrawerQuestionId, setActiveDrawerQuestionId] = useState<string | undefined>(undefined);
 
   // Persistent session ID on backend
@@ -117,6 +122,17 @@ export const TestEvaluationPage: React.FC = () => {
   const discursiveAnswersRef = useRef<Record<number, string>>({});
   const activeIdxRef = useRef<number>(0);
   const timerMinutesRef = useRef<number>(30);
+  const submittingRef = useRef<boolean>(false);
+
+  const isQuestionAnsweredById = useCallback(
+    (questionId: number): boolean =>
+      answers[questionId] !== undefined || Boolean(discursiveAnswers[questionId]?.trim()),
+    [answers, discursiveAnswers]
+  );
+
+  const answeredCount = evaluation
+    ? evaluation.questions.reduce((acc, q) => acc + (isQuestionAnsweredById(q.id) ? 1 : 0), 0)
+    : 0;
 
   useEffect(() => {
     timeSpentRef.current = timeSpent;
@@ -270,6 +286,7 @@ export const TestEvaluationPage: React.FC = () => {
             const savedSpent = parsed.timeSpent || 0;
             const savedMins = parsed.timerMinutes !== undefined ? parsed.timerMinutes : 0;
             setAnswers(parsed.answers || {});
+            setDiscursiveAnswers(parsed.discursiveAnswers || {});
             setTimeSpent(savedSpent);
             setTimerMinutes(savedMins);
             startTimeRef.current = Date.now() - savedSpent * 1000;
@@ -359,6 +376,7 @@ export const TestEvaluationPage: React.FC = () => {
         testId: evaluation.id,
         testName: evaluation.name,
         answers,
+        discursiveAnswers,
         discardedByQuestion: serializedDiscarded,
         timeSpent,
         timerMinutes,
@@ -370,16 +388,16 @@ export const TestEvaluationPage: React.FC = () => {
       localStorage.setItem(`omq_test_discarded_${evaluation.id}`, JSON.stringify(serializedDiscarded));
       window.dispatchEvent(new Event('omq_session_updated'));
     }
-  }, [isStarted, evaluation, result, answers, discardedByQuestion, timeSpent, timerMinutes, activeQuestionIndex, activeTestSessionId]);
+  }, [isStarted, evaluation, result, answers, discursiveAnswers, discardedByQuestion, timeSpent, timerMinutes, activeQuestionIndex, activeTestSessionId]);
 
-  // Auto-sync answers & activeQuestionIndex changes to server (debounced)
+  // Auto-sync answers, discursiveAnswers & activeQuestionIndex changes to server (debounced)
   useEffect(() => {
     if (!isStarted || !user?.id || !activeTestSessionId || result) return;
     const timeout = setTimeout(() => {
       persistSessionToServer();
     }, 600);
     return () => clearTimeout(timeout);
-  }, [answers, activeQuestionIndex, isStarted, user?.id, activeTestSessionId, result, persistSessionToServer]);
+  }, [answers, discursiveAnswers, activeQuestionIndex, isStarted, user?.id, activeTestSessionId, result, persistSessionToServer]);
 
   // Periodic background checkpoint every 15s while running
   useEffect(() => {
@@ -599,9 +617,11 @@ export const TestEvaluationPage: React.FC = () => {
   };
 
   const handleFinalSubmit = async (overrideSpent?: number) => {
-    if (!evaluation) return;
+    if (!evaluation || submittingRef.current) return;
+    submittingRef.current = true;
     setConfirmOpen(false);
     setSubmitting(true);
+    if (timerRef.current) clearInterval(timerRef.current);
 
     const finalSpent = overrideSpent ?? timeSpentRef.current;
 
@@ -640,7 +660,9 @@ export const TestEvaluationPage: React.FC = () => {
       window.dispatchEvent(new Event('omq_session_updated'));
     } catch (err) {
       console.error('Erro ao submeter prova:', err);
+      notifyError('Não foi possível finalizar o simulado no momento. Tente novamente.');
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   };
@@ -1046,7 +1068,8 @@ export const TestEvaluationPage: React.FC = () => {
                    (detail?.selectedAlternativeLetter && a.identifier.toUpperCase() === detail.selectedAlternativeLetter.toUpperCase())
           );
           const effectiveUserSelectedId = selectedAlt ? selectedAlt.id : userSelectedId;
-          const hasUserSelection = Boolean(effectiveUserSelectedId || detail?.selectedAlternativeLetter);
+          const hasDiscursiveAnswer = Boolean((detail?.discursiveAnswer ?? discursiveAnswers[q.id])?.trim());
+          const hasUserSelection = Boolean(effectiveUserSelectedId || detail?.selectedAlternativeLetter || hasDiscursiveAnswer);
 
           const isAnnulled = Boolean(q.alternatives && q.alternatives.length > 0 && q.alternatives.every((a) => a.isCorrect));
           const fallbackCorrectAlt = q.alternatives.find((a) => a.isCorrect);
@@ -1093,28 +1116,36 @@ export const TestEvaluationPage: React.FC = () => {
                 )}
               </Box>
 
-              {q.textualReference && (
-                <Box sx={{ mb: 2 }}>
-                  <Button
-                    size="small"
-                    variant="outlined"
-                    startIcon={<MenuBookIcon />}
-                    onClick={() => {
-                      setActiveDrawerRef(q.textualReference!);
-                      setActiveDrawerQuestionId(q.identifier);
-                    }}
-                    sx={{
-                      fontWeight: 700,
-                      borderColor: PALETTE_COLORS.primary,
-                      color: PALETTE_COLORS.primary,
-                      borderRadius: 1,
-                      textTransform: 'none',
-                    }}
-                  >
-                    Ver Texto de Apoio: {q.textualReference.title || q.textualReference.subtitle || 'Referência'}
-                  </Button>
-                </Box>
-              )}
+              {(() => {
+                const questionRefs = getQuestionTextualReferences(q);
+                if (questionRefs.length === 0) return null;
+                return (
+                  <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap" sx={{ mb: 2 }}>
+                    {questionRefs.map((refItem, refIdx) => (
+                      <Button
+                        key={refItem.id ?? refIdx}
+                        size="small"
+                        variant="outlined"
+                        startIcon={<MenuBookIcon />}
+                        onClick={() => {
+                          setActiveDrawerRef(refItem);
+                          setActiveDrawerRefs(questionRefs);
+                          setActiveDrawerQuestionId(q.identifier);
+                        }}
+                        sx={{
+                          fontWeight: 700,
+                          borderColor: PALETTE_COLORS.primary,
+                          color: PALETTE_COLORS.primary,
+                          borderRadius: 1,
+                          textTransform: 'none',
+                        }}
+                      >
+                        Ver Texto de Apoio: {refItem.title || refItem.subtitle || `Referência ${refIdx + 1}`}
+                      </Button>
+                    ))}
+                  </Stack>
+                );
+              })()}
 
               <FormattedText
                 text={q.enunciado}
@@ -1264,9 +1295,12 @@ export const TestEvaluationPage: React.FC = () => {
           open={Boolean(activeDrawerRef)}
           onClose={() => {
             setActiveDrawerRef(null);
+            setActiveDrawerRefs([]);
             setActiveDrawerQuestionId(undefined);
           }}
           reference={activeDrawerRef}
+          references={activeDrawerRefs}
+          onSelectReference={(ref) => setActiveDrawerRef(ref)}
           questionIdentifier={activeDrawerQuestionId}
         />
 
@@ -1324,6 +1358,7 @@ export const TestEvaluationPage: React.FC = () => {
             variant="outlined"
             startIcon={<ArrowBackIcon />}
             onClick={handleOpenExitDialog}
+            disabled={submitting}
             sx={{
               fontWeight: 700,
               borderRadius: 1,
@@ -1368,29 +1403,33 @@ export const TestEvaluationPage: React.FC = () => {
           </Box>
 
           <Tooltip title={isPaused ? 'Continuar Simulado (P)' : 'Pausar Simulado (P)'}>
-            <IconButton onClick={togglePause} sx={{ ml: 0.5 }}>
-              {isPaused ? (
-                <PlayCircleOutlineIcon sx={{ color: PALETTE_COLORS.success, fontSize: '2rem' }} />
-              ) : (
-                <PauseCircleOutlineIcon sx={{ color: 'text.secondary', fontSize: '2rem' }} />
-              )}
-            </IconButton>
+            <span>
+              <IconButton onClick={togglePause} disabled={submitting} sx={{ ml: 0.5 }}>
+                {isPaused ? (
+                  <PlayCircleOutlineIcon sx={{ color: PALETTE_COLORS.success, fontSize: '2rem' }} />
+                ) : (
+                  <PauseCircleOutlineIcon sx={{ color: 'text.secondary', fontSize: '2rem' }} />
+                )}
+              </IconButton>
+            </span>
           </Tooltip>
         </Box>
 
         {/* Question Progress & Submit Button */}
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
           <Typography variant="body2" sx={{ color: 'text.secondary', fontWeight: 600 }}>
-            Respondidas: {Object.keys(answers).length} / {evaluation.questions.length}
+            Respondidas: {answeredCount} / {evaluation.questions.length}
           </Typography>
 
           <Button
             variant="contained"
             color="primary"
+            disabled={submitting}
+            startIcon={submitting ? <CircularProgress size={16} color="inherit" /> : undefined}
             onClick={() => setConfirmOpen(true)}
             sx={{ fontWeight: 700, px: 3, borderRadius: 1 }}
           >
-            Finalizar Prova
+            {submitting ? 'Corrigindo...' : 'Finalizar Prova'}
           </Button>
         </Box>
       </Paper>
@@ -1423,7 +1462,7 @@ export const TestEvaluationPage: React.FC = () => {
               <Typography variant="body1" color="text.secondary">
                 O cronômetro está parado em{' '}
                 <strong>{timerMinutes > 0 ? `${formatTime(timeRemaining)} restantes` : `${formatTime(timeSpent)} decorridos`}</strong>.
-                Suas <strong>{Object.keys(answers).length}</strong> respostas preenchidas até agora estão seguras.
+                Suas <strong>{answeredCount}</strong> respostas preenchidas até agora estão seguras.
               </Typography>
             </Box>
 
@@ -1464,7 +1503,7 @@ export const TestEvaluationPage: React.FC = () => {
           <TestQuestionsNavigator
             totalQuestions={evaluation.questions.length}
             activeIndex={activeQuestionIndex}
-            isQuestionAnswered={(idx) => answers[evaluation.questions[idx].id] !== undefined}
+            isQuestionAnswered={(idx) => isQuestionAnsweredById(evaluation.questions[idx].id)}
             onSelectQuestion={(idx) => setActiveQuestionIndex(idx)}
             questionIdentifiers={evaluation.questions.map((q) => q.identifier)}
           />
@@ -1488,66 +1527,81 @@ export const TestEvaluationPage: React.FC = () => {
                 </Typography>
               </Box>
 
-              {currentQuestion.textualReference && (
-                <Paper
-                  elevation={0}
-                  onClick={() => {
-                    setActiveDrawerRef(currentQuestion.textualReference!);
-                    setActiveDrawerQuestionId(currentQuestion.identifier);
-                  }}
-                  sx={{
-                    p: 1.5,
-                    px: 2,
-                    mb: 2.5,
-                    borderRadius: 1,
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    flexWrap: 'wrap',
-                    gap: 1.5,
-                    border: '1.5px solid',
-                    borderColor: PALETTE_COLORS.primary,
-                    backgroundColor: isDark ? 'rgba(217, 183, 99, 0.1)' : 'rgba(217, 183, 99, 0.08)',
-                    transition: 'all 0.2s ease',
-                    '&:hover': {
-                      backgroundColor: isDark ? 'rgba(217, 183, 99, 0.18)' : 'rgba(217, 183, 99, 0.15)',
-                      transform: 'translateY(-1px)',
-                    },
-                  }}
-                >
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-                    <MenuBookIcon sx={{ color: PALETTE_COLORS.primary, fontSize: '1.4rem' }} />
-                    <Box>
-                      <Typography variant="subtitle2" sx={{ fontWeight: 800, color: 'text.primary' }}>
-                        Texto de Apoio: {currentQuestion.textualReference.title || currentQuestion.textualReference.subtitle || 'Referência Textual'}
-                      </Typography>
-                      {currentQuestion.textualReference.subtitle && currentQuestion.textualReference.title && (
-                        <Typography variant="caption" sx={{ fontStyle: 'italic', color: 'text.secondary', display: 'block' }}>
-                          {currentQuestion.textualReference.subtitle}
-                        </Typography>
-                      )}
-                    </Box>
-                  </Box>
+              {(() => {
+                const currentQuestionRefs = getQuestionTextualReferences(currentQuestion);
+                if (currentQuestionRefs.length === 0) return null;
+                return (
+                  <Stack spacing={1.25} sx={{ mb: 2.5 }}>
+                    {currentQuestionRefs.map((refItem, refIdx) => (
+                      <Paper
+                        key={refItem.id ?? refIdx}
+                        elevation={0}
+                        onClick={() => {
+                          setActiveDrawerRef(refItem);
+                          setActiveDrawerRefs(currentQuestionRefs);
+                          setActiveDrawerQuestionId(currentQuestion.identifier);
+                        }}
+                        sx={{
+                          p: 1.5,
+                          px: 2,
+                          borderRadius: 1,
+                          cursor: 'pointer',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          flexWrap: 'wrap',
+                          gap: 1.5,
+                          border: '1.5px solid',
+                          borderColor: PALETTE_COLORS.primary,
+                          backgroundColor: isDark ? 'rgba(217, 183, 99, 0.1)' : 'rgba(217, 183, 99, 0.08)',
+                          transition: 'all 0.2s ease',
+                          '&:hover': {
+                            backgroundColor: isDark ? 'rgba(217, 183, 99, 0.18)' : 'rgba(217, 183, 99, 0.15)',
+                            transform: 'translateY(-1px)',
+                          },
+                        }}
+                      >
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                          <MenuBookIcon sx={{ color: PALETTE_COLORS.primary, fontSize: '1.4rem' }} />
+                          <Box>
+                            <Typography variant="subtitle2" sx={{ fontWeight: 800, color: 'text.primary' }}>
+                              Texto de Apoio: {refItem.title || refItem.subtitle || `Referência Textual ${refIdx + 1}`}
+                            </Typography>
+                            {refItem.subtitle && refItem.title && (
+                              <Typography variant="caption" sx={{ fontStyle: 'italic', color: 'text.secondary', display: 'block' }}>
+                                {refItem.subtitle}
+                              </Typography>
+                            )}
+                          </Box>
+                        </Box>
 
-                  <Button
-                    variant="contained"
-                    size="small"
-                    startIcon={<BorderColorIcon sx={{ fontSize: '0.9rem' }} />}
-                    sx={{
-                      backgroundColor: PALETTE_COLORS.primary,
-                      color: '#1a1e24',
-                      fontWeight: 700,
-                      textTransform: 'none',
-                      borderRadius: '6px',
-                      px: 1.8,
-                      py: 0.6,
-                    }}
-                  >
-                    Abrir no Drawer Lateral (Anotações)
-                  </Button>
-                </Paper>
-              )}
+                        <Button
+                          variant="contained"
+                          size="small"
+                          startIcon={<BorderColorIcon sx={{ fontSize: '0.9rem' }} />}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setActiveDrawerRef(refItem);
+                            setActiveDrawerRefs(currentQuestionRefs);
+                            setActiveDrawerQuestionId(currentQuestion.identifier);
+                          }}
+                          sx={{
+                            backgroundColor: PALETTE_COLORS.primary,
+                            color: '#1a1e24',
+                            fontWeight: 700,
+                            textTransform: 'none',
+                            borderRadius: '6px',
+                            px: 1.8,
+                            py: 0.6,
+                          }}
+                        >
+                          Abrir no Painel Lateral (Anotações)
+                        </Button>
+                      </Paper>
+                    ))}
+                  </Stack>
+                );
+              })()}
 
               <FormattedText
                 text={currentQuestion.enunciado}
@@ -1837,7 +1891,7 @@ export const TestEvaluationPage: React.FC = () => {
         <DialogTitle sx={{ fontWeight: 800 }}>Sair do Simulado?</DialogTitle>
         <DialogContent>
           <DialogContentText sx={{ color: 'text.secondary', mb: 2 }}>
-            Você marcou <strong>{Object.keys(answers).length}</strong> de{' '}
+            Você respondeu <strong>{answeredCount}</strong> de{' '}
             <strong>{evaluation.questions.length}</strong> questões ({formatTime(timeSpent)} decorridos).
             {user?.id
               ? ' Ao clicar em Salvar e Sair, todo o seu progresso e tempo ficam gravados na sua conta para retomar de onde parou em qualquer dispositivo.'
@@ -1891,12 +1945,12 @@ export const TestEvaluationPage: React.FC = () => {
       </Dialog>
 
       {/* Final Submit Confirmation Dialog */}
-      <Dialog open={confirmOpen} onClose={() => setConfirmOpen(false)}>
+      <Dialog open={confirmOpen} onClose={() => !submitting && setConfirmOpen(false)}>
         <DialogTitle sx={{ fontWeight: 700 }}>Finalizar Avaliação?</DialogTitle>
         <DialogContent>
           <DialogContentText>
-            Você respondeu {Object.keys(answers).length} de {evaluation.questions.length} questões.
-            {Object.keys(answers).length < evaluation.questions.length && (
+            Você respondeu {answeredCount} de {evaluation.questions.length} questões.
+            {answeredCount < evaluation.questions.length && (
               <Box component="span" sx={{ color: PALETTE_COLORS.danger, display: 'block', mt: 1, fontWeight: 600 }}>
                 Atenção: Existem questões em branco que serão contabilizadas como incorretas.
               </Box>
@@ -1905,7 +1959,7 @@ export const TestEvaluationPage: React.FC = () => {
           </DialogContentText>
         </DialogContent>
         <DialogActions sx={{ p: 2 }}>
-          <Button onClick={() => setConfirmOpen(false)} sx={{ color: 'text.secondary' }}>
+          <Button onClick={() => setConfirmOpen(false)} disabled={submitting} sx={{ color: 'text.secondary' }}>
             Continuar Respondendo
           </Button>
           <Button
@@ -1913,20 +1967,59 @@ export const TestEvaluationPage: React.FC = () => {
             color="primary"
             onClick={() => handleFinalSubmit()}
             disabled={submitting}
+            startIcon={submitting ? <CircularProgress size={16} color="inherit" /> : undefined}
             sx={{ fontWeight: 700 }}
           >
-            {submitting ? 'Enviando...' : 'Confirmar e Finalizar'}
+            {submitting ? 'Corrigindo...' : 'Confirmar e Finalizar'}
           </Button>
         </DialogActions>
       </Dialog>
+
+      {/* Loading Backdrop while grading / submitting test */}
+      <Backdrop
+        open={submitting}
+        sx={{
+          zIndex: (theme) => theme.zIndex.modal + 10,
+          color: '#ffffff',
+          backgroundColor: 'rgba(15, 19, 25, 0.78)',
+          backdropFilter: 'blur(4px)',
+          px: 2,
+        }}
+      >
+        <Paper
+          elevation={8}
+          sx={{
+            p: { xs: 3, sm: 4 },
+            maxWidth: 420,
+            width: '100%',
+            textAlign: 'center',
+            borderRadius: 2,
+            border: '1px solid',
+            borderColor: 'divider',
+          }}
+        >
+          <Stack spacing={2} alignItems="center">
+            <CircularProgress size={44} sx={{ color: PALETTE_COLORS.primary }} />
+            <Typography variant="h6" sx={{ fontWeight: 800 }}>
+              Corrigindo seu simulado...
+            </Typography>
+            <Typography variant="body2" color="text.secondary">
+              Aguarde enquanto calculamos sua pontuação e preparamos o gabarito detalhado.
+            </Typography>
+          </Stack>
+        </Paper>
+      </Backdrop>
 
       <TextualReferenceDrawer
         open={Boolean(activeDrawerRef)}
         onClose={() => {
           setActiveDrawerRef(null);
+          setActiveDrawerRefs([]);
           setActiveDrawerQuestionId(undefined);
         }}
         reference={activeDrawerRef}
+        references={activeDrawerRefs}
+        onSelectReference={(ref) => setActiveDrawerRef(ref)}
         questionIdentifier={activeDrawerQuestionId}
       />
     </Box>

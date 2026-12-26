@@ -111,11 +111,17 @@ export const ActiveTestBanner: React.FC = () => {
   // Consolidate active test session (prefer live local metrics when matching same test, else server session for cross-hardware)
   const effectiveTest = (() => {
     if (localTestSession && (!serverTestSession || serverTestSession.testId === localTestSession.testId)) {
+      const answeredIds = new Set<string>(Object.keys(localTestSession.answers || {}));
+      Object.entries(localTestSession.discursiveAnswers || {}).forEach(([qId, text]) => {
+        if (typeof text === 'string' && text.trim().length > 0) {
+          answeredIds.add(qId);
+        }
+      });
       return {
         sessionId: localTestSession.sessionId ?? serverTestSession?.id,
         testId: localTestSession.testId,
         testName: localTestSession.testName || serverTestSession?.testName || `Prova #${localTestSession.testId}`,
-        answeredCount: Object.keys(localTestSession.answers || {}).length,
+        answeredCount: answeredIds.size,
         totalCount: localTestSession.totalQuestions || serverTestSession?.totalQuestions || 0,
         timeSpent: localTestSession.timeSpent || 0,
       };
