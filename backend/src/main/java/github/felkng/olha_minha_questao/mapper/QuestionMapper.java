@@ -46,6 +46,8 @@ public interface QuestionMapper {
     }
 
     @Mapping(target = "id", ignore = true)
+    @Mapping(target = "questionType", ignore = true)
+    @Mapping(target = "isPublic", ignore = true)
     @Mapping(target = "origin", ignore = true)
     @Mapping(target = "area", ignore = true)
     @Mapping(target = "subject", ignore = true)

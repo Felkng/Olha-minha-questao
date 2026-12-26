@@ -449,8 +449,9 @@ class QuestionServiceTest {
         assertThat(newAltAId).isEqualTo(altAId);
         assertThat(newAltBId).isEqualTo(altBId);
 
-        // 2. O gabarito oficial da questão agora é 'A'
+        // 2. O gabarito oficial da questão agora é 'A' e o questionType foi preservado mesmo quando null no DTO
         assertThat(updatedQ.getCorrectAlternativeIdentifier()).isEqualTo("A");
+        assertThat(updatedQ.getQuestionType()).isEqualTo(github.felkng.olha_minha_questao.domain.entity.QuestionType.OBJECTIVE);
 
         // 3. A tentativa do usuário na questão NÃO ficou null ("Não respondida") e foi recalculada para isCorrect = true!
         var questionAttempts = questionAttemptRepository.findByQuestionId(q1.getId());

@@ -458,7 +458,7 @@ public class StatisticsService {
                 .areaId(q != null && q.getArea() != null ? q.getArea().getId() : null)
                 .areaName(q != null && q.getArea() != null ? q.getArea().getName() : null)
                 .selectedAlternativeId(selectedAlt != null ? selectedAlt.getId() : null)
-                .selectedAlternativeLetter(selectedAlt != null ? selectedAlt.getIdentifier() : null)
+                .selectedAlternativeLetter(selectedAlt != null ? selectedAlt.getIdentifier() : qa.getSelectedAlternativeLetter())
                 .selectedAlternativeText(selectedAlt != null ? selectedAlt.getText() : null)
                 .correctAlternativeId(correctAlt != null ? correctAlt.getId() : null)
                 .correctAlternativeLetter(correctAlt != null ? correctAlt.getIdentifier() : null)

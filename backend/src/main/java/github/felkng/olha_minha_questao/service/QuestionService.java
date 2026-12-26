@@ -505,6 +505,7 @@ public class QuestionService {
         }
 
         questionMapper.updateEntityFromDTO(dto, question);
+        question.setQuestionType(effectiveType);
         question.setOrigin(origin);
         question.setArea(area);
         question.setSubject(subject);
