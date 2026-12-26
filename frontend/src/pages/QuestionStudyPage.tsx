@@ -66,6 +66,7 @@ import { QuestionHintSection } from '../components/questions/QuestionHintSection
 import { MistakeReviewPanel } from '../components/questions/MistakeReviewPanel';
 import { DiscursiveAnswerSection } from '../components/questions/DiscursiveAnswerSection';
 import { QuestionWhiteboard } from '../components/whiteboard/QuestionWhiteboard';
+import { getQuestionTextualReferences } from '../utils/questionUtils';
 
 interface QuestionStudyPageProps {
   onBookmarkClick?: (question: Question) => void;
@@ -174,6 +175,7 @@ export const QuestionStudyPage: React.FC<QuestionStudyPageProps> = ({
 
   // Drawer & Exit Dialog
   const [activeDrawerRef, setActiveDrawerRef] = useState<TextualReference | null>(null);
+  const [activeDrawerRefs, setActiveDrawerRefs] = useState<TextualReference[]>([]);
   const [activeDrawerQuestionId, setActiveDrawerQuestionId] = useState<string | undefined>(undefined);
   const [exitDialogOpen, setExitDialogOpen] = useState<boolean>(false);
 
@@ -1336,54 +1338,67 @@ export const QuestionStudyPage: React.FC<QuestionStudyPageProps> = ({
               )}
             </Box>
 
-            {/* Textual Reference Banner */}
-            {currentQuestion.textualReference && (
-              <Box
-                onClick={() => {
-                  setActiveDrawerRef(currentQuestion.textualReference!);
-                  setActiveDrawerQuestionId(currentQuestion.identifier);
-                }}
-                sx={{
-                  mb: 2.5,
-                  p: 1.25,
-                  px: 2,
-                  border: `1px solid ${isDark ? 'rgba(217, 183, 99, 0.3)' : 'rgba(217, 183, 99, 0.4)'}`,
-                  borderRadius: '6px',
-                  backgroundColor: isDark ? 'rgba(217, 183, 99, 0.08)' : 'rgba(217, 183, 99, 0.1)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  cursor: 'pointer',
-                  flexWrap: 'wrap',
-                  gap: 1.5,
-                  '&:hover': { borderColor: PALETTE_COLORS.primary },
-                }}
-              >
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                  <MenuBookIcon sx={{ color: PALETTE_COLORS.primary, fontSize: '1.2rem' }} />
-                  <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-                    Texto de Apoio:{' '}
-                    {currentQuestion.textualReference.title ||
-                      currentQuestion.textualReference.subtitle ||
-                      'Referência Textual'}
-                  </Typography>
-                </Box>
-                <Button
-                  size="small"
-                  variant="contained"
-                  startIcon={<BorderColorIcon sx={{ fontSize: '0.9rem' }} />}
-                  sx={{
-                    backgroundColor: PALETTE_COLORS.primary,
-                    color: '#1a1e24',
-                    fontWeight: 700,
-                    textTransform: 'none',
-                    fontSize: '0.8rem',
-                  }}
-                >
-                  Abrir Texto de Apoio
-                </Button>
-              </Box>
-            )}
+            {/* Textual Reference Banners */}
+            {(() => {
+              const currentQuestionRefs = getQuestionTextualReferences(currentQuestion);
+              if (currentQuestionRefs.length === 0) return null;
+              return (
+                <Stack spacing={1} sx={{ mb: 2.5 }}>
+                  {currentQuestionRefs.map((refItem, refIdx) => (
+                    <Box
+                      key={refItem.id ?? refIdx}
+                      onClick={() => {
+                        setActiveDrawerRef(refItem);
+                        setActiveDrawerRefs(currentQuestionRefs);
+                        setActiveDrawerQuestionId(currentQuestion.identifier);
+                      }}
+                      sx={{
+                        p: 1.25,
+                        px: 2,
+                        border: `1px solid ${isDark ? 'rgba(217, 183, 99, 0.3)' : 'rgba(217, 183, 99, 0.4)'}`,
+                        borderRadius: '6px',
+                        backgroundColor: isDark ? 'rgba(217, 183, 99, 0.08)' : 'rgba(217, 183, 99, 0.1)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        cursor: 'pointer',
+                        flexWrap: 'wrap',
+                        gap: 1.5,
+                        '&:hover': { borderColor: PALETTE_COLORS.primary },
+                      }}
+                    >
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                        <MenuBookIcon sx={{ color: PALETTE_COLORS.primary, fontSize: '1.2rem' }} />
+                        <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+                          Texto de Apoio:{' '}
+                          {refItem.title || refItem.subtitle || `Referência Textual ${refIdx + 1}`}
+                        </Typography>
+                      </Box>
+                      <Button
+                        size="small"
+                        variant="contained"
+                        startIcon={<BorderColorIcon sx={{ fontSize: '0.9rem' }} />}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setActiveDrawerRef(refItem);
+                          setActiveDrawerRefs(currentQuestionRefs);
+                          setActiveDrawerQuestionId(currentQuestion.identifier);
+                        }}
+                        sx={{
+                          backgroundColor: PALETTE_COLORS.primary,
+                          color: '#1a1e24',
+                          fontWeight: 700,
+                          textTransform: 'none',
+                          fontSize: '0.8rem',
+                        }}
+                      >
+                        Abrir Texto de Apoio
+                      </Button>
+                    </Box>
+                  ))}
+                </Stack>
+              );
+            })()}
 
             {/* Statement */}
             <FormattedText
@@ -1784,9 +1799,12 @@ export const QuestionStudyPage: React.FC<QuestionStudyPageProps> = ({
         open={Boolean(activeDrawerRef)}
         onClose={() => {
           setActiveDrawerRef(null);
+          setActiveDrawerRefs([]);
           setActiveDrawerQuestionId(undefined);
         }}
         reference={activeDrawerRef}
+        references={activeDrawerRefs}
+        onSelectReference={(ref) => setActiveDrawerRef(ref)}
         questionIdentifier={activeDrawerQuestionId}
       />
 

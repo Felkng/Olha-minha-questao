@@ -1,3 +1,5 @@
+import { TextualReference } from '../types';
+
 /**
  * Converte um numeral romano válido (I, II, III, IV, X, etc.) para número inteiro.
  * Retorna null caso a string não seja um numeral romano válido.
@@ -61,4 +63,34 @@ export function compareQuestionIdentifiers(a?: string | null, b?: string | null)
  */
 export function sortQuestionsByIdentifier<T extends { identifier?: string | null }>(questions: T[]): T[] {
   return [...questions].sort((a, b) => compareQuestionIdentifiers(a.identifier, b.identifier));
+}
+
+/**
+ * Retorna a lista deduplicada de textos de apoio vinculados a uma questão,
+ * usando `textualReference` (legado) como fallback quando `textualReferences` estiver vazio.
+ */
+export function getQuestionTextualReferences(
+  question?: { textualReferences?: TextualReference[]; textualReference?: TextualReference } | null
+): TextualReference[] {
+  if (!question) return [];
+  const refs: TextualReference[] = [];
+  const seenIds = new Set<string | number>();
+
+  const addRef = (ref?: TextualReference | null) => {
+    if (!ref) return;
+    if (ref.id !== undefined && ref.id !== null) {
+      if (seenIds.has(ref.id)) return;
+      seenIds.add(ref.id);
+    }
+    refs.push(ref);
+  };
+
+  if (Array.isArray(question.textualReferences)) {
+    question.textualReferences.forEach(addRef);
+  }
+  if (refs.length === 0 && question.textualReference) {
+    addRef(question.textualReference);
+  }
+
+  return refs;
 }

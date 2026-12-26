@@ -166,22 +166,36 @@ export const getAttemptedQuestionIds = async (userId: number): Promise<number[]>
 };
 
 // Normaliza campos aninhados retornados pela API Spring Data
-const normalizeQuestion = (q: any): Question => ({
-  ...q,
-  originId: q.originId ?? q.origin?.id,
-  originName: q.originName ?? q.origin?.name,
-  areaId: q.areaId ?? q.area?.id,
-  areaName: q.areaName ?? q.area?.name,
-  subjectId: q.subjectId ?? q.subject?.id,
-  subjectName: q.subjectName ?? q.subject?.name,
-  testId: q.testId ?? q.test?.id,
-  testName: q.testName ?? q.test?.name,
-  textualReference: q.textualReference ?? undefined,
-  textualReferenceId: q.textualReferenceId ?? q.textualReference?.id,
-  difficultyLevel: q.difficultyLevel || 'SEM_DADOS',
-  accuracyPercentage: q.accuracyPercentage ?? 0,
-  totalAttempts: q.totalAttempts ?? 0,
-});
+const normalizeQuestion = (q: any): Question => {
+  const rawRefs = Array.isArray(q.textualReferences)
+    ? q.textualReferences.filter(Boolean)
+    : [];
+  const textualReferences =
+    rawRefs.length > 0
+      ? rawRefs
+      : q.textualReference
+        ? [q.textualReference]
+        : [];
+  const primaryTextualReference = q.textualReference ?? textualReferences[0] ?? undefined;
+
+  return {
+    ...q,
+    originId: q.originId ?? q.origin?.id,
+    originName: q.originName ?? q.origin?.name,
+    areaId: q.areaId ?? q.area?.id,
+    areaName: q.areaName ?? q.area?.name,
+    subjectId: q.subjectId ?? q.subject?.id,
+    subjectName: q.subjectName ?? q.subject?.name,
+    testId: q.testId ?? q.test?.id,
+    testName: q.testName ?? q.test?.name,
+    textualReference: primaryTextualReference,
+    textualReferences,
+    textualReferenceId: q.textualReferenceId ?? primaryTextualReference?.id,
+    difficultyLevel: q.difficultyLevel || 'SEM_DADOS',
+    accuracyPercentage: q.accuracyPercentage ?? 0,
+    totalAttempts: q.totalAttempts ?? 0,
+  };
+};
 
 export const getQuestions = async (params?: {
   ids?: number[];
@@ -277,6 +291,7 @@ export const updateQuestion = async (
   questionData: {
     enunciado: string;
     identifier?: string;
+    questionType?: Question['questionType'];
     year: number;
     originId?: number;
     areaId: number;

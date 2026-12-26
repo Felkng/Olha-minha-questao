@@ -8,6 +8,8 @@ import {
   Divider,
   Tooltip,
   Paper,
+  Chip,
+  Stack,
 } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import MenuBookIcon from '@mui/icons-material/MenuBook';
@@ -33,6 +35,8 @@ interface TextualReferenceDrawerProps {
   open: boolean;
   onClose: () => void;
   reference: TextualReference | null;
+  references?: TextualReference[];
+  onSelectReference?: (reference: TextualReference) => void;
   questionIdentifier?: string;
 }
 
@@ -40,6 +44,8 @@ export const TextualReferenceDrawer: React.FC<TextualReferenceDrawerProps> = ({
   open,
   onClose,
   reference,
+  references,
+  onSelectReference,
   questionIdentifier,
 }) => {
   const { mode } = useAppTheme();
@@ -377,6 +383,49 @@ export const TextualReferenceDrawer: React.FC<TextualReferenceDrawerProps> = ({
         </Box>
 
         <Divider sx={{ mb: 1.5 }} />
+
+        {references && references.length > 1 && onSelectReference && (
+          <Stack
+            direction="row"
+            spacing={1}
+            useFlexGap
+            flexWrap="wrap"
+            sx={{ mb: 1.5 }}
+          >
+            {references.map((refItem, idx) => {
+              const isSelected =
+                reference?.id !== undefined && refItem.id !== undefined
+                  ? reference.id === refItem.id
+                  : reference === refItem;
+              const label =
+                refItem.title || refItem.subtitle || `Texto de Apoio ${idx + 1}`;
+              return (
+                <Chip
+                  key={refItem.id ?? idx}
+                  label={label}
+                  size="small"
+                  clickable
+                  onClick={() => onSelectReference(refItem)}
+                  variant={isSelected ? 'filled' : 'outlined'}
+                  sx={{
+                    fontWeight: 700,
+                    maxWidth: '100%',
+                    borderColor: PALETTE_COLORS.primary,
+                    backgroundColor: isSelected ? PALETTE_COLORS.primary : 'transparent',
+                    color: isSelected ? '#1a1e24' : 'text.primary',
+                    '&:hover': {
+                      backgroundColor: isSelected
+                        ? PALETTE_COLORS.primary
+                        : isDark
+                          ? 'rgba(217, 183, 99, 0.15)'
+                          : 'rgba(217, 183, 99, 0.12)',
+                    },
+                  }}
+                />
+              );
+            })}
+          </Stack>
+        )}
 
         {/* Toolbar / Actions Bar */}
         <Paper
