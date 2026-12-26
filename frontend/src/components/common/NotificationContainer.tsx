@@ -4,10 +4,13 @@ import {
   IconButton,
   Paper,
   Stack,
+  Tooltip,
   Typography,
   useTheme,
 } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
+import CheckIcon from '@mui/icons-material/Check';
+import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
 import ErrorOutlineIcon from '@mui/icons-material/ErrorOutline';
 import NotificationsNoneIcon from '@mui/icons-material/NotificationsNone';
@@ -29,10 +32,43 @@ const NotificationToast: React.FC<NotificationToastProps> = ({ item, onDismiss }
   const isDark = mode === 'dark';
 
   const [progress, setProgress] = useState(100);
+  const [copied, setCopied] = useState(false);
   const pausedRef = useRef(false);
+  const toastRef = useRef<HTMLDivElement | null>(null);
   const remainingRef = useRef(item.durationMs);
   const lastFrameRef = useRef<number | null>(null);
   const dismissedRef = useRef(false);
+
+  const hasSelectionInsideToast = () => {
+    const sel = window.getSelection();
+    if (!sel || sel.isCollapsed || !toastRef.current) return false;
+    return (
+      (sel.anchorNode && toastRef.current.contains(sel.anchorNode)) ||
+      (sel.focusNode && toastRef.current.contains(sel.focusNode))
+    );
+  };
+
+  const handleCopyMessage = async () => {
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(item.message);
+      } else {
+        const textarea = document.createElement('textarea');
+        textarea.value = item.message;
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.focus();
+        textarea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textarea);
+      }
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch (err) {
+      console.warn('Não foi possível copiar o texto da notificação:', err);
+    }
+  };
 
   useEffect(() => {
     remainingRef.current = item.durationMs;
@@ -44,7 +80,8 @@ const NotificationToast: React.FC<NotificationToastProps> = ({ item, onDismiss }
     const tick = (now: number) => {
       if (dismissedRef.current) return;
 
-      if (lastFrameRef.current !== null && !pausedRef.current) {
+      const isPaused = pausedRef.current || hasSelectionInsideToast();
+      if (lastFrameRef.current !== null && !isPaused) {
         const delta = now - lastFrameRef.current;
         remainingRef.current = Math.max(0, remainingRef.current - delta);
         const pct = (remainingRef.current / item.durationMs) * 100;
@@ -82,6 +119,7 @@ const NotificationToast: React.FC<NotificationToastProps> = ({ item, onDismiss }
 
   return (
     <Paper
+      ref={toastRef}
       elevation={8}
       role={item.type === 'error' ? 'alert' : 'status'}
       onMouseEnter={() => {
@@ -93,6 +131,7 @@ const NotificationToast: React.FC<NotificationToastProps> = ({ item, onDismiss }
       sx={{
         position: 'relative',
         overflow: 'hidden',
+        userSelect: 'text',
         width: { xs: 'calc(100vw - 32px)', sm: 376 },
         borderRadius: 1,
         border: '1px solid',
@@ -131,30 +170,51 @@ const NotificationToast: React.FC<NotificationToastProps> = ({ item, onDismiss }
             lineHeight: 1.45,
             color: 'text.primary',
             wordBreak: 'break-word',
+            userSelect: 'text',
+            cursor: 'text',
           }}
         >
           {item.message}
         </Typography>
-        <IconButton
-          size="small"
-          aria-label="Fechar notificação"
-          onClick={() => {
-            dismissedRef.current = true;
-            onDismiss(item.id);
-          }}
-          sx={{
-            p: 0.35,
-            mt: -0.25,
-            mr: -0.5,
-            color: 'text.secondary',
-            '&:hover': {
-              color: 'text.primary',
-              bgcolor: isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.06)',
-            },
-          }}
-        >
-          <CloseIcon sx={{ fontSize: 17 }} />
-        </IconButton>
+        <Stack direction="row" spacing={0.25} alignItems="center" sx={{ flexShrink: 0, mt: -0.25, mr: -0.5 }}>
+          <Tooltip title={copied ? 'Copiado!' : 'Copiar mensagem'}>
+            <IconButton
+              size="small"
+              aria-label="Copiar mensagem da notificação"
+              onMouseDown={(e) => e.stopPropagation()}
+              onClick={handleCopyMessage}
+              sx={{
+                p: 0.35,
+                color: copied ? theme.palette.success.main : 'text.secondary',
+                '&:hover': {
+                  color: copied ? theme.palette.success.main : 'text.primary',
+                  bgcolor: isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.06)',
+                },
+              }}
+            >
+              {copied ? <CheckIcon sx={{ fontSize: 16 }} /> : <ContentCopyIcon sx={{ fontSize: 15 }} />}
+            </IconButton>
+          </Tooltip>
+          <IconButton
+            size="small"
+            aria-label="Fechar notificação"
+            onMouseDown={(e) => e.stopPropagation()}
+            onClick={() => {
+              dismissedRef.current = true;
+              onDismiss(item.id);
+            }}
+            sx={{
+              p: 0.35,
+              color: 'text.secondary',
+              '&:hover': {
+                color: 'text.primary',
+                bgcolor: isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.06)',
+              },
+            }}
+          >
+            <CloseIcon sx={{ fontSize: 17 }} />
+          </IconButton>
+        </Stack>
       </Stack>
 
       {/* Automatic countdown slider */}
