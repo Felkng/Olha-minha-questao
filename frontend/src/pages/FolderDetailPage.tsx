@@ -836,6 +836,13 @@ export const FolderDetailPage: React.FC<FolderDetailPageProps> = ({
               question={q}
               onBookmarkClick={onBookmarkQuestion}
               isSavedInAnyFolder={true}
+              onUpdated={(updatedQuestion) => {
+                if (updatedQuestion) {
+                  setQuestions((prev) =>
+                    prev.map((item) => (item.id === updatedQuestion.id ? updatedQuestion : item))
+                  );
+                }
+              }}
             />
           ))
         )

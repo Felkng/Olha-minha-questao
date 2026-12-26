@@ -106,8 +106,8 @@ export const TestDetailPage: React.FC<TestDetailPageProps> = ({
     }
   }, [id, user?.id]);
 
-  const loadTest = async (tId: number) => {
-    setLoading(true);
+  const loadTest = async (tId: number, silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const userId = user?.id || 1;
       const [testData, evalData, attemptsData, activeSess] = await Promise.all([
@@ -123,7 +123,7 @@ export const TestDetailPage: React.FC<TestDetailPageProps> = ({
     } catch (err) {
       console.error('Erro ao carregar dados da prova:', err);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
@@ -494,7 +494,14 @@ export const TestDetailPage: React.FC<TestDetailPageProps> = ({
           <QuestionCard
             question={questions[activeQuestionIndex]}
             onBookmarkClick={onBookmarkQuestion}
-            onUpdated={() => loadTest(Number(id))}
+            onUpdated={(updatedQuestion) => {
+              if (updatedQuestion) {
+                setQuestions((prev) =>
+                  prev.map((item) => (item.id === updatedQuestion.id ? updatedQuestion : item))
+                );
+              }
+              loadTest(Number(id), true);
+            }}
             onDelete={() => loadTest(Number(id))}
           />
 
@@ -569,7 +576,14 @@ export const TestDetailPage: React.FC<TestDetailPageProps> = ({
               key={q.id}
               question={q}
               onBookmarkClick={onBookmarkQuestion}
-              onUpdated={() => loadTest(Number(id))}
+              onUpdated={(updatedQuestion) => {
+                if (updatedQuestion) {
+                  setQuestions((prev) =>
+                    prev.map((item) => (item.id === updatedQuestion.id ? updatedQuestion : item))
+                  );
+                }
+                loadTest(Number(id), true);
+              }}
               onDelete={() => loadTest(Number(id))}
             />
           ))}

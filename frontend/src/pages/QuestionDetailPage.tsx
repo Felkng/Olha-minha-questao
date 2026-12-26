@@ -59,15 +59,15 @@ export const QuestionDetailPage: React.FC<QuestionDetailPageProps> = ({
     }
   }, [id]);
 
-  const loadQuestion = async (qId: number) => {
-    setLoading(true);
+  const loadQuestion = async (qId: number, silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const data = await getQuestionById(qId);
       setQuestion(data);
     } catch (err) {
       console.error('Erro ao carregar questão:', err);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
@@ -121,7 +121,13 @@ export const QuestionDetailPage: React.FC<QuestionDetailPageProps> = ({
         onBookmarkClick={onBookmarkClick}
         showViewDetails={false}
         onDelete={() => navigate('/questoes')}
-        onUpdated={() => id && loadQuestion(Number(id))}
+        onUpdated={(updatedQuestion) => {
+          if (updatedQuestion) {
+            setQuestion(updatedQuestion);
+          } else if (id) {
+            loadQuestion(Number(id), true);
+          }
+        }}
       />
 
       {/* Lousa de Raciocínio Interativa */}

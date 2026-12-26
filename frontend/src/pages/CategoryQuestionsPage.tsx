@@ -178,6 +178,13 @@ export const CategoryQuestionsPage: React.FC<CategoryQuestionsPageProps> = ({
               question={q}
               onBookmarkClick={onBookmarkClick}
               isSavedInAnyFolder={savedQuestionIds.has(q.id)}
+              onUpdated={(updatedQuestion) => {
+                if (updatedQuestion) {
+                  setQuestions((prev) =>
+                    prev.map((item) => (item.id === updatedQuestion.id ? updatedQuestion : item))
+                  );
+                }
+              }}
             />
           ))}
         </Box>

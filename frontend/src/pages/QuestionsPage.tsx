@@ -265,7 +265,15 @@ export const QuestionsPage: React.FC<QuestionsPageProps> = ({
                 onBookmarkClick={onBookmarkClick}
                 isSavedInAnyFolder={savedQuestionIds.has(q.id)}
                 onDelete={() => loadQuestionsData(page)}
-                onUpdated={() => loadQuestionsData(page)}
+                onUpdated={(updatedQuestion) => {
+                  if (updatedQuestion) {
+                    setQuestions((prev) =>
+                      prev.map((item) => (item.id === updatedQuestion.id ? updatedQuestion : item))
+                    );
+                  } else {
+                    loadQuestionsData(page);
+                  }
+                }}
               />
             ))}
           </Stack>

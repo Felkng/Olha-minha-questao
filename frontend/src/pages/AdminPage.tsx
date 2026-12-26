@@ -814,9 +814,15 @@ export const AdminPage: React.FC = () => {
                       showToast('Questão excluída com sucesso.');
                       fetchQuestions();
                     }}
-                    onUpdated={() => {
+                    onUpdated={(updatedQuestion) => {
                       showToast('Questão atualizada com sucesso.');
-                      fetchQuestions();
+                      if (updatedQuestion) {
+                        setQuestions((prev) =>
+                          prev.map((item) => (item.id === updatedQuestion.id ? updatedQuestion : item))
+                        );
+                      } else {
+                        fetchQuestions();
+                      }
                     }}
                   />
                 ))}

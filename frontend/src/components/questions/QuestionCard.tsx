@@ -43,6 +43,7 @@ import { DiscursiveAnswerSection } from './DiscursiveAnswerSection';
 import { EditQuestionModal } from '../crud/EditQuestionModal';
 import { FormattedText } from '../common/FormattedText';
 import { ZoomableImage } from '../common/ZoomableImage';
+import { getQuestionTextualReferences } from '../../utils/questionUtils';
 import {
   Dialog,
   DialogTitle,
@@ -57,7 +58,7 @@ interface QuestionCardProps {
   isSavedInAnyFolder?: boolean;
   showViewDetails?: boolean;
   onDelete?: (questionId: number) => void;
-  onUpdated?: () => void;
+  onUpdated?: (updatedQuestion?: Question) => void;
 }
 
 const getSessionId = (): string => {
@@ -70,7 +71,7 @@ const getSessionId = (): string => {
 };
 
 export const QuestionCard: React.FC<QuestionCardProps> = ({
-  question,
+  question: questionProp,
   onBookmarkClick,
   isSavedInAnyFolder = false,
   showViewDetails = true,
@@ -81,6 +82,11 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
   const isDark = mode === 'dark';
   const { user, isAdmin, attemptedQuestionIds, markQuestionAttempted } = useAuth();
   const location = useLocation();
+
+  const [question, setQuestion] = useState<Question>(questionProp);
+  useEffect(() => {
+    setQuestion(questionProp);
+  }, [questionProp]);
 
   const [selectedAlternativeId, setSelectedAlternativeId] = useState<number | null>(null);
   const [discardedAlternativeKeys, setDiscardedAlternativeKeys] = useState<Set<number | string>>(() => {
@@ -101,12 +107,7 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
   const [activeTextualRefIndex, setActiveTextualRefIndex] = useState<number>(0);
 
   const isDiscursive = question.questionType === 'DISCURSIVE';
-  const linkedReferences =
-    question.textualReferences && question.textualReferences.length > 0
-      ? question.textualReferences
-      : question.textualReference
-        ? [question.textualReference]
-        : [];
+  const linkedReferences = getQuestionTextualReferences(question);
   const activeReference = linkedReferences[activeTextualRefIndex] || linkedReferences[0];
 
   // Redefine seleção e carrega alternativas descartadas quando o ID da questão mudar
@@ -178,6 +179,18 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
   );
   const [totalAttempts, setTotalAttempts] = useState<number>(question.totalAttempts || 0);
 
+  useEffect(() => {
+    setDifficultyLevel(question.difficultyLevel || 'SEM_DADOS');
+    setAccuracyPercentage(question.accuracyPercentage || 0);
+    setTotalAttempts(question.totalAttempts || 0);
+    setIsPublicState(question.isPublic !== undefined ? question.isPublic : true);
+  }, [
+    question.difficultyLevel,
+    question.accuracyPercentage,
+    question.totalAttempts,
+    question.isPublic,
+  ]);
+
   const isBookmarked = isSavedInAnyFolder || localBookmarked;
 
   // Determina se a questão foi anulada (todas as alternativas corretas)
@@ -191,7 +204,8 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
   const isCorrectAnswer = Boolean(
     isAnnulled ||
       (selectedAlternativeId &&
-        question.alternatives.find((a) => a.id === selectedAlternativeId)?.isCorrect)
+        (question.correctAlternativeId === selectedAlternativeId ||
+          question.alternatives.find((a) => a.id === selectedAlternativeId)?.isCorrect))
   );
 
   const handleSelect = (id?: number, altKey?: number | string) => {
@@ -689,6 +703,15 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
               open={isTextualDrawerOpen}
               onClose={() => setIsTextualDrawerOpen(false)}
               reference={activeReference}
+              references={linkedReferences}
+              onSelectReference={(ref) => {
+                const idx = linkedReferences.findIndex((item) =>
+                  item.id !== undefined && ref.id !== undefined ? item.id === ref.id : item === ref
+                );
+                if (idx >= 0) {
+                  setActiveTextualRefIndex(idx);
+                }
+              }}
               questionIdentifier={question.identifier}
             />
           )}
@@ -1058,8 +1081,11 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
         open={editModalOpen}
         question={question}
         onClose={() => setEditModalOpen(false)}
-        onUpdated={() => {
-          if (onUpdated) onUpdated();
+        onUpdated={(updatedQuestion) => {
+          if (updatedQuestion) {
+            setQuestion(updatedQuestion);
+          }
+          if (onUpdated) onUpdated(updatedQuestion);
         }}
       />
 

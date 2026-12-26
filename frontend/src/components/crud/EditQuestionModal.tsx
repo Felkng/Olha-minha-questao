@@ -28,7 +28,7 @@ export interface EditQuestionModalProps {
   open: boolean;
   question: Question | null;
   onClose: () => void;
-  onUpdated?: () => void;
+  onUpdated?: (updatedQuestion?: Question) => void;
 }
 
 export const EditQuestionModal: React.FC<EditQuestionModalProps> = ({
@@ -175,9 +175,10 @@ export const EditQuestionModal: React.FC<EditQuestionModalProps> = ({
         correctAltIndex
       );
 
-      await updateQuestion(question.id, {
+      const updated = await updateQuestion(question.id, {
         enunciado: enunciado.trim(),
         identifier: identifier.trim() || undefined,
+        questionType: question.questionType,
         year: Number(year),
         originId: originId ? Number(originId) : undefined,
         areaId: Number(areaId),
@@ -190,7 +191,7 @@ export const EditQuestionModal: React.FC<EditQuestionModalProps> = ({
       });
 
       notifySuccess('Questão atualizada com sucesso!');
-      if (onUpdated) onUpdated();
+      if (onUpdated) onUpdated(updated);
       onClose();
     } catch (err: any) {
       console.error(err);
