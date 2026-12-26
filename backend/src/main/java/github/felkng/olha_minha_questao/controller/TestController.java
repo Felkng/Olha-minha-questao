@@ -306,6 +306,14 @@ public class TestController {
         return ResponseEntity.ok(testService.update(id, dto, userId));
     }
 
+    @PutMapping("/{id}/answer-key")
+    public ResponseEntity<github.felkng.olha_minha_questao.dto.test.BulkAnswerKeyUpdateResponseDTO> updateAnswerKeyBulk(
+            @PathVariable Long id,
+            @RequestBody github.felkng.olha_minha_questao.dto.test.BulkAnswerKeyUpdateRequestDTO dto,
+            @org.springframework.web.bind.annotation.RequestHeader(name = "X-User-Id", required = false) Long userId) {
+        return ResponseEntity.ok(testService.updateAnswerKeyBulk(id, dto, userId));
+    }
+
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(
             @PathVariable Long id,

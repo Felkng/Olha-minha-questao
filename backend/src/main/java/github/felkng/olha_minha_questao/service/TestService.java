@@ -47,6 +47,7 @@ public class TestService {
     private final github.felkng.olha_minha_questao.mapper.AlternativeMapper alternativeMapper;
     private final github.felkng.olha_minha_questao.mapper.TextualReferenceMapper textualReferenceMapper;
     private final github.felkng.olha_minha_questao.mapper.UserMapper userMapper;
+    private final QuestionService questionService;
 
     @Transactional(readOnly = true)
     public List<TestCardDTO> findTestCards() {
@@ -464,6 +465,118 @@ public class TestService {
 
         Test updated = testRepository.save(test);
         return toDTOWithQuestionCount(updated);
+    }
+
+    @Transactional
+    public github.felkng.olha_minha_questao.dto.test.BulkAnswerKeyUpdateResponseDTO updateAnswerKeyBulk(
+            Long testId,
+            github.felkng.olha_minha_questao.dto.test.BulkAnswerKeyUpdateRequestDTO dto,
+            Long userId) {
+        Test test = testRepository.findById(testId)
+                .filter(t -> !Boolean.TRUE.equals(t.getDeleted()))
+                .orElseThrow(() -> new ResourceNotFoundException("Prova não encontrada com o id: " + testId));
+
+        if (userId != null) {
+            github.felkng.olha_minha_questao.domain.entity.User user = userRepository.findById(userId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Usuário não encontrado com o id: " + userId));
+            if (user.getRole() != github.felkng.olha_minha_questao.domain.entity.UserRole.ADMIN) {
+                if (test.getCreatedByUser() == null || !test.getCreatedByUser().getId().equals(user.getId())) {
+                    throw new org.springframework.web.server.ResponseStatusException(
+                            org.springframework.http.HttpStatus.FORBIDDEN,
+                            "Você não tem permissão para editar o gabarito desta prova.");
+                }
+            }
+        }
+
+        List<Question> testQuestions = questionRepository.findAllQuestionsByTestId(testId);
+        java.util.Map<Long, Question> questionsById = new java.util.HashMap<>();
+        for (Question q : testQuestions) {
+            questionsById.put(q.getId(), q);
+        }
+
+        int updatedCount = 0;
+        int skippedCount = 0;
+        List<Question> changedQuestions = new java.util.ArrayList<>();
+
+        if (dto != null && dto.getItems() != null) {
+            for (var item : dto.getItems()) {
+                if (item == null || item.getQuestionId() == null) {
+                    skippedCount++;
+                    continue;
+                }
+                Question question = questionsById.get(item.getQuestionId());
+                if (question == null
+                        || question.getQuestionType() == github.felkng.olha_minha_questao.domain.entity.QuestionType.DISCURSIVE
+                        || question.getAlternatives() == null
+                        || question.getAlternatives().isEmpty()) {
+                    skippedCount++;
+                    continue;
+                }
+
+                List<github.felkng.olha_minha_questao.domain.entity.Alternative> alts = question.getAlternatives();
+                boolean currentlyAnnulled = alts.size() >= 2 && alts.stream().allMatch(a -> Boolean.TRUE.equals(a.getIsCorrect()));
+
+                if (Boolean.TRUE.equals(item.getAnnulled())) {
+                    if (currentlyAnnulled && question.getCorrectAlternative() == null) {
+                        continue;
+                    }
+                    for (var alt : alts) {
+                        alt.setIsCorrect(true);
+                    }
+                    question.setCorrectAlternative(null);
+                    question.setAiHint(null);
+                    changedQuestions.add(questionRepository.save(question));
+                    updatedCount++;
+                    continue;
+                }
+
+                String targetLetter = item.getCorrectAlternativeIdentifier() != null
+                        ? item.getCorrectAlternativeIdentifier().trim().toUpperCase()
+                        : "";
+                if (targetLetter.isEmpty()) {
+                    skippedCount++;
+                    continue;
+                }
+
+                var matched = alts.stream()
+                        .filter(a -> a.getIdentifier() != null && targetLetter.equalsIgnoreCase(a.getIdentifier().trim()))
+                        .findFirst()
+                        .orElse(null);
+                if (matched == null) {
+                    skippedCount++;
+                    continue;
+                }
+
+                boolean alreadyMatches = !currentlyAnnulled
+                        && question.getCorrectAlternative() != null
+                        && question.getCorrectAlternative().getId() != null
+                        && question.getCorrectAlternative().getId().equals(matched.getId())
+                        && Boolean.TRUE.equals(matched.getIsCorrect())
+                        && alts.stream().filter(a -> !a.equals(matched)).noneMatch(a -> Boolean.TRUE.equals(a.getIsCorrect()));
+
+                if (alreadyMatches) {
+                    continue;
+                }
+
+                for (var alt : alts) {
+                    alt.setIsCorrect(alt.equals(matched));
+                }
+                question.setCorrectAlternative(matched);
+                question.setAiHint(null);
+                changedQuestions.add(questionRepository.save(question));
+                updatedCount++;
+            }
+        }
+
+        for (Question changed : changedQuestions) {
+            questionService.recalculateAttemptsAndStatisticsForQuestion(changed);
+        }
+
+        return github.felkng.olha_minha_questao.dto.test.BulkAnswerKeyUpdateResponseDTO.builder()
+                .testId(testId)
+                .updatedCount(updatedCount)
+                .skippedCount(skippedCount)
+                .build();
     }
 
     @Transactional

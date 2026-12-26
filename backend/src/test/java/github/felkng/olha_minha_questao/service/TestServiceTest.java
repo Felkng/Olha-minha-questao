@@ -33,6 +33,9 @@ class TestServiceTest {
     private AreaService areaService;
 
     @Autowired
+    private StatisticsService statisticsService;
+
+    @Autowired
     private EntityManager entityManager;
 
     @Test
@@ -289,5 +292,103 @@ class TestServiceTest {
 
         var standalone = entityManager.createQuery("SELECT q FROM Question q WHERE q.identifier = '202'", github.felkng.olha_minha_questao.domain.entity.Question.class).getResultList();
         assertThat(standalone).isEmpty();
+    }
+
+    @Test
+    @DisplayName("Deve atualizar o gabarito em lote preservando alternativas e recalculando tentativas")
+    void testUpdateAnswerKeyBulk_RecalculatesAttempts() {
+        var q1 = github.felkng.olha_minha_questao.dto.question.QuestionRequestDTO.builder()
+                .identifier("1")
+                .enunciado("Questão 1 bulk")
+                .year(2025)
+                .alternatives(List.of(
+                        github.felkng.olha_minha_questao.dto.alternative.AlternativeRequestDTO.builder().identifier("A").text("Alt A").isCorrect(true).build(),
+                        github.felkng.olha_minha_questao.dto.alternative.AlternativeRequestDTO.builder().identifier("B").text("Alt B").isCorrect(false).build()
+                ))
+                .build();
+
+        var q2 = github.felkng.olha_minha_questao.dto.question.QuestionRequestDTO.builder()
+                .identifier("2")
+                .enunciado("Questão 2 bulk")
+                .year(2025)
+                .alternatives(List.of(
+                        github.felkng.olha_minha_questao.dto.alternative.AlternativeRequestDTO.builder().identifier("A").text("Alt A").isCorrect(true).build(),
+                        github.felkng.olha_minha_questao.dto.alternative.AlternativeRequestDTO.builder().identifier("B").text("Alt B").isCorrect(false).build()
+                ))
+                .build();
+
+        TestResponseDTO created = testService.createWithQuestions(
+                github.felkng.olha_minha_questao.dto.test.TestWithQuestionsRequestDTO.builder()
+                        .name("Prova Gabarito em Lote")
+                        .year(2025)
+                        .questions(List.of(q1, q2))
+                        .build(),
+                null
+        );
+        entityManager.flush();
+
+        var eval = testService.getTestEvaluation(created.getId());
+        var savedQ1 = eval.getQuestions().get(0);
+        var savedQ2 = eval.getQuestions().get(1);
+        Long q1AltBId = savedQ1.getAlternatives().stream().filter(a -> "B".equals(a.getIdentifier())).findFirst().get().getId();
+        Long q2AltBId = savedQ2.getAlternatives().stream().filter(a -> "B".equals(a.getIdentifier())).findFirst().get().getId();
+
+        // Usuário marca B em ambas (inicialmente erra as duas porque o gabarito era A)
+        var submitResp = statisticsService.submitTestAttempt(
+                created.getId(),
+                github.felkng.olha_minha_questao.dto.test.TestSubmissionRequestDTO.builder()
+                        .sessionId("session-bulk-ak-test")
+                        .timeSpentSeconds(60)
+                        .answers(List.of(
+                                github.felkng.olha_minha_questao.dto.test.TestSubmissionRequestDTO.QuestionAnswerDTO.builder()
+                                        .questionId(savedQ1.getId())
+                                        .selectedAlternativeId(q1AltBId)
+                                        .selectedAlternativeLetter("B")
+                                        .timeSpentSeconds(30)
+                                        .build(),
+                                github.felkng.olha_minha_questao.dto.test.TestSubmissionRequestDTO.QuestionAnswerDTO.builder()
+                                        .questionId(savedQ2.getId())
+                                        .selectedAlternativeId(q2AltBId)
+                                        .selectedAlternativeLetter("B")
+                                        .timeSpentSeconds(30)
+                                        .build()
+                        ))
+                        .build()
+        );
+        entityManager.flush();
+        assertThat(submitResp.getCorrectAnswers()).isEqualTo(0);
+
+        // Atualiza gabarito em lote: Q1 -> B, Q2 -> Anulada
+        var bulkResp = testService.updateAnswerKeyBulk(
+                created.getId(),
+                github.felkng.olha_minha_questao.dto.test.BulkAnswerKeyUpdateRequestDTO.builder()
+                        .items(List.of(
+                                github.felkng.olha_minha_questao.dto.test.BulkAnswerKeyUpdateRequestDTO.QuestionAnswerKeyItemDTO.builder()
+                                        .questionId(savedQ1.getId())
+                                        .correctAlternativeIdentifier("B")
+                                        .annulled(false)
+                                        .build(),
+                                github.felkng.olha_minha_questao.dto.test.BulkAnswerKeyUpdateRequestDTO.QuestionAnswerKeyItemDTO.builder()
+                                        .questionId(savedQ2.getId())
+                                        .annulled(true)
+                                        .build()
+                        ))
+                        .build(),
+                null
+        );
+        entityManager.flush();
+
+        assertThat(bulkResp.getUpdatedCount()).isEqualTo(2);
+        assertThat(bulkResp.getSkippedCount()).isEqualTo(0);
+
+        // Verifica que os IDs das alternativas foram preservados e a tentativa foi recalculada para 2/2 (100%)
+        var updatedEval = testService.getTestEvaluation(created.getId());
+        assertThat(updatedEval.getQuestions().get(0).getCorrectAlternativeIdentifier()).isEqualTo("B");
+        assertThat(updatedEval.getQuestions().get(1).getAlternatives()).allMatch(a -> Boolean.TRUE.equals(a.getIsCorrect()));
+
+        var attempts = statisticsService.getTestAttempts(created.getId(), null);
+        assertThat(attempts).hasSize(1);
+        assertThat(attempts.get(0).getCorrectAnswers()).isEqualTo(2);
+        assertThat(attempts.get(0).getScorePercentage()).isEqualTo(100.0);
     }
 }
