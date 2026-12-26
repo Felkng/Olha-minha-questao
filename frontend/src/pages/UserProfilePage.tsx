@@ -2797,8 +2797,19 @@ export const UserProfilePage: React.FC = () => {
                       const isDiscursiveAtt =
                         att.questionType === 'DISCURSIVE' ||
                         Boolean(att.discursiveAnswer) ||
-                        att.discursiveScore !== undefined;
+                        (att.discursiveScore !== undefined && att.discursiveScore !== null);
                       const isDiscursiveExpanded = Boolean(expandedDiscursiveAttemptIds[att.id]);
+                      const isAttemptCorrect = isDiscursiveAtt
+                        ? Boolean(
+                            att.isCorrect ||
+                              (att.discursiveScore !== undefined &&
+                                att.discursiveScore !== null &&
+                                att.discursiveScore >= 60)
+                          )
+                        : Boolean(att.isCorrect);
+                      const leftBorderColor = isAttemptCorrect
+                        ? PALETTE_COLORS.success
+                        : PALETTE_COLORS.danger;
 
                       return (
                         <Paper
@@ -2807,18 +2818,11 @@ export const UserProfilePage: React.FC = () => {
                           sx={{
                             p: 2.5,
                             borderRadius: 1,
-                            borderLeft: `5px solid ${
-                              isDiscursiveAtt
-                                ? (att.discursiveScore ?? 0) >= 60
-                                  ? PALETTE_COLORS.success
-                                  : PALETTE_COLORS.primary
-                                : att.isCorrect
-                                  ? PALETTE_COLORS.success
-                                  : PALETTE_COLORS.danger
-                            }`,
+                            borderLeft: `5px solid ${leftBorderColor}`,
                             transition: 'all 0.2s',
                             '&:hover': {
                               borderColor: PALETTE_COLORS.primary,
+                              borderLeftColor: leftBorderColor,
                             },
                           }}
                         >
