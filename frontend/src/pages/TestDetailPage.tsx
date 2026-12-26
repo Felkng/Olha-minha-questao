@@ -283,7 +283,7 @@ export const TestDetailPage: React.FC<TestDetailPageProps> = ({
             </Stack>
           </Box>
 
-          <Stack direction="row" spacing={1.5} alignItems="center" flexWrap="wrap">
+          <Stack direction="row" spacing={1.5} useFlexGap alignItems="center" flexWrap="wrap">
             <Button
               variant="outlined"
               startIcon={<BookmarkBorderIcon />}
