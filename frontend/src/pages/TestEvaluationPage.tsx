@@ -66,7 +66,7 @@ import { ShareResultsModal } from '../components/simulations/ShareResultsModal';
 import { useAuth } from '../context/AuthContext';
 import { useNotification } from '../context/NotificationContext';
 import { sortQuestionsByIdentifier, getQuestionTextualReferences } from '../utils/questionUtils';
-import { isTrueFalseExam, computeAggregateErrorScore } from '../utils/scoringUtils';
+import { isTrueFalseExam, computeAggregateErrorScore, computeExamScoreBreakdown } from '../utils/scoringUtils';
 
 export const TestEvaluationPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -874,12 +874,34 @@ export const TestEvaluationPage: React.FC = () => {
   // SCREEN 3: Results & Review Screen
   if (result) {
     const trueFalseExam = isTrueFalseExam(evaluation.questions);
+    const breakdown = computeExamScoreBreakdown(
+      evaluation.questions,
+      result.detailedResults,
+      answers,
+      discursiveAnswers
+    );
+    const hasDiscursive = breakdown.discursiveItems.length > 0;
+    const singleDiscursive = breakdown.discursiveItems.length === 1 ? breakdown.discursiveItems[0] : null;
+    const hasObjective = breakdown.objectiveTotal > 0;
     const aggregateScore = trueFalseExam
       ? computeAggregateErrorScore(evaluation.questions, result.detailedResults, answers)
       : null;
     const isAggregateView = trueFalseExam && scoringMode === 'aggregate' && aggregateScore !== null;
-    const effectivePercentage = isAggregateView ? aggregateScore.netPercentage : result.scorePercentage;
+    const effectivePercentage = isAggregateView
+      ? aggregateScore.netPercentage
+      : hasDiscursive && hasObjective
+        ? breakdown.objectivePercentage
+        : result.scorePercentage;
     const isSuccess = effectivePercentage >= 70;
+
+    const getDiscursiveColor = (score: number | null, hasAnswer: boolean) => {
+      if (!hasAnswer || score === null) return 'text.secondary';
+      if (score >= 70) return PALETTE_COLORS.success;
+      if (score >= 50) return PALETTE_COLORS.warning;
+      return PALETTE_COLORS.danger;
+    };
+
+    const resultGridCols = (hasObjective ? 2 : 0) + (singleDiscursive ? 1 : 0) + 2;
 
     return (
       <Box sx={{ maxWidth: 900, mx: 'auto', my: 4 }}>
@@ -932,41 +954,75 @@ export const TestEvaluationPage: React.FC = () => {
           <Box
             sx={{
               display: 'grid',
-              gridTemplateColumns: { xs: '1fr', sm: 'repeat(4, 1fr)' },
+              gridTemplateColumns: { xs: '1fr', sm: `repeat(${Math.min(resultGridCols, 5)}, 1fr)` },
               gap: 2,
-              mb: isAggregateView ? 2 : 4,
+              mb: isAggregateView || breakdown.discursiveItems.length > 1 ? 2.5 : 4,
             }}
           >
-            <Paper elevation={0} sx={{ p: 2, borderRadius: 1, border: '1px solid', borderColor: 'divider' }}>
-              <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600 }}>
-                {isAggregateView ? 'APROVEITAMENTO LÍQUIDO' : 'APROVEITAMENTO'}
-              </Typography>
-              <Typography variant="h4" sx={{ fontWeight: 800, color: PALETTE_COLORS.primary, mt: 0.5 }}>
-                {effectivePercentage.toFixed(0)}%
-              </Typography>
-            </Paper>
+            {hasObjective && (
+              <Paper elevation={0} sx={{ p: 2, borderRadius: 1, border: '1px solid', borderColor: 'divider' }}>
+                <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600 }}>
+                  {isAggregateView
+                    ? 'APROVEITAMENTO LÍQUIDO'
+                    : hasDiscursive
+                      ? 'APROVEITAMENTO (OBJETIVAS)'
+                      : 'APROVEITAMENTO'}
+                </Typography>
+                <Typography variant="h4" sx={{ fontWeight: 800, color: PALETTE_COLORS.primary, mt: 0.5 }}>
+                  {effectivePercentage.toFixed(0)}%
+                </Typography>
+              </Paper>
+            )}
 
-            <Paper elevation={0} sx={{ p: 2, borderRadius: 1, border: '1px solid', borderColor: 'divider' }}>
-              <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600 }}>
-                {isAggregateView ? 'PONTUAÇÃO LÍQUIDA' : 'ACERTOS'}
-              </Typography>
-              <Typography
-                variant="h4"
-                sx={{
-                  fontWeight: 800,
-                  color: isAggregateView
-                    ? aggregateScore.netPoints >= 0
-                      ? PALETTE_COLORS.success
-                      : PALETTE_COLORS.danger
-                    : PALETTE_COLORS.success,
-                  mt: 0.5,
-                }}
-              >
-                {isAggregateView
-                  ? `${aggregateScore.netPoints} / ${aggregateScore.totalObjective}`
-                  : `${result.correctAnswers} / ${result.totalQuestions}`}
-              </Typography>
-            </Paper>
+            {hasObjective && (
+              <Paper elevation={0} sx={{ p: 2, borderRadius: 1, border: '1px solid', borderColor: 'divider' }}>
+                <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600 }}>
+                  {isAggregateView
+                    ? 'PONTUAÇÃO LÍQUIDA'
+                    : hasDiscursive
+                      ? 'ACERTOS (OBJETIVAS)'
+                      : 'ACERTOS'}
+                </Typography>
+                <Typography
+                  variant="h4"
+                  sx={{
+                    fontWeight: 800,
+                    color: isAggregateView
+                      ? aggregateScore.netPoints >= 0
+                        ? PALETTE_COLORS.success
+                        : PALETTE_COLORS.danger
+                      : PALETTE_COLORS.success,
+                    mt: 0.5,
+                  }}
+                >
+                  {isAggregateView
+                    ? `${aggregateScore.netPoints} / ${aggregateScore.totalObjective}`
+                    : hasDiscursive
+                      ? `${breakdown.objectiveCorrect} / ${breakdown.objectiveTotal}`
+                      : `${result.correctAnswers} / ${result.totalQuestions}`}
+                </Typography>
+              </Paper>
+            )}
+
+            {singleDiscursive && (
+              <Paper elevation={0} sx={{ p: 2, borderRadius: 1, border: '1px solid', borderColor: 'divider' }}>
+                <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600 }}>
+                  NOTA DISCURSIVA
+                </Typography>
+                <Typography
+                  variant="h4"
+                  sx={{
+                    fontWeight: 800,
+                    color: getDiscursiveColor(singleDiscursive.score, singleDiscursive.hasAnswer),
+                    mt: 0.5,
+                  }}
+                >
+                  {singleDiscursive.hasAnswer && singleDiscursive.score !== null
+                    ? `${singleDiscursive.score} / 100`
+                    : 'Sem resposta'}
+                </Typography>
+              </Paper>
+            )}
 
             <Paper elevation={0} sx={{ p: 2, borderRadius: 1, border: '1px solid', borderColor: 'divider' }}>
               <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600 }}>
@@ -1009,6 +1065,45 @@ export const TestEvaluationPage: React.FC = () => {
               )}
             </Paper>
           </Box>
+
+          {breakdown.discursiveItems.length > 1 && (
+            <Box sx={{ mb: 3 }}>
+              <Typography
+                variant="caption"
+                sx={{ color: 'text.secondary', fontWeight: 700, display: 'block', mb: 1, textTransform: 'uppercase' }}
+              >
+                Notas das Questões Discursivas
+              </Typography>
+              <Box
+                sx={{
+                  display: 'grid',
+                  gridTemplateColumns: { xs: '1fr 1fr', sm: 'repeat(auto-fit, minmax(170px, 1fr))' },
+                  gap: 1.5,
+                }}
+              >
+                {breakdown.discursiveItems.map((dItem) => (
+                  <Paper
+                    key={dItem.questionId}
+                    elevation={0}
+                    sx={{ p: 2, borderRadius: 1, border: '1px solid', borderColor: 'divider' }}
+                  >
+                    <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 700, display: 'block', mb: 0.5 }}>
+                      Questão {dItem.identifier}
+                    </Typography>
+                    <Typography
+                      variant="h5"
+                      sx={{
+                        fontWeight: 800,
+                        color: getDiscursiveColor(dItem.score, dItem.hasAnswer),
+                      }}
+                    >
+                      {dItem.hasAnswer && dItem.score !== null ? `${dItem.score} / 100` : 'Sem resposta'}
+                    </Typography>
+                  </Paper>
+                ))}
+              </Box>
+            </Box>
+          )}
 
           {isAggregateView && (
             <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 3 }}>
@@ -1078,6 +1173,28 @@ export const TestEvaluationPage: React.FC = () => {
             ? detail.isCorrect
             : Boolean(effectiveUserSelectedId && correctAltId && effectiveUserSelectedId === correctAltId));
 
+          const isDiscursiveQ = q.questionType === 'DISCURSIVE';
+          const discursiveScore = detail?.discursiveScore;
+          const cardAccentColor = isDiscursiveQ
+            ? !hasDiscursiveAnswer || discursiveScore === undefined || discursiveScore === null
+              ? PALETTE_COLORS.danger
+              : discursiveScore >= 70
+                ? PALETTE_COLORS.success
+                : discursiveScore >= 50
+                  ? PALETTE_COLORS.warning
+                  : PALETTE_COLORS.danger
+            : isAnnulled
+              ? PALETTE_COLORS.warning
+              : isCorrect
+                ? PALETTE_COLORS.success
+                : PALETTE_COLORS.danger;
+          const badgeTextColor =
+            cardAccentColor === PALETTE_COLORS.warning
+              ? '#1a1e24'
+              : cardAccentColor === PALETTE_COLORS.success
+                ? '#0f2910'
+                : '#ffffff';
+
           return (
             <Paper
               key={q.id}
@@ -1087,7 +1204,7 @@ export const TestEvaluationPage: React.FC = () => {
                 mb: 3,
                 borderRadius: 1,
                 border: '1.5px solid',
-                borderColor: isAnnulled ? PALETTE_COLORS.warning : isCorrect ? PALETTE_COLORS.success : PALETTE_COLORS.danger,
+                borderColor: cardAccentColor,
               }}
             >
               <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
@@ -1095,11 +1212,30 @@ export const TestEvaluationPage: React.FC = () => {
                   label={`Questão ${idx + 1} (${q.identifier})`}
                   sx={{
                     fontWeight: 700,
-                    backgroundColor: isAnnulled ? PALETTE_COLORS.warning : isCorrect ? PALETTE_COLORS.success : PALETTE_COLORS.danger,
-                    color: isAnnulled ? '#1a1e24' : isCorrect ? '#0f2910' : '#ffffff',
+                    backgroundColor: cardAccentColor,
+                    color: badgeTextColor,
                   }}
                 />
-                {isAnnulled ? (
+                {isDiscursiveQ ? (
+                  <Chip
+                    label={
+                      hasDiscursiveAnswer && discursiveScore !== undefined && discursiveScore !== null
+                        ? `Nota: ${discursiveScore} / 100`
+                        : 'Não Respondida'
+                    }
+                    variant="outlined"
+                    color={
+                      !hasDiscursiveAnswer || discursiveScore === undefined || discursiveScore === null
+                        ? 'error'
+                        : discursiveScore >= 70
+                          ? 'success'
+                          : discursiveScore >= 50
+                            ? 'warning'
+                            : 'error'
+                    }
+                    sx={{ fontWeight: 700 }}
+                  />
+                ) : isAnnulled ? (
                   <Chip
                     label="Anulada (Pontuada para todos)"
                     color="warning"

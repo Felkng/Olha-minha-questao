@@ -62,7 +62,7 @@ export const DiscursiveGradeCard: React.FC<DiscursiveGradeCardProps> = ({ grade,
           <Box sx={{ flex: 1 }}>
             <Stack direction="row" justifyContent="space-between" sx={{ mb: 0.4 }}>
               <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
-                Gramática e Coesão
+                Escrita e Clareza
               </Typography>
               <Typography variant="caption" sx={{ fontWeight: 700 }}>
                 {grade.grammarScore}/100
@@ -78,7 +78,7 @@ export const DiscursiveGradeCard: React.FC<DiscursiveGradeCardProps> = ({ grade,
           <Box sx={{ flex: 1 }}>
             <Stack direction="row" justifyContent="space-between" sx={{ mb: 0.4 }}>
               <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
-                Conteúdo e Contexto
+                Conteúdo e Precisão
               </Typography>
               <Typography variant="caption" sx={{ fontWeight: 700 }}>
                 {grade.contentScore}/100
