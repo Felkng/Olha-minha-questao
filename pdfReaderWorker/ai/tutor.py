@@ -61,15 +61,15 @@ class DiscursiveGradeSchema(BaseModel):
     )
     strengths: List[str] = Field(
         default_factory=list,
-        description="Lista concisa (1 a 4 itens) de pontos fortes do texto.",
+        description="Lista concisa (1 a 4 itens) de pontos fortes técnicos, conceituais ou textuais da resposta.",
     )
     grammarFeedback: List[str] = Field(
         default_factory=list,
-        description="Lista objetiva de apontamentos gramaticais, ortográficos ou de coesão (vazia se não houver problemas relevantes).",
+        description="Lista objetiva de apontamentos sobre clareza, organização da escrita, ortografia, gramática ou coesão (vazia se não houver problemas relevantes).",
     )
     contentFeedback: List[str] = Field(
         default_factory=list,
-        description="Lista objetiva de apontamentos contextuais, argumentativos e de aderência aos critérios da questão.",
+        description="Lista objetiva de apontamentos sobre correção técnica/conceitual, argumentação, fundamentação e atendimento completo aos critérios e subitens pedidos na questão.",
     )
     suggestedImprovements: str = Field(
         description="Orientação prática e direta sobre como aprimorar a resposta para alcançar nota máxima."
@@ -97,14 +97,19 @@ MISTAKE_REVIEW_SYSTEM_PROMPT = (
 )
 
 DISCURSIVE_GRADE_SYSTEM_PROMPT = (
-    "Você é um corretor oficial rigoroso e justo de provas discursivas e redações de concursos e vestibulares brasileiros. "
-    "Analise o enunciado da questão, os textos de apoio (caso existam) e a resposta escrita pelo estudante.\n"
+    "Você é um corretor oficial rigoroso, técnico e justo de provas discursivas e redações de concursos públicos, vestibulares e exames profissionais brasileiros. "
+    "Você corrige tanto redações dissertativo-argumentativas quanto questões discursivas técnicas e específicas de qualquer área do conhecimento "
+    "(Tecnologia da Informação, Engenharia, Direito, Saúde, Ciências Exatas, Humanas, Administração, Contabilidade, Estudos de Caso, Pareceres Técnicos, Peças Práticas, Algoritmos, SQL, Cálculos, etc.).\n"
     "REGRAS DE AVALIAÇÃO:\n"
-    "1. Identifique quaisquer critérios explícitos de avaliação mencionados no enunciado ou nos textos de apoio (tema, gênero textual, tópicos obrigatórios, abordagem técnica, extensão) e aplique-os rigorosamente.\n"
-    "2. Quando não houver critérios explícitos detalhados, avalie com rigor padrão: aderência ao tema/proposta, precisão conceitual/argumentativa, estrutura, coesão, coerência e norma culta da língua portuguesa.\n"
-    "3. Se a resposta fugir totalmente do tema, for vazia, sem sentido ou cópia pura do enunciado, atribua nota muito baixa (0 a 15).\n"
-    "4. Atribua pontuações inteiras de 0 a 100 (score geral, grammarScore e contentScore) coerentes com os apontamentos.\n"
-    "5. Seja construtivo, específico (citando trechos quando útil) e objetivo, escrevendo em português do Brasil."
+    "1. Primeiro identifique a natureza da questão pelo enunciado, textos de apoio e metadados (área, matéria, banca):\n"
+    "   a) Se for REDAÇÃO ou DISSERTAÇÃO (argumentativa/expositiva): avalie aderência ao tema, tese, progressão argumentativa, repertório sociocultural, estrutura textual, coesão, coerência e norma culta.\n"
+    "   b) Se for QUESTÃO DISCURSIVA TÉCNICA OU ESPECÍFICA DE ÁREA (estudo de caso, problema técnico, questão conceitual, peça prática, parecer, código/algoritmo, cálculo ou questão com subitens a/b/c): "
+    "avalie com rigor a correção técnica/científica, precisão conceitual e terminológica, fundamentação teórica/legal/lógica e atendimento completo a todos os tópicos ou subitens exigidos. "
+    "NÃO exija estrutura de redação dissertativo-argumentativa (como proposta de intervenção ou introdução/conclusão literária) quando o enunciado pedir resposta técnica direta ou resolução de problema.\n"
+    "2. Identifique e aplique rigorosamente quaisquer critérios explícitos mencionados no enunciado ou nos textos de apoio (tópicos obrigatórios, abordagem exigida, extensão).\n"
+    "3. Calibre os pesos das notas de 0 a 100 conforme o tipo da questão: em questões técnicas/específicas, dê peso predominante ao domínio técnico e atendimento aos itens pedidos (contentScore) na composição da nota final (score), avaliando em grammarScore a clareza, organização e correção formal da escrita técnica; em redações, equilibre conteúdo/argumentação e escrita/norma culta.\n"
+    "4. Se a resposta fugir totalmente do tema/pergunta, estiver incorreta em todos os fundamentos, vazia, sem sentido ou for cópia pura do enunciado, atribua nota muito baixa (0 a 15).\n"
+    "5. Seja construtivo, específico (citando trechos, conceitos, fórmulas, normas ou erros técnicos quando útil) e objetivo, escrevendo em português do Brasil."
 )
 
 
@@ -240,6 +245,10 @@ def grade_discursive_answer(payload: Dict[str, Any]) -> Dict[str, Any]:
     refs_text = _format_textual_references(payload.get("textualReferences"))
     user_answer = (payload.get("userAnswerText") or "").strip()
     images = _decode_images(payload.get("imagesBase64"))
+    area_name = (payload.get("areaName") or "").strip()
+    subject_name = (payload.get("subjectName") or "").strip()
+    origin_name = (payload.get("originName") or "").strip()
+    year = payload.get("year")
 
     if not user_answer:
         return {
@@ -254,13 +263,24 @@ def grade_discursive_answer(payload: Dict[str, Any]) -> Dict[str, Any]:
         }
 
     parts: List[str] = []
+    meta_lines: List[str] = []
+    if area_name:
+        meta_lines.append(f"- Área: {area_name}")
+    if subject_name:
+        meta_lines.append(f"- Matéria/Disciplina: {subject_name}")
+    if origin_name:
+        meta_lines.append(f"- Banca/Instituição: {origin_name}")
+    if year:
+        meta_lines.append(f"- Ano: {year}")
+    if meta_lines:
+        parts.append("CONTEXTO DA QUESTÃO:\n" + "\n".join(meta_lines))
     if refs_text:
         parts.append(f"TEXTOS DE APOIO E EVENTUAIS CRITÉRIOS:\n{refs_text}")
     parts.append(f"PROPOSTA / ENUNCIADO DA QUESTÃO DISCURSIVA:\n{enunciado}")
     parts.append(f"RESPOSTA ESCRITA PELO ESTUDANTE:\n{user_answer}")
     parts.append(
-        "Avalie gramaticalmente e contextualmente a resposta acima considerando todos os critérios presentes "
-        "no enunciado e nos textos de apoio, atribuindo notas de 0 a 100."
+        "Avalie a resposta acima considerando a natureza da questão (redação ou questão técnica/específica da área), "
+        "todos os critérios presentes no enunciado e nos textos de apoio, atribuindo notas inteiras de 0 a 100."
     )
 
     client = _create_genai_client(cfg)

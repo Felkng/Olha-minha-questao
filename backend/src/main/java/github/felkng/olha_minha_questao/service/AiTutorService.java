@@ -298,6 +298,18 @@ public class AiTutorService {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("enunciado", question.getEnunciado() != null ? question.getEnunciado() : "");
         payload.put("questionType", question.getQuestionType() != null ? question.getQuestionType().name() : QuestionType.OBJECTIVE.name());
+        if (question.getArea() != null && question.getArea().getName() != null) {
+            payload.put("areaName", question.getArea().getName());
+        }
+        if (question.getSubject() != null && question.getSubject().getName() != null) {
+            payload.put("subjectName", question.getSubject().getName());
+        }
+        if (question.getOrigin() != null && question.getOrigin().getName() != null) {
+            payload.put("originName", question.getOrigin().getName());
+        }
+        if (question.getYear() != null) {
+            payload.put("year", question.getYear());
+        }
 
         List<Map<String, Object>> refs = new ArrayList<>();
         List<TextualReference> allRefs = new ArrayList<>();
