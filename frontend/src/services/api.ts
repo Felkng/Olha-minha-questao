@@ -758,6 +758,29 @@ export const getTestEvaluation = async (testId: number): Promise<TestEvaluation>
   };
 };
 
+export interface BulkAnswerKeyItemPayload {
+  questionId: number;
+  correctAlternativeIdentifier?: string;
+  annulled?: boolean;
+}
+
+export interface BulkAnswerKeyUpdateResponse {
+  testId: number;
+  updatedCount: number;
+  skippedCount: number;
+}
+
+export const updateTestAnswerKeyBulk = async (
+  testId: number,
+  items: BulkAnswerKeyItemPayload[]
+): Promise<BulkAnswerKeyUpdateResponse> => {
+  const response = await apiClient.put<BulkAnswerKeyUpdateResponse>(
+    `/tests/${testId}/answer-key`,
+    { items }
+  );
+  return response.data;
+};
+
 export const submitTest = async (
   testId: number,
   submission: TestSubmissionRequest

@@ -21,6 +21,7 @@ import LinkOffIcon from '@mui/icons-material/LinkOff';
 import AddIcon from '@mui/icons-material/Add';
 import SearchIcon from '@mui/icons-material/Search';
 import BookmarkAddIcon from '@mui/icons-material/BookmarkAdd';
+import FactCheckOutlinedIcon from '@mui/icons-material/FactCheckOutlined';
 import { Question, Test, TestCard } from '../../types';
 import {
   addQuestionToTest,
@@ -32,6 +33,7 @@ import {
 import { PALETTE_COLORS } from '../../theme/theme';
 import { EditQuestionModal } from './EditQuestionModal';
 import { CreateQuestionModal } from './CreateQuestionModal';
+import { BulkAnswerKeyModal } from './BulkAnswerKeyModal';
 import { sortQuestionsByIdentifier } from '../../utils/questionUtils';
 import { stripRichTextMarkup } from '../common/FormattedText';
 import { useNotification } from '../../context/NotificationContext';
@@ -61,6 +63,7 @@ export const TestQuestionsManagerModal: React.FC<TestQuestionsManagerModalProps>
   // Submodais
   const [selectedQuestionForEdit, setSelectedQuestionForEdit] = useState<Question | null>(null);
   const [openCreateQuestion, setOpenCreateQuestion] = useState(false);
+  const [openBulkAnswerKey, setOpenBulkAnswerKey] = useState(false);
 
   // Diálogo de vincular questão existente (N:N)
   const [openLinkExistingDialog, setOpenLinkExistingDialog] = useState(false);
@@ -170,7 +173,22 @@ export const TestQuestionsManagerModal: React.FC<TestQuestionsManagerModalProps>
               Total de questões: {questions.length}
             </Typography>
           </Box>
-          <Stack direction="row" spacing={1}>
+          <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+            <Button
+              variant="outlined"
+              size="small"
+              startIcon={<FactCheckOutlinedIcon />}
+              onClick={() => setOpenBulkAnswerKey(true)}
+              disabled={questions.length === 0}
+              sx={{
+                fontWeight: 700,
+                textTransform: 'none',
+                borderColor: PALETTE_COLORS.primary,
+                color: PALETTE_COLORS.primary,
+              }}
+            >
+              Editar Gabarito em Lote
+            </Button>
             <Button
               variant="outlined"
               size="small"
@@ -398,6 +416,18 @@ export const TestQuestionsManagerModal: React.FC<TestQuestionsManagerModalProps>
           </Button>
         </DialogActions>
       </Dialog>
+
+      {/* Modal de Edição de Gabarito em Lote */}
+      <BulkAnswerKeyModal
+        open={openBulkAnswerKey}
+        test={test}
+        initialQuestions={questions}
+        onClose={() => setOpenBulkAnswerKey(false)}
+        onUpdated={() => {
+          loadQuestions();
+          if (onUpdated) onUpdated();
+        }}
+      />
 
       {/* Modal de Edição de Questão */}
       <EditQuestionModal

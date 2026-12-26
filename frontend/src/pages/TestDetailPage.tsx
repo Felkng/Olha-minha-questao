@@ -36,6 +36,7 @@ import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import EditIcon from '@mui/icons-material/Edit';
 import ListAltIcon from '@mui/icons-material/ListAlt';
+import FactCheckOutlinedIcon from '@mui/icons-material/FactCheckOutlined';
 import PersonOutlineIcon from '@mui/icons-material/PersonOutline';
 import { Link, useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { Question, Test, TestAttemptSummary, TestSession } from '../types';
@@ -53,6 +54,7 @@ import { TestQuestionsNavigator } from '../components/questions/TestQuestionsNav
 import { SaveTestToFolderModal } from '../components/folders/SaveTestToFolderModal';
 import { EditTestModal } from '../components/crud/EditTestModal';
 import { TestQuestionsManagerModal } from '../components/crud/TestQuestionsManagerModal';
+import { BulkAnswerKeyModal } from '../components/crud/BulkAnswerKeyModal';
 import { PALETTE_COLORS } from '../theme/theme';
 import { useAppTheme } from '../theme/ThemeContext';
 import { useAuth } from '../context/AuthContext';
@@ -95,6 +97,7 @@ export const TestDetailPage: React.FC<TestDetailPageProps> = ({
   const [isDeleting, setIsDeleting] = useState<boolean>(false);
   const [editModalOpen, setEditModalOpen] = useState<boolean>(false);
   const [managerModalOpen, setManagerModalOpen] = useState<boolean>(false);
+  const [answerKeyModalOpen, setAnswerKeyModalOpen] = useState<boolean>(false);
 
   const isOwner = Boolean(user?.id && test?.createdByUser?.id && user.id === test.createdByUser.id);
   const canEdit = isOwner || isAdmin;
@@ -297,6 +300,21 @@ export const TestDetailPage: React.FC<TestDetailPageProps> = ({
             >
               Compartilhar
             </Button>
+            {canEdit && (
+              <Button
+                variant="outlined"
+                startIcon={<FactCheckOutlinedIcon />}
+                onClick={() => setAnswerKeyModalOpen(true)}
+                sx={{
+                  fontWeight: 700,
+                  borderRadius: 1,
+                  borderColor: PALETTE_COLORS.primary,
+                  color: PALETTE_COLORS.primary,
+                }}
+              >
+                Editar Gabarito
+              </Button>
+            )}
             {canEdit && (
               <Button
                 variant="outlined"
@@ -701,8 +719,15 @@ export const TestDetailPage: React.FC<TestDetailPageProps> = ({
           <TestQuestionsManagerModal
             open={managerModalOpen}
             onClose={() => setManagerModalOpen(false)}
-            onUpdated={() => loadTest(test.id)}
+            onUpdated={() => loadTest(test.id, true)}
             test={test}
+          />
+          <BulkAnswerKeyModal
+            open={answerKeyModalOpen}
+            onClose={() => setAnswerKeyModalOpen(false)}
+            onUpdated={() => loadTest(test.id, true)}
+            test={test}
+            initialQuestions={questions}
           />
         </>
       )}
