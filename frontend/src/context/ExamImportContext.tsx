@@ -10,6 +10,7 @@ import {
   retryExamImportAnswerKey,
   retryExamImportBatch,
   retryExamImportJob,
+  retryExamImportTextualMapping,
   updateExamImportJobPriority,
 } from '../services/api';
 import { useAuth } from './AuthContext';
@@ -27,6 +28,7 @@ interface ExamImportContextValue {
   retryJob: (jobId: number, mode?: 'FAILED_ONLY' | 'FULL') => Promise<ExamImportJobSummary>;
   retryBatch: (jobId: number, batchIndex: number) => Promise<ExamImportJobSummary>;
   retryAnswerKey: (jobId: number) => Promise<ExamImportJobSummary>;
+  retryTextualMapping: (jobId: number) => Promise<ExamImportJobSummary>;
   markJobCompleted: (jobId: number, createdTestId?: number | null) => Promise<void>;
   openMonitor: (jobId?: number) => void;
   closeMonitor: () => void;
@@ -141,6 +143,15 @@ export const ExamImportProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     []
   );
 
+  const retryTextualMapping = useCallback(
+    async (jobId: number) => {
+      const updated = await retryExamImportTextualMapping(jobId);
+      setJobs((prev) => [updated, ...prev.filter((j) => j.id !== updated.id)]);
+      return updated;
+    },
+    []
+  );
+
   const markJobCompleted = useCallback(
     async (jobId: number, createdTestId?: number | null) => {
       await completeExamImportJob(jobId, createdTestId);
@@ -185,6 +196,7 @@ export const ExamImportProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       retryJob,
       retryBatch,
       retryAnswerKey,
+      retryTextualMapping,
       markJobCompleted,
       openMonitor,
       closeMonitor,
@@ -204,6 +216,7 @@ export const ExamImportProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       retryJob,
       retryBatch,
       retryAnswerKey,
+      retryTextualMapping,
       markJobCompleted,
       openMonitor,
       closeMonitor,

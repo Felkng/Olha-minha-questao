@@ -793,6 +793,9 @@ export interface ExamImportJobSummary {
   hasAnswerKey: boolean;
   answerKeyStatus?: string | null;
   answerKeyError?: string | null;
+  textualMappingStatus?: string | null;
+  textualMappingError?: string | null;
+  textualReferenceCount?: number;
   errorMessage?: string | null;
   userFriendlyError?: string | null;
   canRetry?: boolean;

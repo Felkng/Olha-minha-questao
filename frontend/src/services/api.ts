@@ -781,6 +781,15 @@ export const retryExamImportAnswerKey = async (
   return response.data;
 };
 
+export const retryExamImportTextualMapping = async (
+  jobId: number
+): Promise<import('../types').ExamImportJobSummary> => {
+  const response = await apiClient.post<import('../types').ExamImportJobSummary>(
+    `/tests/import-jobs/${jobId}/textual-mapping/retry`
+  );
+  return response.data;
+};
+
 export const getTestEvaluation = async (testId: number): Promise<TestEvaluation> => {
   const response = await apiClient.get<TestEvaluation>(`/tests/${testId}/evaluation`);
   return {

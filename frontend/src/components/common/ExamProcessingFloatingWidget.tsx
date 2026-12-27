@@ -41,6 +41,9 @@ export const ExamProcessingFloatingWidget: React.FC = () => {
 
   const statusText = (() => {
     if (primaryJob.status === 'PROCESSING') {
+      if (primaryJob.textualMappingStatus === 'PROCESSING') {
+        return 'Mapeando textos de apoio...';
+      }
       if (primaryJob.answerKeyStatus === 'PROCESSING') {
         return 'Lendo gabarito oficial...';
       }
@@ -56,6 +59,9 @@ export const ExamProcessingFloatingWidget: React.FC = () => {
     }
     if ((primaryJob.failedBatches || 0) > 0) {
       return `${primaryJob.failedBatches} bloco(s) com falha · clique para reprocessar`;
+    }
+    if (primaryJob.textualMappingStatus === 'FAILED') {
+      return 'Falha no mapeamento textual · clique para reprocessar';
     }
     if (primaryJob.answerKeyStatus === 'FAILED') {
       return 'Falha no gabarito · clique para reprocessar';

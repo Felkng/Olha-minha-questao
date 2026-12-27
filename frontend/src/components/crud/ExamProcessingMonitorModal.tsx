@@ -49,6 +49,7 @@ export const ExamProcessingMonitorModal: React.FC = () => {
     retryJob,
     retryBatch,
     retryAnswerKey,
+    retryTextualMapping,
     openReviewForJob,
   } = useExamImport();
   const { notifyError, notifySuccess } = useNotification();
@@ -102,6 +103,20 @@ export const ExamProcessingMonitorModal: React.FC = () => {
     } catch (err: any) {
       notifyError(
         err?.response?.data?.message || 'Não foi possível reprocessar o gabarito no momento.'
+      );
+    } finally {
+      setRetryingAction(null);
+    }
+  };
+
+  const handleRetryTextualMapping = async (jobId: number) => {
+    setRetryingAction(`tm_${jobId}`);
+    try {
+      await retryTextualMapping(jobId);
+      notifySuccess('Mapeamento textual reiniciado.');
+    } catch (err: any) {
+      notifyError(
+        err?.response?.data?.message || 'Não foi possível reiniciar o mapeamento textual no momento.'
       );
     } finally {
       setRetryingAction(null);
@@ -181,7 +196,9 @@ export const ExamProcessingMonitorModal: React.FC = () => {
   const getStatusLabel = (job: ExamImportJobSummary) => {
     switch (job.status) {
       case 'PROCESSING':
-        return job.answerKeyStatus === 'PROCESSING' ? 'Lendo gabarito' : 'Processando';
+        if (job.textualMappingStatus === 'PROCESSING') return 'Mapeando textos';
+        if (job.answerKeyStatus === 'PROCESSING') return 'Lendo gabarito';
+        return 'Processando';
       case 'QUEUED':
         return 'Na fila';
       case 'READY_FOR_REVIEW':
@@ -531,6 +548,7 @@ export const ExamProcessingMonitorModal: React.FC = () => {
                       {(detail?.canRetry ?? activeSummary.canRetry) ? (
                         <>
                           {((detail?.failedBatches ?? activeSummary.failedBatches ?? 0) > 0 ||
+                            (detail?.textualMappingStatus ?? activeSummary.textualMappingStatus) === 'FAILED' ||
                             (detail?.answerKeyStatus ?? activeSummary.answerKeyStatus) === 'FAILED') && (
                             <Button
                               variant="contained"
@@ -542,6 +560,8 @@ export const ExamProcessingMonitorModal: React.FC = () => {
                             >
                               {(detail?.failedBatches ?? activeSummary.failedBatches ?? 0) > 0
                                 ? `Reprocessar ${detail?.failedBatches ?? activeSummary.failedBatches} bloco(s) com falha`
+                                : (detail?.textualMappingStatus ?? activeSummary.textualMappingStatus) === 'FAILED'
+                                ? 'Reprocessar mapeamento textual'
                                 : 'Reprocessar gabarito'}
                             </Button>
                           )}
@@ -685,6 +705,87 @@ export const ExamProcessingMonitorModal: React.FC = () => {
                   </Box>
                 </Paper>
               )}
+
+              {detail &&
+                ((detail.textualReferenceCount || detail.partialResult?.textualReferences?.length || 0) > 0 ||
+                  (detail.textualMappingStatus && detail.textualMappingStatus !== 'NONE')) && (() => {
+                  const refTotal = detail.partialResult?.textualReferences?.length || detail.textualReferenceCount || 0;
+                  const linkedQuestionsCount = (detail.partialResult?.questions || []).filter(
+                    (q) =>
+                      (q.textualReferenceIndices && q.textualReferenceIndices.length > 0) ||
+                      (q.textualReferenceIndex !== undefined && q.textualReferenceIndex !== null)
+                  ).length;
+                  const tmStatus = detail.textualMappingStatus || 'PENDING';
+                  return (
+                    <Paper
+                      variant="outlined"
+                      sx={{
+                        p: 1.5,
+                        borderRadius: 1,
+                        borderColor:
+                          tmStatus === 'FAILED'
+                            ? 'error.main'
+                            : tmStatus === 'COMPLETED'
+                            ? 'success.main'
+                            : tmStatus === 'PROCESSING'
+                            ? 'primary.main'
+                            : 'divider',
+                        bgcolor:
+                          tmStatus === 'FAILED'
+                            ? 'rgba(244, 67, 54, 0.06)'
+                            : tmStatus === 'COMPLETED'
+                            ? 'rgba(76, 175, 80, 0.05)'
+                            : isDark
+                            ? 'rgba(255,255,255,0.02)'
+                            : 'rgba(0,0,0,0.015)',
+                      }}
+                    >
+                      <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={1}>
+                        <Stack direction="row" spacing={1} alignItems="center">
+                          {tmStatus === 'FAILED' ? (
+                            <ErrorOutlineIcon color="error" sx={{ fontSize: 18 }} />
+                          ) : tmStatus === 'COMPLETED' ? (
+                            <CheckCircleIcon color="success" sx={{ fontSize: 18 }} />
+                          ) : tmStatus === 'PROCESSING' ? (
+                            <CircularProgress size={16} color="primary" />
+                          ) : (
+                            <ScheduleIcon color="action" sx={{ fontSize: 18 }} />
+                          )}
+                          <Box>
+                            <Typography variant="caption" sx={{ fontWeight: 800, color: 'text.secondary', textTransform: 'uppercase', display: 'block', lineHeight: 1.2 }}>
+                              Mapeamento Textual ({refTotal} {refTotal === 1 ? 'texto de apoio' : 'textos de apoio'})
+                            </Typography>
+                            <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                              {tmStatus === 'COMPLETED'
+                                ? `${linkedQuestionsCount} questão(ões) vinculada(s) aos textos de apoio`
+                                : tmStatus === 'PROCESSING'
+                                ? 'Mapeando textos de apoio às questões...'
+                                : tmStatus === 'FAILED'
+                                ? detail.textualMappingError || 'Não foi possível concluir o mapeamento textual.'
+                                : 'Aguardando conclusão dos blocos da prova'}
+                            </Typography>
+                          </Box>
+                        </Stack>
+
+                        {activeSummary.status !== 'PROCESSING' &&
+                          activeSummary.status !== 'QUEUED' &&
+                          (tmStatus === 'FAILED' || tmStatus === 'COMPLETED') && (
+                            <Button
+                              size="small"
+                              color={tmStatus === 'FAILED' ? 'error' : 'inherit'}
+                              variant={tmStatus === 'FAILED' ? 'contained' : 'outlined'}
+                              startIcon={<RefreshIcon fontSize="small" />}
+                              disabled={retryingAction !== null}
+                              onClick={() => handleRetryTextualMapping(activeSummary.id)}
+                              sx={{ textTransform: 'none', fontWeight: 700 }}
+                            >
+                              Reprocessar mapeamento
+                            </Button>
+                          )}
+                      </Stack>
+                    </Paper>
+                  );
+                })()}
 
               {detail?.hasAnswerKey && (
                 <Paper
