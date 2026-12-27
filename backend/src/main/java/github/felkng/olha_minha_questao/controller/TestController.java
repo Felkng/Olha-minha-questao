@@ -284,6 +284,13 @@ public class TestController {
         return ResponseEntity.ok(examImportQueueService.retryAnswerKey(jobId, userId));
     }
 
+    @PostMapping("/import-jobs/{jobId}/textual-mapping/retry")
+    public ResponseEntity<github.felkng.olha_minha_questao.dto.parser.ExamImportJobSummaryDTO> retryImportJobTextualMapping(
+            @PathVariable Long jobId,
+            @RequestHeader(value = "X-User-Id", required = false) Long userId) {
+        return ResponseEntity.ok(examImportQueueService.retryTextualMapping(jobId, userId));
+    }
+
     @PostMapping(value = "/parse-exam-pdf", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<github.felkng.olha_minha_questao.dto.parser.ParsedExamResponseDTO> parseExamPdf(
             @RequestParam("file") org.springframework.web.multipart.MultipartFile file,

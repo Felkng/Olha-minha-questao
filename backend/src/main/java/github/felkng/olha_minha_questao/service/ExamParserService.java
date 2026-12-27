@@ -406,6 +406,62 @@ public class ExamParserService {
                 .trim();
     }
 
+    public Map<Integer, List<Integer>> mapTextualReferences(
+            List<ParsedQuestionDTO> questions,
+            List<github.felkng.olha_minha_questao.dto.parser.ParsedTextualReferenceDTO> textualReferences) {
+        if (questions == null || questions.isEmpty() || textualReferences == null || textualReferences.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("questions", questions);
+        payload.put("textualReferences", textualReferences);
+
+        Map<String, Object> response = restClient.post()
+                .uri("/ai/map-textual-references")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(payload)
+                .retrieve()
+                .body(new ParameterizedTypeReference<Map<String, Object>>() {});
+
+        Map<Integer, List<Integer>> result = new LinkedHashMap<>();
+        if (response == null) {
+            return result;
+        }
+        Object rawMappings = response.get("mappings");
+        if (!(rawMappings instanceof List<?> mappingList)) {
+            return result;
+        }
+        int numQuestions = questions.size();
+        int numRefs = textualReferences.size();
+        for (Object itemObj : mappingList) {
+            if (!(itemObj instanceof Map<?, ?> item)) {
+                continue;
+            }
+            Object qIdxObj = item.get("questionIndex");
+            if (!(qIdxObj instanceof Number qNum)) {
+                continue;
+            }
+            int qIdx = qNum.intValue();
+            if (qIdx < 0 || qIdx >= numQuestions) {
+                continue;
+            }
+            List<Integer> refIds = new java.util.ArrayList<>();
+            Object rawRefs = item.get("textualReferenceIndices");
+            if (rawRefs instanceof List<?> rList) {
+                for (Object rObj : rList) {
+                    if (rObj instanceof Number rNum) {
+                        int rIdx = rNum.intValue();
+                        if (rIdx >= 0 && rIdx < numRefs && !refIds.contains(rIdx)) {
+                            refIds.add(rIdx);
+                        }
+                    }
+                }
+            }
+            result.put(qIdx, refIds);
+        }
+        return result;
+    }
+
     private void attachAvailableAreas(MultiValueMap<String, Object> body) {
         if (areaRepository == null) {
             return;

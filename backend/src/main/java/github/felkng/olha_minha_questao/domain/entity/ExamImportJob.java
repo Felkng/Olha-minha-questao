@@ -118,6 +118,13 @@ public class ExamImportJob {
     @Column(name = "answer_key_error", columnDefinition = "TEXT")
     private String answerKeyError;
 
+    @Column(name = "textual_mapping_status", nullable = false, length = 32)
+    @Builder.Default
+    private String textualMappingStatus = "NONE";
+
+    @Column(name = "textual_mapping_error", columnDefinition = "TEXT")
+    private String textualMappingError;
+
     @Column(name = "error_message", columnDefinition = "TEXT")
     private String errorMessage;
 

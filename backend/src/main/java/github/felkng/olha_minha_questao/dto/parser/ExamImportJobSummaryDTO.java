@@ -39,6 +39,9 @@ public class ExamImportJobSummaryDTO {
     private Boolean hasAnswerKey;
     private String answerKeyStatus;
     private String answerKeyError;
+    private String textualMappingStatus;
+    private String textualMappingError;
+    private Integer textualReferenceCount;
     private String errorMessage;
     private String userFriendlyError;
     private Boolean canRetry;

@@ -355,4 +355,66 @@ class ExamImportQueueServiceTest {
             assertEquals(List.of(0), q.getTextualReferenceIndices());
         }
     }
+
+    @Test
+    void dedicatedTextualMappingStageRunsAfterBatchesAndSupportsIsolatedRetry() throws Exception {
+        Path pdfPath = tempDir.resolve("prova_com_texto.pdf");
+        Files.write(pdfPath, "fake-pdf".getBytes());
+
+        ExamImportJob job = ExamImportJob.builder()
+                .id(55L)
+                .userId(9L)
+                .testName("Prova com Textos")
+                .year(2026)
+                .status(ExamImportJobStatus.PROCESSING)
+                .priority(5)
+                .examPdfPath(pdfPath.toString())
+                .examFileName("prova_com_texto.pdf")
+                .answerKeyStatus("NONE")
+                .textualMappingStatus("NONE")
+                .build();
+
+        when(jobRepository.findById(55L)).thenReturn(Optional.of(job));
+        when(jobRepository.save(any(ExamImportJob.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(examParserService.inspectPdf(any(), anyString())).thenReturn(
+                PdfInspectionDTO.builder().totalPages(2).pagesPerBatch(2).build()
+        );
+
+        ParsedExamResponseDTO batchResp = ParsedExamResponseDTO.builder()
+                .extractionEngine("ai")
+                .textualReferences(List.of(
+                        ParsedTextualReferenceDTO.builder().id("ref_1").label("TEXTO I").title("Charge").content("Imagem").build()
+                ))
+                .questions(List.of(
+                        ParsedQuestionDTO.builder().identifier("1").enunciado("Na charge acima...").build(),
+                        ParsedQuestionDTO.builder().identifier("2").enunciado("Quanto é 2+2?").build()
+                ))
+                .build();
+        when(examParserService.parseExamPdfBatch(any(), anyString(), eq(1), eq(2), eq(2))).thenReturn(batchResp);
+
+        // 1a tentativa do agente de mapeamento falha; 2a tentativa mapeia Q0 -> [0], Q1 -> []
+        when(examParserService.mapTextualReferences(any(), any()))
+                .thenThrow(new RuntimeException("503 UNAVAILABLE"))
+                .thenReturn(Map.of(0, List.of(0), 1, List.of()));
+
+        queueService.processSingleJob(55L);
+        assertEquals(ExamImportJobStatus.FAILED, job.getStatus());
+        assertEquals("FAILED", job.getTextualMappingStatus());
+
+        // Retry apenas do mapeamento textual (sem reprocessar blocos da prova!)
+        queueService.retryTextualMapping(55L, 9L);
+        assertEquals(ExamImportJobStatus.QUEUED, job.getStatus());
+        assertEquals("PENDING", job.getTextualMappingStatus());
+
+        job.setStatus(ExamImportJobStatus.PROCESSING);
+        queueService.processSingleJob(55L);
+
+        assertEquals(ExamImportJobStatus.READY_FOR_REVIEW, job.getStatus());
+        assertEquals("COMPLETED", job.getTextualMappingStatus());
+        var detail = queueService.getJobDetail(55L, 9L);
+        assertEquals(0, detail.getPartialResult().getQuestions().get(0).getTextualReferenceIndex());
+        assertNull(detail.getPartialResult().getQuestions().get(1).getTextualReferenceIndex());
+        verify(examParserService, times(1)).parseExamPdfBatch(any(), anyString(), eq(1), eq(2), eq(2));
+        verify(examParserService, times(2)).mapTextualReferences(any(), any());
+    }
 }

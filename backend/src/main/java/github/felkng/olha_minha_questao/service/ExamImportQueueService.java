@@ -129,6 +129,9 @@ public class ExamImportQueueService {
             if ("PROCESSING".equals(job.getAnswerKeyStatus())) {
                 job.setAnswerKeyStatus("PENDING");
             }
+            if ("PROCESSING".equals(job.getTextualMappingStatus())) {
+                job.setTextualMappingStatus("PENDING");
+            }
             job.setStatus(ExamImportJobStatus.QUEUED);
             jobRepository.save(job);
         }
@@ -316,23 +319,35 @@ public class ExamImportQueueService {
             job.setProgressPercent(0);
             job.setAnswerKeyStatus(hasAnswerKey ? "PENDING" : "NONE");
             job.setAnswerKeyError(null);
+            job.setTextualMappingStatus("NONE");
+            job.setTextualMappingError(null);
         } else {
             List<BatchExecutionRecord> batches = readBatchesQuietly(job.getBatchesJson());
             if (!batches.isEmpty()) {
+                boolean hadFailedBatches = false;
                 for (BatchExecutionRecord b : batches) {
                     if (!BATCH_COMPLETED.equals(b.getStatus())) {
                         b.setStatus(BATCH_PENDING);
                         b.setErrorMessage(null);
                         b.setUserFriendlyError(null);
+                        hadFailedBatches = true;
                     }
                 }
                 job.setBatchesJson(writeJsonQuietly(batches));
                 long doneCount = batches.stream().filter(b -> BATCH_COMPLETED.equals(b.getStatus())).count();
                 job.setCompletedBatches((int) doneCount);
                 job.setProgressPercent(computeProgressPercent(batches, hasAnswerKey, job.getAnswerKeyStatus()));
+                if (hadFailedBatches && !"NONE".equals(job.getTextualMappingStatus())) {
+                    job.setTextualMappingStatus("PENDING");
+                    job.setTextualMappingError(null);
+                }
             } else {
                 job.setCompletedBatches(0);
                 job.setProgressPercent(0);
+            }
+            if ("FAILED".equals(job.getTextualMappingStatus())) {
+                job.setTextualMappingStatus("PENDING");
+                job.setTextualMappingError(null);
             }
             if (hasAnswerKey && !"COMPLETED".equals(job.getAnswerKeyStatus())) {
                 job.setAnswerKeyStatus("PENDING");
@@ -379,6 +394,8 @@ public class ExamImportQueueService {
         long doneCount = batches.stream().filter(b -> BATCH_COMPLETED.equals(b.getStatus())).count();
         job.setCompletedBatches((int) doneCount);
         job.setProgressPercent(computeProgressPercent(batches, hasAnswerKeyFile(job), job.getAnswerKeyStatus()));
+        job.setTextualMappingStatus("PENDING");
+        job.setTextualMappingError(null);
         job.setErrorMessage(null);
         job.setUserFriendlyError(null);
         job.setStatus(ExamImportJobStatus.QUEUED);
@@ -402,6 +419,25 @@ public class ExamImportQueueService {
         job.setAnswerKeyStatus("PENDING");
         job.setAnswerKeyError(null);
         job.setAnswerKeyJson(null);
+        job.setErrorMessage(null);
+        job.setUserFriendlyError(null);
+        job.setStatus(ExamImportJobStatus.QUEUED);
+        ExamImportJob saved = jobRepository.save(job);
+        triggerDispatch();
+        return toSummaryDTO(saved);
+    }
+
+    public ExamImportJobSummaryDTO retryTextualMapping(Long jobId, Long userId) {
+        ExamImportJob job = jobRepository.findById(jobId)
+                .orElseThrow(() -> new ResourceNotFoundException("Job de importação não encontrado: " + jobId));
+        validateOwnership(job, userId);
+
+        if (job.getStatus() == ExamImportJobStatus.PROCESSING || job.getStatus() == ExamImportJobStatus.QUEUED) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Este processamento já está em andamento.");
+        }
+
+        job.setTextualMappingStatus("PENDING");
+        job.setTextualMappingError(null);
         job.setErrorMessage(null);
         job.setUserFriendlyError(null);
         job.setStatus(ExamImportJobStatus.QUEUED);
@@ -592,11 +628,42 @@ public class ExamImportQueueService {
             long failedCount = batches.stream().filter(b -> BATCH_FAILED.equals(b.getStatus())).count();
             finalJob.setCompletedBatches((int) completedCount);
 
-            // Process answer key independently if attached and not yet completed
+            // Stage 2: Dedicated Textual Mapping Agent (runs after all exam batches finish and before answer key)
+            boolean hasTextualRefs = finalExam.getTextualReferences() != null && !finalExam.getTextualReferences().isEmpty();
+            boolean hasQuestions = finalExam.getQuestions() != null && !finalExam.getQuestions().isEmpty();
+            if (!hasTextualRefs || !hasQuestions) {
+                finalJob.setTextualMappingStatus("NONE");
+                finalJob.setTextualMappingError(null);
+            } else if (failedCount == 0 && !"COMPLETED".equals(finalJob.getTextualMappingStatus())) {
+                finalJob.setTextualMappingStatus("PROCESSING");
+                finalJob.setTextualMappingError(null);
+                finalJob.setProgressPercent(Math.max(finalJob.getProgressPercent() != null ? finalJob.getProgressPercent() : 80, 82));
+                jobRepository.save(finalJob);
+                try {
+                    Map<Integer, List<Integer>> aiMappings = examParserService.mapTextualReferences(
+                            finalExam.getQuestions(), finalExam.getTextualReferences()
+                    );
+                    applyAiTextualMappings(finalExam.getQuestions(), finalExam.getTextualReferences().size(), aiMappings);
+                    finalJob.setPartialResultJson(writeJsonQuietly(finalExam));
+                    finalJob.setTextualMappingStatus("COMPLETED");
+                    finalJob.setTextualMappingError(null);
+                    jobRepository.save(finalJob);
+                    log.info("Mapeamento textual do job {} concluido ({} questoes mapeadas pelo agente).", jobId, aiMappings.size());
+                } catch (Exception mapEx) {
+                    log.error("Falha no mapeamento textual do job {}: {}", jobId, extractRootMessage(mapEx), mapEx);
+                    finalJob.setTextualMappingStatus("FAILED");
+                    finalJob.setTextualMappingError(classifyUserFriendlyError(mapEx, null, null));
+                    jobRepository.save(finalJob);
+                }
+            } else if (failedCount > 0 && !"COMPLETED".equals(finalJob.getTextualMappingStatus())) {
+                finalJob.setTextualMappingStatus("PENDING");
+            }
+
+            // Stage 3: Process answer key independently if attached and not yet completed
             if (hasAnswerKey && !"COMPLETED".equals(finalJob.getAnswerKeyStatus())) {
                 finalJob.setAnswerKeyStatus("PROCESSING");
                 finalJob.setAnswerKeyError(null);
-                finalJob.setProgressPercent(Math.max(finalJob.getProgressPercent() != null ? finalJob.getProgressPercent() : 85, 88));
+                finalJob.setProgressPercent(Math.max(finalJob.getProgressPercent() != null ? finalJob.getProgressPercent() : 85, 90));
                 jobRepository.save(finalJob);
                 try {
                     byte[] akBytes = Files.readAllBytes(Paths.get(finalJob.getAnswerKeyPdfPath()));
@@ -642,9 +709,10 @@ public class ExamImportQueueService {
                 }
             }
 
+            boolean textualMappingFailed = "FAILED".equals(finalJob.getTextualMappingStatus());
             boolean answerKeyFailed = hasAnswerKey && "FAILED".equals(finalJob.getAnswerKeyStatus());
 
-            if (failedCount == 0 && !answerKeyFailed) {
+            if (failedCount == 0 && !textualMappingFailed && !answerKeyFailed) {
                 finalJob.setStatus(ExamImportJobStatus.READY_FOR_REVIEW);
                 finalJob.setProgressPercent(100);
                 finalJob.setErrorMessage(null);
@@ -654,25 +722,28 @@ public class ExamImportQueueService {
             } else {
                 finalJob.setStatus(ExamImportJobStatus.FAILED);
                 finalJob.setProgressPercent(computeProgressPercent(batches, hasAnswerKey, finalJob.getAnswerKeyStatus()));
-                String summaryFriendly;
-                if (failedCount > 0 && answerKeyFailed) {
-                    summaryFriendly = failedCount + " de " + totalBatchCount
-                            + " bloco(s) de páginas e o gabarito não puderam ser processados. Você pode reprocessar apenas o que falhou.";
-                } else if (failedCount > 0) {
-                    summaryFriendly = failedCount + " de " + totalBatchCount
-                            + " bloco(s) de páginas não puderam ser processados. Você pode reprocessar apenas os blocos com falha sem perder as questões já extraídas.";
-                } else {
-                    summaryFriendly = "Todas as questões da prova foram extraídas, mas não foi possível ler o gabarito. Você pode reprocessar apenas o gabarito.";
+                List<String> failedParts = new ArrayList<>();
+                if (failedCount > 0) {
+                    failedParts.add(failedCount + " de " + totalBatchCount + " bloco(s) de páginas");
                 }
+                if (textualMappingFailed) {
+                    failedParts.add("o mapeamento textual");
+                }
+                if (answerKeyFailed) {
+                    failedParts.add("o gabarito");
+                }
+                String summaryFriendly = "Não foi possível concluir " + String.join(" e ", failedParts)
+                        + ". Você pode reprocessar apenas o que falhou sem perder as questões já extraídas.";
                 finalJob.setUserFriendlyError(summaryFriendly);
                 String firstRawErr = batches.stream()
                         .filter(b -> BATCH_FAILED.equals(b.getStatus()) && b.getErrorMessage() != null)
                         .map(BatchExecutionRecord::getErrorMessage)
                         .findFirst()
-                        .orElse(finalJob.getAnswerKeyError());
+                        .orElse(textualMappingFailed ? finalJob.getTextualMappingError() : finalJob.getAnswerKeyError());
                 finalJob.setErrorMessage(firstRawErr != null ? firstRawErr : summaryFriendly);
                 jobRepository.save(finalJob);
-                log.warn("Job {} finalizado com falhas parciais: {}/{} blocos falharam, gabaritoFalhou={}", jobId, failedCount, totalBatchCount, answerKeyFailed);
+                log.warn("Job {} finalizado com falhas parciais: {}/{} blocos falharam, mapeamentoFalhou={}, gabaritoFalhou={}",
+                        jobId, failedCount, totalBatchCount, textualMappingFailed, answerKeyFailed);
             }
 
         } catch (Exception e) {
@@ -689,6 +760,28 @@ public class ExamImportQueueService {
         } finally {
             batchPool.shutdownNow();
             cancellationFlags.remove(jobId);
+        }
+    }
+
+    private void applyAiTextualMappings(
+            List<ParsedQuestionDTO> questions,
+            int refCount,
+            Map<Integer, List<Integer>> aiMappings
+    ) {
+        if (questions == null || aiMappings == null || aiMappings.isEmpty()) {
+            return;
+        }
+        for (int qIdx = 0; qIdx < questions.size(); qIdx++) {
+            ParsedQuestionDTO q = questions.get(qIdx);
+            List<Integer> mapped = aiMappings.getOrDefault(qIdx, List.of());
+            List<Integer> valid = new ArrayList<>();
+            for (Integer rIdx : mapped) {
+                if (rIdx != null && rIdx >= 0 && rIdx < refCount && !valid.contains(rIdx)) {
+                    valid.add(rIdx);
+                }
+            }
+            q.setTextualReferenceIndices(valid);
+            q.setTextualReferenceIndex(valid.isEmpty() ? null : valid.get(0));
         }
     }
 
@@ -1392,6 +1485,7 @@ public class ExamImportQueueService {
         ParsedExamResponseDTO partial = readJsonQuietly(job.getPartialResultJson(), ParsedExamResponseDTO.class);
         List<BatchExecutionRecord> batches = readBatchesQuietly(job.getBatchesJson());
         int qCount = (partial != null && partial.getQuestions() != null) ? partial.getQuestions().size() : 0;
+        int refCount = (partial != null && partial.getTextualReferences() != null) ? partial.getTextualReferences().size() : 0;
         int failedCount = (int) batches.stream().filter(b -> BATCH_FAILED.equals(b.getStatus())).count();
         boolean hasAk = job.getAnswerKeyPdfPath() != null && !job.getAnswerKeyPdfPath().isBlank();
         return ExamImportJobSummaryDTO.builder()
@@ -1419,6 +1513,9 @@ public class ExamImportQueueService {
                 .hasAnswerKey(hasAk)
                 .answerKeyStatus(job.getAnswerKeyStatus() != null ? job.getAnswerKeyStatus() : (hasAk ? "PENDING" : "NONE"))
                 .answerKeyError(job.getAnswerKeyError())
+                .textualMappingStatus(job.getTextualMappingStatus() != null ? job.getTextualMappingStatus() : "NONE")
+                .textualMappingError(job.getTextualMappingError())
+                .textualReferenceCount(refCount)
                 .errorMessage(job.getErrorMessage())
                 .userFriendlyError(job.getUserFriendlyError())
                 .canRetry(isExamFileAvailable(job))
@@ -1433,6 +1530,7 @@ public class ExamImportQueueService {
         ParsedAnswerKeyResponseDTO ak = readJsonQuietly(job.getAnswerKeyJson(), ParsedAnswerKeyResponseDTO.class);
         List<BatchExecutionRecord> batches = readBatchesQuietly(job.getBatchesJson());
         int qCount = (partial != null && partial.getQuestions() != null) ? partial.getQuestions().size() : 0;
+        int refCount = (partial != null && partial.getTextualReferences() != null) ? partial.getTextualReferences().size() : 0;
         int failedCount = (int) batches.stream().filter(b -> BATCH_FAILED.equals(b.getStatus())).count();
         boolean hasAk = job.getAnswerKeyPdfPath() != null && !job.getAnswerKeyPdfPath().isBlank();
         return ExamImportJobDetailDTO.builder()
@@ -1460,6 +1558,9 @@ public class ExamImportQueueService {
                 .hasAnswerKey(hasAk)
                 .answerKeyStatus(job.getAnswerKeyStatus() != null ? job.getAnswerKeyStatus() : (hasAk ? "PENDING" : "NONE"))
                 .answerKeyError(job.getAnswerKeyError())
+                .textualMappingStatus(job.getTextualMappingStatus() != null ? job.getTextualMappingStatus() : "NONE")
+                .textualMappingError(job.getTextualMappingError())
+                .textualReferenceCount(refCount)
                 .errorMessage(job.getErrorMessage())
                 .userFriendlyError(job.getUserFriendlyError())
                 .canRetry(isExamFileAvailable(job))
