@@ -28,10 +28,20 @@ class VisualRegion(BaseModel):
 
 class AIAlternative(BaseModel):
     identifier: str = Field(
-        description="Letra da alternativa em maiusculo: A, B, C, D ou E."
+        description="Letra ou rotulo da alternativa em maiusculo (ex: A, B, C, D, E)."
     )
     text: str = Field(
-        description="Texto completo da alternativa, sem cabecalhos, rodapes ou marcas d'agua."
+        description=(
+            "Texto completo da alternativa em Markdown (incluindo equacoes LaTeX $...$ quando houver), "
+            "sem cabecalhos, rodapes, marcas d'agua ou imagens base64."
+        )
+    )
+    visual_regions: List[VisualRegion] = Field(
+        default_factory=list,
+        description=(
+            "Coordenadas de figuras, graficos, grafos ou diagramas que pertencem especificamente a esta alternativa "
+            "(NUNCA use para equacoes ou texto)."
+        ),
     )
 
 
@@ -43,22 +53,34 @@ class AIQuestion(BaseModel):
         default="OBJECTIVE",
         description="Tipo da questao: 'OBJECTIVE' para multipla escolha/Certo-Errado ou 'DISCURSIVE' para prova discursiva, redacao ou estudo de caso.",
     )
+    area: Optional[str] = Field(
+        default=None,
+        description=(
+            "Area do conhecimento ou disciplina principal da questao SEMPRE em MAIUSCULAS (UPPERCASE). "
+            "Quando uma lista de areas cadastradas for fornecida, priorize reutilizar exatamente um nome dessa lista "
+            "(ex: 'LINGUA PORTUGUESA', 'MATEMATICA', 'TECNOLOGIA DA INFORMACAO', 'DIREITO CONSTITUCIONAL')."
+        ),
+    )
     section: Optional[str] = Field(
         default=None,
         description=(
-            "Secao ou disciplina da questao em maiusculo quando identificavel "
+            "Secao ou disciplina da questao em maiusculo conforme aparece na prova "
             "(ex: 'LINGUA PORTUGUESA', 'LINGUA INGLESA', 'CONHECIMENTOS ESPECIFICOS', 'PROVA DISCURSIVA')."
         ),
     )
     enunciado: str = Field(
         description=(
-            "Enunciado completo em Markdown/HTML leve (**negrito**, *italico*, <u>sublinhado</u>, "
-            "<sup>/<sub>, blocos ```lang```, tabelas Markdown e [[IMG_N]] onde houver figura)."
+            "Enunciado completo em Markdown (**negrito**, *italico*, <u>sublinhado</u>, "
+            "<sup>/<sub>, blocos ```lang```, tabelas Markdown e equacoes LaTeX $...$ / $$...$$). "
+            "NUNCA inclua imagens base64 (data:image/...)."
         )
     )
     alternatives: List[AIAlternative] = Field(
         default_factory=list,
-        description="Lista ordenada das alternativas encontradas nesta pagina/lote (vazia para questoes DISCURSIVE).",
+        description=(
+            "Lista completa e ordenada de TODAS as alternativas da questao encontradas neste lote "
+            "(vazia apenas para questoes DISCURSIVE)."
+        ),
     )
     textual_reference_id: Optional[str] = Field(
         default=None,
@@ -67,13 +89,24 @@ class AIQuestion(BaseModel):
     textual_reference_ids: List[str] = Field(
         default_factory=list,
         description=(
-            "Lista de TODOS os IDs de textos de apoio/motivadores associados a esta questao "
+            "Lista de TODOS os IDs locais de textos de apoio/motivadores associados a esta questao "
             "(ex: ['ref_3', 'ref_4', 'ref_5'] para uma redacao ou questao discursiva que usa Texto I, II e III)."
+        ),
+    )
+    textual_reference_labels: List[str] = Field(
+        default_factory=list,
+        description=(
+            "Rotulos dos textos de apoio citados por esta questao (ex: ['TEXTO I'], ['TEXTO I', 'TEXTO II'], "
+            "['TEXTO BASE']). Preencha SEMPRE que a questao referenciar um texto de apoio, mesmo que esse texto "
+            "esteja em paginas anteriores fora deste bloco."
         ),
     )
     visual_regions: List[VisualRegion] = Field(
         default_factory=list,
-        description="Figuras, grafos, diagramas ou tabelas visuais pertencentes a esta questao.",
+        description=(
+            "Coordenadas de figuras, grafos, diagramas, graficos ou ilustracoes pertencentes a esta questao. "
+            "NUNCA inclua equacoes matematicas ou tabelas simples aqui."
+        ),
     )
     continues_from_previous: bool = Field(
         default=False,
@@ -88,6 +121,13 @@ class AITextualReference(BaseModel):
     id: str = Field(
         description="Identificador unico do texto de apoio neste lote (ex: 'ref_1', 'ref_2')."
     )
+    label: Optional[str] = Field(
+        default=None,
+        description=(
+            "Rotulo identificador do texto de apoio conforme aparece na prova "
+            "(ex: 'TEXTO I', 'TEXTO II', 'TEXTO 1', 'TEXTO BASE')."
+        ),
+    )
     title: Optional[str] = Field(default=None, description="Titulo do texto de apoio.")
     subtitle: Optional[str] = Field(default=None, description="Subtitulo do texto, se houver.")
     content: Optional[str] = Field(
@@ -98,6 +138,29 @@ class AITextualReference(BaseModel):
     source: Optional[str] = Field(default=None, description="Fonte/obra citada, se houver.")
     reference: Optional[str] = Field(default=None, description="URL ou referencia bibliografica.")
     caption: Optional[str] = Field(default=None, description="Legenda associada, se houver.")
+    question_range_start: Optional[int] = Field(
+        default=None,
+        description="Numero inicial da faixa de questoes quando o texto indicar explicitamente (ex: 'Texto para as questoes 1 a 10' -> 1).",
+    )
+    question_range_end: Optional[int] = Field(
+        default=None,
+        description="Numero final da faixa de questoes quando o texto indicar explicitamente (ex: 'Texto para as questoes 1 a 10' -> 10).",
+    )
+    referenced_question_ids: List[str] = Field(
+        default_factory=list,
+        description="Lista explicita de numeros de questoes quando o texto citar questoes nao contiguas (ex: ['1', '3', '5']).",
+    )
+    page_number: Optional[int] = Field(
+        default=None,
+        description="Numero absoluto da pagina no PDF (1-indexado) onde este texto de apoio aparece.",
+    )
+    text_box_2d: Optional[List[int]] = Field(
+        default=None,
+        description=(
+            "Coordenadas normalizadas [ymin, xmin, ymax, xmax] (0 a 1000) cobrindo a regiao do texto de apoio "
+            "na pagina quando o corpo do texto for extraido localmente do PDF."
+        ),
+    )
     visual_regions: List[VisualRegion] = Field(
         default_factory=list,
         description="Imagens, tirinhas, charges, fotos ou graficos que compoem este texto de apoio/motivador.",

@@ -17,6 +17,31 @@ def _normalize_question_id(raw_id: Optional[str]) -> str:
     return s
 
 
+_BASE64_MD_IMG_RE = re.compile(r"!\[[^\]]*\]\(\s*data:image/[^)]+\)", re.I)
+_BASE64_HTML_IMG_RE = re.compile(r"<img[^>]+src=['\"]?data:image/[^'\"\s>]+['\"]?[^>]*>", re.I)
+_BASE64_RAW_DATA_URI_RE = re.compile(r"data:image/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/=\s]+", re.I)
+
+
+def _strip_llm_base64_images(text: Optional[str]) -> str:
+    """Defensive sanitizer: removes any base64 image data mistakenly emitted by an LLM."""
+    if not text:
+        return ""
+    cleaned = _BASE64_MD_IMG_RE.sub("", text)
+    cleaned = _BASE64_HTML_IMG_RE.sub("", cleaned)
+    cleaned = _BASE64_RAW_DATA_URI_RE.sub("", cleaned)
+    cleaned = re.sub(r"\n{3,}", "\n\n", cleaned)
+    return cleaned.strip()
+
+
+def _normalize_area_name(raw_area: Optional[str]) -> Optional[str]:
+    if not raw_area:
+        return None
+    cleaned = re.sub(r"\s+", " ", str(raw_area)).strip().upper()
+    if not cleaned:
+        return None
+    return cleaned[:100]
+
+
 def _normalize_alt_id(raw_id: Optional[str]) -> str:
     if not raw_id:
         return ""
@@ -72,6 +97,9 @@ def _merge_question_continuation(target: Dict[str, Any], cont: Dict[str, Any]) -
     if not target.get("section") and cont.get("section"):
         target["section"] = cont["section"]
 
+    if not target.get("areaName") and cont.get("areaName"):
+        target["areaName"] = cont["areaName"]
+
 
 def stitch_exam_batches(batches: List[ExamBatchExtraction]) -> Dict[str, Any]:
     """
@@ -94,12 +122,13 @@ def stitch_exam_batches(batches: List[ExamBatchExtraction]) -> Dict[str, Any]:
             local_id = (ref.id or "").strip()
             if ref.continues_from_previous and textual_references:
                 prev_ref = textual_references[-1]
-                if ref.content and ref.content.strip():
+                clean_ref_content = _strip_llm_base64_images(ref.content)
+                if clean_ref_content:
                     prev_content = (prev_ref.get("content") or "").strip()
                     prev_ref["content"] = (
-                        f"{prev_content}\n\n{ref.content.strip()}"
+                        f"{prev_content}\n\n{clean_ref_content}"
                         if prev_content
-                        else ref.content.strip()
+                        else clean_ref_content
                     )
                 for field in ("author", "source", "reference", "caption", "subtitle"):
                     val = getattr(ref, field, None)
@@ -112,16 +141,33 @@ def stitch_exam_batches(batches: List[ExamBatchExtraction]) -> Dict[str, Any]:
                 global_idx = len(textual_references) - 1
             else:
                 global_idx = len(textual_references)
+                clean_ref_content = _strip_llm_base64_images(ref.content)
+                clean_label = (
+                    re.sub(r"\s+", " ", str(getattr(ref, "label", None) or "")).strip().upper()
+                    or None
+                )
+                ref_q_ids = [
+                    _normalize_question_id(qid)
+                    for qid in (getattr(ref, "referenced_question_ids", None) or [])
+                    if _normalize_question_id(qid)
+                ]
                 textual_references.append({
                     "id": f"ref_{global_idx + 1}",
+                    "label": clean_label,
                     "title": ref.title.strip() if ref.title else None,
                     "subtitle": ref.subtitle.strip() if ref.subtitle else None,
-                    "content": ref.content.strip() if ref.content else None,
+                    "content": clean_ref_content or None,
                     "author": ref.author.strip() if ref.author else None,
                     "source": ref.source.strip() if ref.source else None,
                     "reference": ref.reference.strip() if ref.reference else None,
                     "caption": ref.caption.strip() if ref.caption else None,
+                    "questionRangeStart": getattr(ref, "question_range_start", None),
+                    "questionRangeEnd": getattr(ref, "question_range_end", None),
+                    "referencedQuestionIds": ref_q_ids,
+                    "continuesFromPrevious": bool(ref.continues_from_previous),
                     "mediaUrl": None,
+                    "_page_number": getattr(ref, "page_number", None),
+                    "_text_box_2d": getattr(ref, "text_box_2d", None),
                     "_visual_regions": [vr.model_dump() for vr in (ref.visual_regions or [])],
                 })
 
@@ -133,15 +179,20 @@ def stitch_exam_batches(batches: List[ExamBatchExtraction]) -> Dict[str, Any]:
         for q in batch.questions:
             qid = _normalize_question_id(q.identifier)
             section = q.section.strip().upper() if q.section and q.section.strip() else None
+            area_name = _normalize_area_name(getattr(q, "area", None)) or _normalize_area_name(section)
 
-            alternatives: List[Dict[str, str]] = []
+            alternatives: List[Dict[str, Any]] = []
             seen_alts = set()
             for alt in q.alternatives:
                 aid = _normalize_alt_id(alt.identifier)
-                atext = (alt.text or "").strip()
+                atext = _strip_llm_base64_images(alt.text)
+                alt_vrs = [vr.model_dump() for vr in (getattr(alt, "visual_regions", None) or [])]
                 if aid and aid not in seen_alts:
                     seen_alts.add(aid)
-                    alternatives.append({"identifier": aid, "text": atext})
+                    alt_dict: Dict[str, Any] = {"identifier": aid, "text": atext, "images": []}
+                    if alt_vrs:
+                        alt_dict["_visual_regions"] = alt_vrs
+                    alternatives.append(alt_dict)
 
             raw_qtype = (q.question_type or "OBJECTIVE").strip().upper()
             qtype = "DISCURSIVE" if raw_qtype == "DISCURSIVE" else "OBJECTIVE"
@@ -167,13 +218,22 @@ def stitch_exam_batches(batches: List[ExamBatchExtraction]) -> Dict[str, Any]:
 
             ref_idx: Optional[int] = ref_indices[0] if ref_indices else None
 
+            ref_labels = [
+                re.sub(r"\s+", " ", str(lbl)).strip().upper()
+                for lbl in (getattr(q, "textual_reference_labels", None) or [])
+                if lbl and str(lbl).strip()
+            ]
+            ref_labels = list(dict.fromkeys(ref_labels))
+
             q_dict: Dict[str, Any] = {
                 "identifier": qid,
                 "questionType": qtype,
-                "enunciado": (q.enunciado or "").strip(),
+                "enunciado": _strip_llm_base64_images(q.enunciado),
                 "section": section,
+                "areaName": area_name,
                 "textualReferenceIndex": ref_idx,
                 "textualReferenceIndices": ref_indices,
+                "textualReferenceLabels": ref_labels,
                 "alternatives": alternatives,
                 "images": [],
                 "continuesFromPrevious": bool(q.continues_from_previous),

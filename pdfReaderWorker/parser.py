@@ -1581,46 +1581,40 @@ def parse_exam_pdf_batch(
     start_page: int,
     end_page: int,
     total_pages: Optional[int] = None,
+    available_areas: Optional[List[str]] = None,
 ) -> Dict[str, Any]:
     """
-    Extracts a page range [start_page, end_page] using the AI pipeline with fallback
-    metadata. If AI is disabled, falls back to legacy extraction on the full PDF only
-    for the first batch (start_page == 1) to avoid duplicating legacy output.
+    Extracts a page range [start_page, end_page] using the AI pipeline.
+    When AI mode is active, errors are propagated instead of silently falling back
+    to the legacy parser, so the orchestrator can isolate and retry only the failed
+    batch without mixing corrupted legacy output into AI-extracted exams.
     """
     cfg = get_ai_config()
-    fallback_reason: Optional[str] = None
     if should_use_ai(cfg):
-        try:
-            result = parse_exam_pdf_page_range_ai(
-                pdf_bytes,
-                start_page=start_page,
-                end_page=end_page,
-                total_pages=total_pages,
-                config=cfg,
-            )
-            result.setdefault("extractionEngine", "ai")
-            result.setdefault("extractionModel", cfg.model)
-            result.setdefault("fallbackReason", None)
-            return result
-        except Exception as exc:
-            if cfg.extraction_mode == "ai":
-                raise
-            fallback_reason = _summarize_fallback_reason(exc)
-            logger.warning(
-                "Falha no bloco %d-%d via IA (%s); sinalizando fallback legado.",
-                start_page,
-                end_page,
-                exc,
-            )
+        result = parse_exam_pdf_page_range_ai(
+            pdf_bytes,
+            start_page=start_page,
+            end_page=end_page,
+            total_pages=total_pages,
+            config=cfg,
+            available_areas=available_areas,
+        )
+        result.setdefault("extractionEngine", "ai")
+        result.setdefault("extractionModel", cfg.model)
+        result.setdefault("fallbackReason", None)
+        return result
 
     legacy_res = parse_exam_pdf_legacy(pdf_bytes, page_range=(start_page, end_page))
     legacy_res["extractionEngine"] = "legacy"
     legacy_res["extractionModel"] = None
-    legacy_res["fallbackReason"] = fallback_reason
+    legacy_res["fallbackReason"] = None
     return legacy_res
 
 
-def parse_exam_pdf(pdf_bytes: bytes) -> Dict[str, Any]:
+def parse_exam_pdf(
+    pdf_bytes: bytes,
+    available_areas: Optional[List[str]] = None,
+) -> Dict[str, Any]:
     """
     Routes exam PDF extraction between the multimodal AI pipeline (Gemini) and the
     legacy heuristic/OCR parser, with automatic fallback in 'auto' mode.
@@ -1629,7 +1623,9 @@ def parse_exam_pdf(pdf_bytes: bytes) -> Dict[str, Any]:
     fallback_reason: Optional[str] = None
     if should_use_ai(cfg):
         try:
-            result = parse_exam_pdf_ai(pdf_bytes, config=cfg)
+            result = parse_exam_pdf_ai(
+                pdf_bytes, config=cfg, available_areas=available_areas
+            )
             if result.get("questions") or cfg.extraction_mode == "ai":
                 result.setdefault("extractionEngine", "ai")
                 result.setdefault("extractionModel", cfg.model)

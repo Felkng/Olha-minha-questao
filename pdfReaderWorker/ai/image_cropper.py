@@ -129,8 +129,9 @@ def materialize_question_images(
 ) -> None:
     """
     Renders only the pages needed for visual regions at high resolution, crops each
-    bounding box into a base64 PNG data URL, populates question['images'], and replaces
-    any [[IMG_N]] placeholder in question['enunciado'] with inline Markdown images.
+    bounding box into a base64 PNG data URL, populates question['images'] (and
+    alternative['images'] when present), and cleans up any [[IMG_N]] placeholder
+    without injecting base64 strings into question['enunciado'] or alternative['text'].
     """
     needed_pages = set()
     for q in questions:
@@ -138,6 +139,11 @@ def materialize_question_images(
             p_num = vr.get("page_number")
             if isinstance(p_num, int) and p_num >= 1:
                 needed_pages.add(p_num)
+        for alt in q.get("alternatives", []):
+            for vr in alt.get("_visual_regions", []):
+                p_num = vr.get("page_number")
+                if isinstance(p_num, int) and p_num >= 1:
+                    needed_pages.add(p_num)
 
     page_cache: Dict[int, Image.Image] = {}
     if needed_pages:
@@ -162,8 +168,6 @@ def materialize_question_images(
         for vr in visual_regions:
             p_num = vr.get("page_number")
             box_2d = vr.get("box_2d")
-            placeholder_id = (vr.get("placeholder_id") or "").strip()
-            caption = (vr.get("caption") or "").strip() or "Figura"
 
             page_img = page_cache.get(p_num)
             if page_img is None:
@@ -177,15 +181,30 @@ def materialize_question_images(
             if data_url not in images:
                 images.append(data_url)
 
-            if placeholder_id:
-                token = f"[[{placeholder_id}]]"
-                if token in enunciado:
-                    enunciado = enunciado.replace(token, f"\n\n![{caption}]({data_url})\n\n", 1)
-
-        # Clean up any leftover unreplaced placeholders
+        # Clean up any leftover placeholders without injecting base64 into enunciado
         enunciado = re.sub(r"\[\[IMG_\d+\]\]", "", enunciado)
         enunciado = re.sub(r"\n{3,}", "\n\n", enunciado).strip()
         q["enunciado"] = enunciado
+
+        for alt in q.get("alternatives", []):
+            alt_vrs = alt.pop("_visual_regions", [])
+            alt_images = alt.setdefault("images", [])
+            alt_text = alt.get("text") or ""
+
+            for vr in alt_vrs:
+                p_num = vr.get("page_number")
+                box_2d = vr.get("box_2d")
+                page_img = page_cache.get(p_num)
+                if page_img is None:
+                    logger.warning("Alternative visual region references out-of-range page %s", p_num)
+                    continue
+                data_url = crop_visual_region_from_image(page_img, box_2d)
+                if data_url and data_url not in alt_images:
+                    alt_images.append(data_url)
+
+            alt_text = re.sub(r"\[\[IMG_\d+\]\]", "", alt_text)
+            alt_text = re.sub(r"\n{3,}", "\n\n", alt_text).strip()
+            alt["text"] = alt_text
 
 
 def materialize_reference_images(
@@ -256,3 +275,114 @@ def materialize_reference_images(
         ref["content"] = content or None
         if first_url and not ref.get("mediaUrl"):
             ref["mediaUrl"] = first_url
+
+
+def _clean_extracted_pdf_text(raw_text: str) -> str:
+    if not raw_text:
+        return ""
+    # Join hyphenated line breaks typical of Portuguese exam columns
+    text = re.sub(r"([a-zA-ZÀ-ÿ])-\n([a-zA-ZÀ-ÿ])", r"\1\2", raw_text)
+    lines = [line.rstrip() for line in text.splitlines()]
+    paragraphs: List[str] = []
+    buf: List[str] = []
+    for line in lines:
+        stripped = line.strip()
+        if not stripped:
+            if buf:
+                paragraphs.append(" ".join(buf))
+                buf = []
+        else:
+            buf.append(stripped)
+    if buf:
+        paragraphs.append(" ".join(buf))
+    return "\n\n".join(paragraphs).strip()
+
+
+def hydrate_reference_text_from_pdf(
+    textual_references: List[Dict[str, Any]],
+    pdf_bytes: bytes,
+) -> None:
+    """
+    Hydrates textual references whose content was intentionally omitted during
+    anti-recitation recovery by extracting the exact text locally from the PDF
+    using pdfplumber on the normalized [ymin, xmin, ymax, xmax] text_box_2d region.
+    Falls back to queueing a visual_region crop if the PDF page is scanned (no text layer).
+    """
+    candidates = [
+        ref for ref in textual_references
+        if not (ref.get("content") or "").strip()
+        and isinstance(ref.get("_page_number"), int)
+        and ref.get("_page_number", 0) >= 1
+    ]
+    if not candidates:
+        for ref in textual_references:
+            ref.pop("_text_box_2d", None)
+            ref.pop("_page_number", None)
+        return
+
+    try:
+        import pdfplumber
+    except ImportError:
+        logger.warning("pdfplumber nao disponivel para hidratacao local de texto de apoio.")
+        for ref in textual_references:
+            ref.pop("_text_box_2d", None)
+            ref.pop("_page_number", None)
+        return
+
+    try:
+        with pdfplumber.open(io.BytesIO(pdf_bytes)) as pdf:
+            total_pages = len(pdf.pages)
+            for ref in textual_references:
+                p_num = ref.pop("_page_number", None)
+                box_2d = ref.pop("_text_box_2d", None)
+                if (ref.get("content") or "").strip():
+                    continue
+                if not isinstance(p_num, int) or not (1 <= p_num <= total_pages):
+                    continue
+
+                page = pdf.pages[p_num - 1]
+                extracted = ""
+                valid_box = isinstance(box_2d, list) and len(box_2d) == 4
+                if valid_box:
+                    try:
+                        ymin, xmin, ymax, xmax = [max(0, min(1000, int(v))) for v in box_2d]
+                        if ymax > ymin and xmax > xmin:
+                            pad = 4.0
+                            x0 = max(0.0, (xmin / 1000.0) * page.width - pad)
+                            top = max(0.0, (ymin / 1000.0) * page.height - pad)
+                            x1 = min(page.width, (xmax / 1000.0) * page.width + pad)
+                            bottom = min(page.height, (ymax / 1000.0) * page.height + pad)
+                            cropped_page = page.crop((x0, top, x1, bottom))
+                            extracted = _clean_extracted_pdf_text(cropped_page.extract_text() or "")
+                    except Exception as crop_err:
+                        logger.warning("Erro ao extrair texto local por box_2d na pagina %d: %s", p_num, crop_err)
+
+                if not extracted:
+                    # Fallback: extract page text before the first question marker
+                    full_page_text = page.extract_text() or ""
+                    q_split = re.split(r"(?im)^\s*(?:quest[ãa]o\s+0*1\b|0*1\s*[\.\)\-])", full_page_text, maxsplit=1)
+                    extracted = _clean_extracted_pdf_text(q_split[0] if q_split else full_page_text)
+
+                if extracted:
+                    ref["content"] = extracted
+                    logger.info(
+                        "Texto de apoio '%s' hidratado localmente do PDF (pagina %d, %d chars).",
+                        ref.get("label") or ref.get("title") or ref.get("id"),
+                        p_num,
+                        len(extracted),
+                    )
+                elif valid_box:
+                    # Scanned PDF without selectable text: attach visual region for high-res crop
+                    ref.setdefault("_visual_regions", []).append({
+                        "page_number": p_num,
+                        "box_2d": box_2d,
+                        "kind": "figure",
+                        "placeholder_id": "IMG_1",
+                        "caption": ref.get("title") or ref.get("label") or "Texto de apoio",
+                    })
+                    ref["content"] = "[[IMG_1]]"
+    except Exception as exc:
+        logger.warning("Falha ao hidratar textos de apoio localmente do PDF: %s", exc)
+        for ref in textual_references:
+            ref.pop("_text_box_2d", None)
+            ref.pop("_page_number", None)

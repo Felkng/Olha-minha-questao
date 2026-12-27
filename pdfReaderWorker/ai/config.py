@@ -9,12 +9,15 @@ class AIConfig:
     fallback_model: str
     extraction_mode: str  # "auto" | "ai" | "legacy"
     pages_per_batch: int
+    max_output_tokens: int
     max_workers: int
     min_request_interval_seconds: float
     request_timeout_seconds: int
     max_retries: int
     render_scale_for_ai: float
     render_scale_for_crop: float
+    answer_key_pages_per_batch: int = 8
+    answer_key_max_workers: int = 2
 
 
 def _parse_int(name: str, default: int, minimum: int = 1) -> int:
@@ -47,15 +50,18 @@ def get_ai_config() -> AIConfig:
         model=(os.getenv("GEMINI_MODEL") or "gemini-3.5-flash-lite").strip(),
         fallback_model=(os.getenv("GEMINI_FALLBACK_MODEL") or "gemini-3.1-flash-lite").strip(),
         extraction_mode=mode,
-        pages_per_batch=_parse_int("AI_PAGES_PER_BATCH", default=5, minimum=1),
+        pages_per_batch=_parse_int("AI_PAGES_PER_BATCH", default=2, minimum=1),
+        max_output_tokens=_parse_int("AI_MAX_OUTPUT_TOKENS", default=65536, minimum=2048),
         max_workers=_parse_int("AI_MAX_WORKERS", default=3, minimum=1),
         min_request_interval_seconds=_parse_float(
             "AI_MIN_REQUEST_INTERVAL_SECONDS", default=1.0, minimum=0.0
         ),
-        request_timeout_seconds=_parse_int("AI_REQUEST_TIMEOUT", default=120, minimum=10),
-        max_retries=_parse_int("AI_MAX_RETRIES", default=4, minimum=0),
+        request_timeout_seconds=_parse_int("AI_REQUEST_TIMEOUT", default=90, minimum=10),
+        max_retries=_parse_int("AI_MAX_RETRIES", default=2, minimum=0),
         render_scale_for_ai=_parse_float("AI_RENDER_SCALE", default=2.0, minimum=1.0),
         render_scale_for_crop=_parse_float("AI_CROP_RENDER_SCALE", default=3.5, minimum=1.5),
+        answer_key_pages_per_batch=_parse_int("AI_ANSWER_KEY_PAGES_PER_BATCH", default=8, minimum=1),
+        answer_key_max_workers=_parse_int("AI_ANSWER_KEY_MAX_WORKERS", default=2, minimum=1),
     )
 
 

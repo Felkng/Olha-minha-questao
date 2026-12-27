@@ -11,11 +11,19 @@ sys.path.insert(0, os.path.dirname(__file__))
 
 import parser
 from ai.config import AIConfig, get_ai_config, should_use_ai
+from ai.gemini_extractor import (
+    _EmptyResponseError,
+    _MaxTokensTruncatedError,
+    _RecitationBlockedError,
+    _extract_batch_with_split,
+)
 from ai.image_cropper import (
     crop_visual_region_from_image,
+    hydrate_reference_text_from_pdf,
     materialize_question_images,
     materialize_reference_images,
 )
+from ai.prompts import build_exam_batch_user_prompt
 from ai.schemas import (
     AIAlternative,
     AIAnswerItem,
@@ -39,7 +47,8 @@ class TestAIConfig(unittest.TestCase):
         with patch.dict(os.environ, {"EXTRACTION_MODE": "auto", "GEMINI_API_KEY": "test-key"}, clear=False):
             cfg = get_ai_config()
             self.assertTrue(should_use_ai(cfg))
-            self.assertEqual(cfg.pages_per_batch, 5)
+            self.assertEqual(cfg.pages_per_batch, 2)
+            self.assertEqual(cfg.max_output_tokens, 65536)
             self.assertEqual(cfg.max_workers, 3)
 
         with patch.dict(os.environ, {"EXTRACTION_MODE": "legacy", "GEMINI_API_KEY": "test-key"}, clear=False):
@@ -116,7 +125,7 @@ class TestImageCropper(unittest.TestCase):
         self.assertNotIn("_visual_regions", q)
         self.assertEqual(len(q["images"]), 1)
         self.assertTrue(q["images"][0].startswith("data:image/png;base64,"))
-        self.assertIn("![Grafo G](data:image/png;base64,", q["enunciado"])
+        self.assertNotIn("data:image/png;base64,", q["enunciado"])
         self.assertNotIn("[[IMG_1]]", q["enunciado"])
 
     def test_materialize_reference_images_replaces_placeholder_and_sets_media_url(self):
@@ -165,6 +174,64 @@ class TestImageCropper(unittest.TestCase):
         self.assertTrue(ref["mediaUrl"].startswith("data:image/png;base64,"))
         self.assertIn("![Cena do filme](data:image/png;base64,", ref["content"])
         self.assertNotIn("[[IMG_1]]", ref["content"])
+
+    def test_hydrate_reference_text_from_pdf_extracts_cropped_text_and_falls_back_when_scanned(self):
+        class FakeCropped:
+            def __init__(self, txt):
+                self._txt = txt
+            def extract_text(self):
+                return self._txt
+
+        class FakePage:
+            width = 600.0
+            height = 800.0
+            def __init__(self, txt):
+                self._txt = txt
+            def crop(self, bbox):
+                return FakeCropped(self._txt)
+            def extract_text(self):
+                return self._txt
+
+        class FakePdf:
+            def __init__(self, pages):
+                self.pages = pages
+            def __enter__(self):
+                return self
+            def __exit__(self, *args):
+                pass
+
+        refs = [
+            {
+                "id": "ref_1",
+                "label": "TEXTO I",
+                "content": None,
+                "_page_number": 1,
+                "_text_box_2d": [100, 50, 500, 950],
+                "_visual_regions": [],
+            },
+            {
+                "id": "ref_2",
+                "label": "TEXTO II",
+                "content": None,
+                "_page_number": 2,
+                "_text_box_2d": [100, 50, 500, 950],
+                "_visual_regions": [],
+            },
+        ]
+
+        fake_pdf = FakePdf([
+            FakePage("Primeiro para-\ngrafo do texto.\n\nSegundo paragrafo."),
+            FakePage(""),
+        ])
+        with patch("pdfplumber.open", return_value=fake_pdf):
+            hydrate_reference_text_from_pdf(refs, b"fake-pdf")
+
+        self.assertNotIn("_page_number", refs[0])
+        self.assertNotIn("_text_box_2d", refs[0])
+        self.assertEqual(refs[0]["content"], "Primeiro paragrafo do texto.\n\nSegundo paragrafo.")
+        # Scanned page (empty text) falls back to visual region crop placeholder
+        self.assertEqual(refs[1]["content"], "[[IMG_1]]")
+        self.assertEqual(len(refs[1]["_visual_regions"]), 1)
 
 
 class TestStitcher(unittest.TestCase):
@@ -282,6 +349,187 @@ class TestStitcher(unittest.TestCase):
         self.assertEqual(q["textualReferenceIndex"], 0)
         self.assertEqual(q["textualReferenceIndices"], [0, 1, 2])
 
+    def test_stitch_normalizes_area_uppercase_and_strips_base64(self):
+        batch = ExamBatchExtraction(
+            questions=[
+                AIQuestion(
+                    identifier="5",
+                    area="tecnologia da informacao",
+                    section="CONHECIMENTOS ESPECIFICOS",
+                    enunciado="Calcule $x^2 + 1$. ![lixo](data:image/png;base64,AAAA1111) Fim.",
+                    alternatives=[
+                        AIAlternative(identifier="A", text="$2$ data:image/jpeg;base64,BBBB2222"),
+                        AIAlternative(identifier="B", text="$3$"),
+                    ],
+                )
+            ]
+        )
+        result = stitch_exam_batches([batch])
+        q = result["questions"][0]
+        self.assertEqual(q["areaName"], "TECNOLOGIA DA INFORMACAO")
+        self.assertNotIn("data:image/", q["enunciado"])
+        self.assertIn("$x^2 + 1$", q["enunciado"])
+        self.assertNotIn("data:image/", q["alternatives"][0]["text"])
+        self.assertIn("$2$", q["alternatives"][0]["text"])
+
+    def test_build_exam_batch_user_prompt_includes_available_areas(self):
+        prompt = build_exam_batch_user_prompt(
+            [1, 2], 10, available_areas=["matematica", "LINGUA PORTUGUESA", "MATEMATICA"]
+        )
+        self.assertIn("AREAS JA CADASTRADAS NO SISTEMA", prompt)
+        self.assertIn("- MATEMATICA", prompt)
+        self.assertIn("- LINGUA PORTUGUESA", prompt)
+        self.assertEqual(prompt.count("- MATEMATICA"), 1)
+
+    def test_extract_batch_with_split_on_max_tokens(self):
+        ai_cfg = AIConfig(
+            api_key="fake-key",
+            model="gemini-3.5-flash",
+            fallback_model="gemini-3.5-flash-lite",
+            extraction_mode="auto",
+            pages_per_batch=2,
+            max_output_tokens=65536,
+            max_workers=1,
+            min_request_interval_seconds=0.0,
+            request_timeout_seconds=30,
+            max_retries=0,
+            render_scale_for_ai=2.0,
+            render_scale_for_crop=3.5,
+        )
+        ext_p1 = ExamBatchExtraction(
+            questions=[AIQuestion(identifier="1", enunciado="Q1", alternatives=[])]
+        )
+        ext_p2 = ExamBatchExtraction(
+            questions=[AIQuestion(identifier="2", enunciado="Q2", alternatives=[])]
+        )
+
+        def fake_call(**kwargs):
+            imgs = kwargs["page_images"]
+            if len(imgs) > 1:
+                raise _MaxTokensTruncatedError("MAX_TOKENS")
+            return (ext_p1 if imgs[0][0] == 1 else ext_p2), "gemini-3.5-flash"
+
+        with patch("ai.gemini_extractor._call_gemini_structured", side_effect=fake_call):
+            exts, model = _extract_batch_with_split(
+                client=object(),
+                config=ai_cfg,
+                batch_pages=[(1, b"p1"), (2, b"p2")],
+                total_pages=2,
+                available_areas=["MATEMATICA"],
+            )
+            self.assertEqual(len(exts), 2)
+            self.assertEqual(exts[0].questions[0].identifier, "1")
+            self.assertEqual(exts[1].questions[0].identifier, "2")
+            self.assertEqual(model, "gemini-3.5-flash")
+
+    def test_extract_batch_with_split_on_empty_response(self):
+        ai_cfg = AIConfig(
+            api_key="fake-key",
+            model="gemini-3.5-flash",
+            fallback_model="gemini-3.5-flash-lite",
+            extraction_mode="auto",
+            pages_per_batch=2,
+            max_output_tokens=65536,
+            max_workers=1,
+            min_request_interval_seconds=0.0,
+            request_timeout_seconds=30,
+            max_retries=0,
+            render_scale_for_ai=2.0,
+            render_scale_for_crop=3.5,
+        )
+        ext_p1 = ExamBatchExtraction(
+            questions=[AIQuestion(identifier="11", enunciado="Q11", alternatives=[])]
+        )
+        ext_p2 = ExamBatchExtraction(
+            questions=[AIQuestion(identifier="12", enunciado="Q12", alternatives=[])]
+        )
+
+        def fake_call(**kwargs):
+            imgs = kwargs["page_images"]
+            if len(imgs) > 1:
+                raise _EmptyResponseError("Resposta vazia recebida da API Gemini.")
+            return (ext_p1 if imgs[0][0] == 5 else ext_p2), "gemini-3.5-flash"
+
+        with patch("ai.gemini_extractor._call_gemini_structured", side_effect=fake_call):
+            exts, model = _extract_batch_with_split(
+                client=object(),
+                config=ai_cfg,
+                batch_pages=[(5, b"p5"), (6, b"p6")],
+                total_pages=12,
+                available_areas=["INFORMATICA"],
+            )
+            self.assertEqual(len(exts), 2)
+            self.assertEqual(exts[0].questions[0].identifier, "11")
+            self.assertEqual(exts[1].questions[0].identifier, "12")
+            self.assertEqual(model, "gemini-3.5-flash")
+
+    def test_extract_batch_recovers_from_recitation_with_split_and_higher_temperature(self):
+        ai_cfg = AIConfig(
+            api_key="fake-key",
+            model="gemini-3.5-flash",
+            fallback_model="gemini-3.5-flash-lite",
+            extraction_mode="auto",
+            pages_per_batch=2,
+            max_output_tokens=65536,
+            max_workers=1,
+            min_request_interval_seconds=0.0,
+            request_timeout_seconds=30,
+            max_retries=0,
+            render_scale_for_ai=2.0,
+            render_scale_for_crop=3.5,
+        )
+        empty_cover = ExamBatchExtraction(detected_title="PROVA ANALISTA", questions=[], textual_references=[])
+        page2_ext = ExamBatchExtraction(
+            textual_references=[
+                AITextualReference(
+                    id="ref_1",
+                    label="TEXTO I",
+                    title="Texto I",
+                    content="Texto de apoio.",
+                    question_range_start=1,
+                    question_range_end=5,
+                )
+            ],
+            questions=[
+                AIQuestion(
+                    identifier="1",
+                    enunciado="Segundo o Texto I...",
+                    textual_reference_id="ref_1",
+                    textual_reference_labels=["TEXTO I"],
+                    alternatives=[],
+                )
+            ],
+        )
+        seen_temps = []
+
+        def fake_call(**kwargs):
+            imgs = kwargs["page_images"]
+            temp = kwargs.get("temperature", 0.0)
+            seen_temps.append((len(imgs), imgs[0][0], temp))
+            if len(imgs) > 1:
+                raise _RecitationBlockedError("RECITATION")
+            if imgs[0][0] == 1 and temp == 0.0:
+                raise _RecitationBlockedError("RECITATION")
+            return (empty_cover if imgs[0][0] == 1 else page2_ext), "gemini-3.5-flash"
+
+        with patch("ai.gemini_extractor._call_gemini_structured", side_effect=fake_call):
+            exts, _ = _extract_batch_with_split(
+                client=object(),
+                config=ai_cfg,
+                batch_pages=[(1, b"p1"), (2, b"p2")],
+                total_pages=16,
+            )
+            self.assertEqual(len(exts), 2)
+            self.assertEqual(exts[0].questions, [])
+            self.assertEqual(exts[1].questions[0].identifier, "1")
+            self.assertIn((1, 1, 0.2), seen_temps)
+
+        stitched = stitch_exam_batches(exts)
+        self.assertEqual(stitched["textualReferences"][0]["label"], "TEXTO I")
+        self.assertEqual(stitched["textualReferences"][0]["questionRangeStart"], 1)
+        self.assertEqual(stitched["textualReferences"][0]["questionRangeEnd"], 5)
+        self.assertEqual(stitched["questions"][0]["textualReferenceLabels"], ["TEXTO I"])
+
     def test_format_answer_key_extraction(self):
         extraction = AIAnswerKeyExtraction(
             available_provas=[
@@ -354,6 +602,7 @@ class TestParserRoutingAndFallback(unittest.TestCase):
             fallback_model="gemini-3.5-flash-lite",
             extraction_mode="auto",
             pages_per_batch=6,
+            max_output_tokens=65536,
             max_workers=1,
             min_request_interval_seconds=0.0,
             request_timeout_seconds=30,
@@ -386,6 +635,7 @@ class TestParserRoutingAndFallback(unittest.TestCase):
             fallback_model="gemini-3.5-flash-lite",
             extraction_mode="ai",
             pages_per_batch=6,
+            max_output_tokens=65536,
             max_workers=1,
             min_request_interval_seconds=0.0,
             request_timeout_seconds=30,
@@ -408,6 +658,7 @@ class TestParserRoutingAndFallback(unittest.TestCase):
             fallback_model="gemini-3.5-flash-lite",
             extraction_mode="auto",
             pages_per_batch=6,
+            max_output_tokens=65536,
             max_workers=1,
             min_request_interval_seconds=0.0,
             request_timeout_seconds=30,
@@ -440,6 +691,7 @@ class TestParserRoutingAndFallback(unittest.TestCase):
             fallback_model="gemini-3.5-flash-lite",
             extraction_mode="auto",
             pages_per_batch=3,
+            max_output_tokens=65536,
             max_workers=3,
             min_request_interval_seconds=0.0,
             request_timeout_seconds=30,
@@ -465,17 +717,48 @@ class TestParserRoutingAndFallback(unittest.TestCase):
             self.assertEqual(res["extractionEngine"], "ai")
             self.assertEqual(len(res["questions"]), 1)
             mock_batch.assert_called_once_with(
-                b"dummy", start_page=4, end_page=6, total_pages=12, config=ai_cfg
+                b"dummy",
+                start_page=4,
+                end_page=6,
+                total_pages=12,
+                config=ai_cfg,
+                available_areas=None,
             )
 
-    def test_parse_exam_pdf_batch_fallback_is_scoped_to_page_range(self):
+    def test_parse_exam_pdf_batch_does_not_silently_fallback_to_legacy_when_ai_enabled(self):
         ai_cfg = AIConfig(
             api_key="fake-key",
             model="gemini-3.5-flash",
             fallback_model="gemini-3.5-flash-lite",
             extraction_mode="auto",
-            pages_per_batch=5,
-            max_workers=3,
+            pages_per_batch=2,
+            max_output_tokens=65536,
+            max_workers=2,
+            min_request_interval_seconds=0.0,
+            request_timeout_seconds=30,
+            max_retries=0,
+            render_scale_for_ai=2.0,
+            render_scale_for_crop=3.5,
+        )
+
+        with (
+            patch.object(parser, "get_ai_config", return_value=ai_cfg),
+            patch.object(parser, "parse_exam_pdf_page_range_ai", side_effect=RuntimeError("503 UNAVAILABLE")),
+            patch.object(parser, "parse_exam_pdf_legacy") as mock_legacy,
+        ):
+            with self.assertRaises(RuntimeError):
+                parser.parse_exam_pdf_batch(b"dummy", start_page=1, end_page=2, total_pages=12)
+            mock_legacy.assert_not_called()
+
+    def test_parse_exam_pdf_batch_uses_scoped_legacy_when_legacy_mode_selected(self):
+        legacy_cfg = AIConfig(
+            api_key="",
+            model="gemini-3.5-flash",
+            fallback_model="gemini-3.5-flash-lite",
+            extraction_mode="legacy",
+            pages_per_batch=2,
+            max_output_tokens=65536,
+            max_workers=2,
             min_request_interval_seconds=0.0,
             request_timeout_seconds=30,
             max_retries=0,
@@ -490,14 +773,12 @@ class TestParserRoutingAndFallback(unittest.TestCase):
         }
 
         with (
-            patch.object(parser, "get_ai_config", return_value=ai_cfg),
-            patch.object(parser, "parse_exam_pdf_page_range_ai", side_effect=RuntimeError("429 PerDay")),
+            patch.object(parser, "get_ai_config", return_value=legacy_cfg),
             patch.object(parser, "parse_exam_pdf_legacy", return_value=scoped_legacy) as mock_legacy,
         ):
-            res = parser.parse_exam_pdf_batch(b"dummy", start_page=1, end_page=5, total_pages=20)
+            res = parser.parse_exam_pdf_batch(b"dummy", start_page=1, end_page=2, total_pages=12)
             self.assertEqual(res["extractionEngine"], "legacy")
-            self.assertIn("429 PerDay", res["fallbackReason"])
-            mock_legacy.assert_called_once_with(b"dummy", page_range=(1, 5))
+            mock_legacy.assert_called_once_with(b"dummy", page_range=(1, 2))
 
 
 if __name__ == "__main__":
