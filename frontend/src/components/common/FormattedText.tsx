@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import katex from 'katex';
+import 'katex/dist/katex.min.css';
 import {
   Box,
   Typography,
@@ -56,7 +58,21 @@ interface TableSegment {
 type ContentSegment =
   | { type: 'text'; content: string }
   | { type: 'code'; language?: string; content: string }
+  | { type: 'mathBlock'; content: string }
   | TableSegment;
+
+function renderLatexToHtml(formula: string, displayMode: boolean): string {
+  try {
+    return katex.renderToString(formula.trim(), {
+      displayMode,
+      throwOnError: false,
+      strict: false,
+      trust: false,
+    });
+  } catch {
+    return formula;
+  }
+}
 
 const ALLOWED_HTML_TAGS = new Set([
   'u',
@@ -83,6 +99,8 @@ export function stripRichTextMarkup(rawText?: string | null): string {
   if (!rawText) return '';
   return rawText
     .replace(/```[a-zA-Z0-9_-]*\n([\s\S]*?)```/g, '$1')
+    .replace(/\$\$([\s\S]+?)\$\$/g, '$1')
+    .replace(/(?<![\\R])\$([^\s$\n](?:[^$\n]*[^\s$\n])?)\$/g, '$1')
     .replace(INLINE_IMAGE_REGEX, (_, alt) => (alt ? `[${alt}]` : ''))
     .replace(/<br\s*\/?>/gi, ' ')
     .replace(/<\/?(u|ins|b|strong|i|em|s|del|strike|sup|sub|mark|code)\b[^>]*>/gi, '')
@@ -102,6 +120,8 @@ interface InlineTokenMatch {
   length: number;
   kind:
     | 'code'
+    | 'mathBlock'
+    | 'mathInline'
     | 'br'
     | 'image'
     | 'boldItalic'
@@ -185,6 +205,42 @@ function findEarliestInlineToken(str: string, allowImages: boolean): InlineToken
       kind: 'code',
       inner: codeMatch[1],
     });
+  }
+
+  // 1b. Display math $$...$$ (fallback when rendered inline)
+  const mathBlockRegex = /\$\$([\s\S]+?)\$\$/g;
+  let mathBlockMatch: RegExpExecArray | null;
+  while ((mathBlockMatch = mathBlockRegex.exec(str)) !== null) {
+    if (mathBlockMatch.index >= getBestIndex()) break;
+    const prevChar = mathBlockMatch.index > 0 ? str[mathBlockMatch.index - 1] : '';
+    if (prevChar !== '\\' && mathBlockMatch[1].trim().length > 0) {
+      consider({
+        index: mathBlockMatch.index,
+        length: mathBlockMatch[0].length,
+        kind: 'mathBlock',
+        inner: mathBlockMatch[1],
+      });
+      break;
+    }
+  }
+
+  // 1c. Inline math $...$ (avoids currency like R$ 50,00 or escaped \$)
+  const mathInlineRegex = /\$([^\s$\n](?:[^$\n]*[^\s$\n])?)\$/g;
+  let mathInlineMatch: RegExpExecArray | null;
+  while ((mathInlineMatch = mathInlineRegex.exec(str)) !== null) {
+    if (mathInlineMatch.index >= getBestIndex()) break;
+    const prevChar = mathInlineMatch.index > 0 ? str[mathInlineMatch.index - 1] : '';
+    const nextChar = str[mathInlineMatch.index + mathInlineMatch[0].length] || '';
+    if (prevChar === '\\' || prevChar === '$' || prevChar === 'R' || nextChar === '$') {
+      continue;
+    }
+    consider({
+      index: mathInlineMatch.index,
+      length: mathInlineMatch[0].length,
+      kind: 'mathInline',
+      inner: mathInlineMatch[1],
+    });
+    break;
   }
 
   // 2. <br> / <br/>
@@ -348,6 +404,8 @@ export function flattenRichTextLeaves(
       leaves.push({ text: '\n', ...inheritedStyle });
     } else if (token.kind === 'code') {
       leaves.push({ text: token.inner || '', ...inheritedStyle, code: true });
+    } else if (token.kind === 'mathInline' || token.kind === 'mathBlock') {
+      leaves.push({ text: token.inner || '', ...inheritedStyle });
     } else {
       const nextStyle: RichTextStyle = { ...inheritedStyle };
       if (token.kind === 'boldItalic') {
@@ -403,11 +461,48 @@ function parseInlineRichText(
 
     const key = `${keyPrefix}_${step++}`;
     const children =
-      token.inner !== undefined && token.kind !== 'code'
+      token.inner !== undefined &&
+      token.kind !== 'code' &&
+      token.kind !== 'mathInline' &&
+      token.kind !== 'mathBlock'
         ? parseInlineRichText(token.inner, options, key, depth + 1)
         : token.inner;
 
     switch (token.kind) {
+      case 'mathInline':
+        nodes.push(
+          <Box
+            key={key}
+            component="span"
+            sx={{
+              display: 'inline-block',
+              verticalAlign: 'middle',
+              '& .katex': { fontSize: '1.05em' },
+            }}
+            dangerouslySetInnerHTML={{
+              __html: renderLatexToHtml(token.inner || '', false),
+            }}
+          />
+        );
+        break;
+      case 'mathBlock':
+        nodes.push(
+          <Box
+            key={key}
+            component="span"
+            sx={{
+              display: options.inline ? 'inline-block' : 'block',
+              textAlign: options.inline ? 'left' : 'center',
+              my: options.inline ? 0.25 : 1,
+              overflowX: 'auto',
+              maxWidth: '100%',
+            }}
+            dangerouslySetInnerHTML={{
+              __html: renderLatexToHtml(token.inner || '', !options.inline),
+            }}
+          />
+        );
+        break;
       case 'br':
         nodes.push(<br key={key} />);
         break;
@@ -707,7 +802,7 @@ export const FormattedText: React.FC<FormattedTextProps> = ({
     inline,
   };
 
-  if (inline && !processedInput.includes('```') && !processedInput.includes('\n|')) {
+  if (inline && !processedInput.includes('```') && !processedInput.includes('\n|') && !processedInput.includes('$$')) {
     return (
       <Typography
         component="span"
@@ -756,14 +851,35 @@ export const FormattedText: React.FC<FormattedTextProps> = ({
     }
   }
 
-  // 2. Further split text segments into text and markdown tables
+  // 2. Further split text segments into block math $$...$$ and markdown tables
   const segments: ContentSegment[] = [];
   for (const seg of rawSegments) {
     if (seg.type === 'code') {
       segments.push(seg);
     } else {
-      const subSegments = parseTextAndTables(seg.content);
-      segments.push(...subSegments);
+      const mathSplitRegex = /\$\$([\s\S]+?)\$\$/g;
+      let mathLastIdx = 0;
+      let mathMatch: RegExpExecArray | null;
+      while ((mathMatch = mathSplitRegex.exec(seg.content)) !== null) {
+        const prevChar = mathMatch.index > 0 ? seg.content[mathMatch.index - 1] : '';
+        if (prevChar === '\\') continue;
+        if (mathMatch.index > mathLastIdx) {
+          const beforeText = seg.content.substring(mathLastIdx, mathMatch.index);
+          if (beforeText.trim()) {
+            segments.push(...parseTextAndTables(beforeText));
+          }
+        }
+        if (mathMatch[1].trim()) {
+          segments.push({ type: 'mathBlock', content: mathMatch[1].trim() });
+        }
+        mathLastIdx = mathSplitRegex.lastIndex;
+      }
+      if (mathLastIdx < seg.content.length) {
+        const afterText = seg.content.substring(mathLastIdx);
+        if (afterText.trim()) {
+          segments.push(...parseTextAndTables(afterText));
+        }
+      }
     }
   }
 
@@ -847,6 +963,26 @@ export const FormattedText: React.FC<FormattedTextProps> = ({
                 <code>{seg.content}</code>
               </Box>
             </Box>
+          );
+        }
+
+        if (seg.type === 'mathBlock') {
+          return (
+            <Box
+              key={idx}
+              sx={{
+                my: 1,
+                py: 0.75,
+                px: 1.5,
+                overflowX: 'auto',
+                textAlign: 'center',
+                maxWidth: '100%',
+                '& .katex-display': { my: 0.25 },
+              }}
+              dangerouslySetInnerHTML={{
+                __html: renderLatexToHtml(seg.content, true),
+              }}
+            />
           );
         }
 
