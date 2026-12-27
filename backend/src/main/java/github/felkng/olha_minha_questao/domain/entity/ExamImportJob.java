@@ -108,8 +108,21 @@ public class ExamImportJob {
     @Column(name = "answer_key_json", columnDefinition = "TEXT")
     private String answerKeyJson;
 
+    @Column(name = "batches_json", columnDefinition = "TEXT")
+    private String batchesJson;
+
+    @Column(name = "answer_key_status", nullable = false, length = 32)
+    @Builder.Default
+    private String answerKeyStatus = "NONE";
+
+    @Column(name = "answer_key_error", columnDefinition = "TEXT")
+    private String answerKeyError;
+
     @Column(name = "error_message", columnDefinition = "TEXT")
     private String errorMessage;
+
+    @Column(name = "user_friendly_error", columnDefinition = "TEXT")
+    private String userFriendlyError;
 
     @Column(name = "created_test_id")
     private Long createdTestId;

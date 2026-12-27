@@ -23,9 +23,12 @@ public class ParsedQuestionDTO {
     private String questionType = "OBJECTIVE";
     private String enunciado;
     private String section;
+    private String areaName;
     private Integer textualReferenceIndex;
     @Builder.Default
     private List<Integer> textualReferenceIndices = new ArrayList<>();
+    @Builder.Default
+    private List<String> textualReferenceLabels = new ArrayList<>();
     @JsonProperty("isDuplicate")
     private Boolean isDuplicate;
     private Boolean continuesFromPrevious;

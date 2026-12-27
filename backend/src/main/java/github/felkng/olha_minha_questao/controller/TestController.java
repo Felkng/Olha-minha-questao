@@ -261,6 +261,29 @@ public class TestController {
         return ResponseEntity.noContent().build();
     }
 
+    @PostMapping("/import-jobs/{jobId}/retry")
+    public ResponseEntity<github.felkng.olha_minha_questao.dto.parser.ExamImportJobSummaryDTO> retryImportJob(
+            @PathVariable Long jobId,
+            @RequestParam(value = "mode", defaultValue = "FAILED_ONLY") String mode,
+            @RequestHeader(value = "X-User-Id", required = false) Long userId) {
+        return ResponseEntity.ok(examImportQueueService.retryJob(jobId, mode, userId));
+    }
+
+    @PostMapping("/import-jobs/{jobId}/batches/{batchIndex}/retry")
+    public ResponseEntity<github.felkng.olha_minha_questao.dto.parser.ExamImportJobSummaryDTO> retryImportJobBatch(
+            @PathVariable Long jobId,
+            @PathVariable int batchIndex,
+            @RequestHeader(value = "X-User-Id", required = false) Long userId) {
+        return ResponseEntity.ok(examImportQueueService.retryBatch(jobId, batchIndex, userId));
+    }
+
+    @PostMapping("/import-jobs/{jobId}/answer-key/retry")
+    public ResponseEntity<github.felkng.olha_minha_questao.dto.parser.ExamImportJobSummaryDTO> retryImportJobAnswerKey(
+            @PathVariable Long jobId,
+            @RequestHeader(value = "X-User-Id", required = false) Long userId) {
+        return ResponseEntity.ok(examImportQueueService.retryAnswerKey(jobId, userId));
+    }
+
     @PostMapping(value = "/parse-exam-pdf", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<github.felkng.olha_minha_questao.dto.parser.ParsedExamResponseDTO> parseExamPdf(
             @RequestParam("file") org.springframework.web.multipart.MultipartFile file,

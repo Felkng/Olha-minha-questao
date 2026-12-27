@@ -7,6 +7,9 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.util.ArrayList;
+import java.util.List;
+
 @Getter
 @Setter
 @NoArgsConstructor
@@ -15,6 +18,7 @@ import lombok.Setter;
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class ParsedTextualReferenceDTO {
     private String id;
+    private String label;
     private String title;
     private String subtitle;
     private String content;
@@ -23,4 +27,9 @@ public class ParsedTextualReferenceDTO {
     private String caption;
     private String source;
     private String mediaUrl;
+    private Integer questionRangeStart;
+    private Integer questionRangeEnd;
+    @Builder.Default
+    private List<String> referencedQuestionIds = new ArrayList<>();
+    private Boolean continuesFromPrevious;
 }

@@ -1,7 +1,9 @@
 package github.felkng.olha_minha_questao.service;
 
 import github.felkng.olha_minha_questao.domain.entity.AnswerKeyCache;
+import github.felkng.olha_minha_questao.domain.entity.Area;
 import github.felkng.olha_minha_questao.domain.repository.AnswerKeyCacheRepository;
+import github.felkng.olha_minha_questao.domain.repository.AreaRepository;
 import github.felkng.olha_minha_questao.dto.parser.AvailableProvaDTO;
 import github.felkng.olha_minha_questao.dto.parser.ParsedAnswerKeyDTO;
 import github.felkng.olha_minha_questao.dto.parser.ParsedAnswerKeyResponseDTO;
@@ -41,18 +43,28 @@ public class ExamParserService {
 
     private final RestClient restClient;
     private final AnswerKeyCacheRepository answerKeyCacheRepository;
+    private final AreaRepository areaRepository;
     private final ObjectMapper objectMapper;
 
     public ExamParserService(String workerUrl) {
-        this(workerUrl, null, new ObjectMapper());
+        this(workerUrl, null, null, new ObjectMapper());
+    }
+
+    public ExamParserService(
+            String workerUrl,
+            AnswerKeyCacheRepository answerKeyCacheRepository,
+            ObjectMapper objectMapper) {
+        this(workerUrl, answerKeyCacheRepository, null, objectMapper);
     }
 
     @Autowired
     public ExamParserService(
             @Value("${app.pdf-worker.url:http://localhost:8001}") String workerUrl,
             AnswerKeyCacheRepository answerKeyCacheRepository,
+            AreaRepository areaRepository,
             ObjectMapper objectMapper) {
         this.answerKeyCacheRepository = answerKeyCacheRepository;
+        this.areaRepository = areaRepository;
         this.objectMapper = objectMapper != null ? objectMapper : new ObjectMapper();
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout((int) Duration.ofSeconds(30).toMillis());
@@ -100,6 +112,7 @@ public class ExamParserService {
                 }
             };
             body.add("file", resource);
+            attachAvailableAreas(body);
 
             github.felkng.olha_minha_questao.dto.parser.ParsedExamResponseDTO response = restClient.post()
                     .uri("/parse-exam-pdf")
@@ -188,6 +201,7 @@ public class ExamParserService {
                 return safeName;
             }
         });
+        attachAvailableAreas(body);
         String uri = "/parse-exam-batch?start_page=" + startPage + "&end_page=" + endPage + "&total_pages=" + totalPages;
         github.felkng.olha_minha_questao.dto.parser.ParsedExamResponseDTO response = restClient.post()
                 .uri(uri)
@@ -390,6 +404,25 @@ public class ExamParserService {
                 .replaceAll("[^a-z0-9\\s]", " ")
                 .replaceAll("\\s+", " ")
                 .trim();
+    }
+
+    private void attachAvailableAreas(MultiValueMap<String, Object> body) {
+        if (areaRepository == null) {
+            return;
+        }
+        try {
+            List<String> areaNames = areaRepository.findAllByOrderByNameAsc().stream()
+                    .map(Area::getName)
+                    .filter(n -> n != null && !n.isBlank())
+                    .map(n -> n.trim().toUpperCase(java.util.Locale.ROOT))
+                    .distinct()
+                    .toList();
+            if (!areaNames.isEmpty()) {
+                body.add("available_areas", objectMapper.writeValueAsString(areaNames));
+            }
+        } catch (Exception e) {
+            log.warn("Nao foi possivel carregar areas disponiveis para o worker: {}", e.getMessage());
+        }
     }
 
     private String sha256Hex(byte[] data) {
