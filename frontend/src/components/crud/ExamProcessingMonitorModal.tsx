@@ -27,7 +27,10 @@ import ErrorOutlineIcon from '@mui/icons-material/ErrorOutline';
 import DescriptionIcon from '@mui/icons-material/Description';
 import RateReviewIcon from '@mui/icons-material/RateReview';
 import ScheduleIcon from '@mui/icons-material/Schedule';
+import RefreshIcon from '@mui/icons-material/Refresh';
+import ReplayIcon from '@mui/icons-material/Replay';
 import { useExamImport } from '../../context/ExamImportContext';
+import { useNotification } from '../../context/NotificationContext';
 import { ExamImportJobDetail, ExamImportJobSummary } from '../../types';
 import { getExamImportJobDetail } from '../../services/api';
 import { useAppTheme } from '../../theme/ThemeContext';
@@ -43,8 +46,12 @@ export const ExamProcessingMonitorModal: React.FC = () => {
     closeMonitor,
     changeJobPriority,
     cancelOrRemoveJob,
+    retryJob,
+    retryBatch,
+    retryAnswerKey,
     openReviewForJob,
   } = useExamImport();
+  const { notifyError, notifySuccess } = useNotification();
   const { mode } = useAppTheme();
   const isDark = mode === 'dark';
 
@@ -53,6 +60,53 @@ export const ExamProcessingMonitorModal: React.FC = () => {
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [openingReview, setOpeningReview] = useState(false);
   const [cancellingJobId, setCancellingJobId] = useState<number | null>(null);
+  const [retryingAction, setRetryingAction] = useState<string | null>(null);
+
+  const handleRetryJob = async (jobId: number, mode: 'FAILED_ONLY' | 'FULL') => {
+    setRetryingAction(`job_${jobId}_${mode}`);
+    try {
+      await retryJob(jobId, mode);
+      notifySuccess(
+        mode === 'FULL'
+          ? 'Reprocessamento completo da prova iniciado.'
+          : 'Reprocessamento dos trechos com falha iniciado.'
+      );
+    } catch (err: any) {
+      notifyError(
+        err?.response?.data?.message || 'Não foi possível reiniciar o processamento no momento.'
+      );
+    } finally {
+      setRetryingAction(null);
+    }
+  };
+
+  const handleRetryBatch = async (jobId: number, batchIndex: number) => {
+    setRetryingAction(`batch_${jobId}_${batchIndex}`);
+    try {
+      await retryBatch(jobId, batchIndex);
+      notifySuccess(`Reprocessamento do bloco ${batchIndex + 1} iniciado.`);
+    } catch (err: any) {
+      notifyError(
+        err?.response?.data?.message || 'Não foi possível reprocessar este bloco no momento.'
+      );
+    } finally {
+      setRetryingAction(null);
+    }
+  };
+
+  const handleRetryAnswerKey = async (jobId: number) => {
+    setRetryingAction(`ak_${jobId}`);
+    try {
+      await retryAnswerKey(jobId);
+      notifySuccess('Reprocessamento do gabarito iniciado.');
+    } catch (err: any) {
+      notifyError(
+        err?.response?.data?.message || 'Não foi possível reprocessar o gabarito no momento.'
+      );
+    } finally {
+      setRetryingAction(null);
+    }
+  };
 
   const handleCancelOrRemove = async (jobId: number) => {
     setCancellingJobId(jobId);
@@ -113,7 +167,7 @@ export const ExamProcessingMonitorModal: React.FC = () => {
       cancelled = true;
       window.clearInterval(timer);
     };
-  }, [monitorOpen, activeId, activeSummary?.status, activeSummary?.completedBatches]);
+  }, [monitorOpen, activeId, activeSummary?.status, activeSummary?.completedBatches, activeSummary?.failedBatches]);
 
   const handleOpenReview = async (jobId: number) => {
     setOpeningReview(true);
@@ -127,7 +181,7 @@ export const ExamProcessingMonitorModal: React.FC = () => {
   const getStatusLabel = (job: ExamImportJobSummary) => {
     switch (job.status) {
       case 'PROCESSING':
-        return 'Processando';
+        return job.answerKeyStatus === 'PROCESSING' ? 'Lendo gabarito' : 'Processando';
       case 'QUEUED':
         return 'Na fila';
       case 'READY_FOR_REVIEW':
@@ -328,6 +382,7 @@ export const ExamProcessingMonitorModal: React.FC = () => {
                           <Typography variant="caption" color="text.secondary">
                             {job.extractedQuestionCount} questões
                             {job.totalBatches > 0 ? ` · Bloco ${job.completedBatches}/${job.totalBatches}` : ''}
+                            {(job.failedBatches || 0) > 0 ? ` · ${job.failedBatches} com falha` : ''}
                           </Typography>
                           <Typography variant="caption" sx={{ fontWeight: 700 }}>
                             {job.progressPercent}%
@@ -340,6 +395,32 @@ export const ExamProcessingMonitorModal: React.FC = () => {
                           sx={{ height: 5, borderRadius: 1 }}
                         />
                       </Box>
+
+                      {isFailed && job.canRetry && (
+                        <Button
+                          variant="outlined"
+                          size="small"
+                          color="error"
+                          startIcon={<RefreshIcon />}
+                          disabled={retryingAction !== null}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleRetryJob(
+                              job.id,
+                              (job.failedBatches || 0) > 0 || job.answerKeyStatus === 'FAILED'
+                                ? 'FAILED_ONLY'
+                                : 'FULL'
+                            );
+                          }}
+                          fullWidth
+                        >
+                          {(job.failedBatches || 0) > 0
+                            ? 'Reprocessar falhas'
+                            : job.answerKeyStatus === 'FAILED'
+                            ? 'Reprocessar gabarito'
+                            : 'Tentar novamente'}
+                        </Button>
+                      )}
 
                       {isReady && (
                         <Button
@@ -421,9 +502,259 @@ export const ExamProcessingMonitorModal: React.FC = () => {
               </Stack>
 
               {activeSummary.status === 'FAILED' && (
-                <Alert severity="error">
-                  Não foi possível concluir o processamento desta prova. Tente enviar novamente em instantes.
-                </Alert>
+                <Paper
+                  elevation={0}
+                  sx={{
+                    p: 2,
+                    borderRadius: 1,
+                    border: '1px solid',
+                    borderColor: 'error.main',
+                    bgcolor: isDark ? 'rgba(244, 67, 54, 0.08)' : 'rgba(244, 67, 54, 0.05)',
+                  }}
+                >
+                  <Stack spacing={1.5}>
+                    <Stack direction="row" spacing={1} alignItems="flex-start">
+                      <ErrorOutlineIcon color="error" fontSize="small" sx={{ mt: 0.25 }} />
+                      <Box>
+                        <Typography variant="subtitle2" sx={{ fontWeight: 800, color: 'error.main' }}>
+                          Falha durante o processamento
+                        </Typography>
+                        <Typography variant="body2" color="text.primary" sx={{ mt: 0.25 }}>
+                          {detail?.userFriendlyError ||
+                            activeSummary.userFriendlyError ||
+                            'Não foi possível concluir a leitura desta prova. Você pode tentar reprocessar abaixo.'}
+                        </Typography>
+                      </Box>
+                    </Stack>
+
+                    <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+                      {(detail?.canRetry ?? activeSummary.canRetry) ? (
+                        <>
+                          {((detail?.failedBatches ?? activeSummary.failedBatches ?? 0) > 0 ||
+                            (detail?.answerKeyStatus ?? activeSummary.answerKeyStatus) === 'FAILED') && (
+                            <Button
+                              variant="contained"
+                              color="error"
+                              size="small"
+                              startIcon={<RefreshIcon />}
+                              disabled={retryingAction !== null}
+                              onClick={() => handleRetryJob(activeSummary.id, 'FAILED_ONLY')}
+                            >
+                              {(detail?.failedBatches ?? activeSummary.failedBatches ?? 0) > 0
+                                ? `Reprocessar ${detail?.failedBatches ?? activeSummary.failedBatches} bloco(s) com falha`
+                                : 'Reprocessar gabarito'}
+                            </Button>
+                          )}
+
+                          <Button
+                            variant="outlined"
+                            color="error"
+                            size="small"
+                            startIcon={<ReplayIcon />}
+                            disabled={retryingAction !== null}
+                            onClick={() => handleRetryJob(activeSummary.id, 'FULL')}
+                          >
+                            Reprocessar prova inteira
+                          </Button>
+                        </>
+                      ) : (
+                        <Typography variant="caption" color="text.secondary">
+                          O arquivo original não está mais disponível para reprocessamento automático. Envie o PDF novamente.
+                        </Typography>
+                      )}
+
+                      {questions.length > 0 && (
+                        <Button
+                          variant="outlined"
+                          color="primary"
+                          size="small"
+                          startIcon={<RateReviewIcon />}
+                          disabled={openingReview}
+                          onClick={() => handleOpenReview(activeSummary.id)}
+                        >
+                          Revisar {questions.length} questões extraídas
+                        </Button>
+                      )}
+                    </Stack>
+                  </Stack>
+                </Paper>
+              )}
+
+              {detail?.batches && detail.batches.length > 0 && (
+                <Paper
+                  variant="outlined"
+                  sx={{
+                    p: 1.5,
+                    borderRadius: 1,
+                    bgcolor: isDark ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.015)',
+                  }}
+                >
+                  <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1 }}>
+                    <Typography variant="caption" sx={{ fontWeight: 800, color: 'text.secondary', textTransform: 'uppercase' }}>
+                      Blocos de Páginas ({detail.completedBatches}/{detail.totalBatches} concluídos)
+                    </Typography>
+                  </Stack>
+
+                  <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+                    {detail.batches.map((b) => {
+                      const bFailed = b.status === 'FAILED';
+                      const bDone = b.status === 'COMPLETED';
+                      const bRunning = b.status === 'PROCESSING';
+                      const canRetryThisBatch =
+                        Boolean(detail.canRetry) &&
+                        activeSummary.status !== 'PROCESSING' &&
+                        activeSummary.status !== 'QUEUED' &&
+                        (bFailed || bDone);
+                      const pageRangeLabel =
+                        b.startPage === b.endPage
+                          ? `pág. ${b.startPage}`
+                          : `págs. ${b.startPage} a ${b.endPage}`;
+
+                      return (
+                        <Tooltip
+                          key={b.batchIndex}
+                          title={
+                            bFailed
+                              ? b.userFriendlyError || 'Falha ao processar este bloco. Clique para reprocessar.'
+                              : bDone
+                              ? `${b.questionCount} questão(ões) extraída(s). Você pode reprocessar este bloco se necessário.`
+                              : bRunning
+                              ? 'Processando este bloco...'
+                              : 'Aguardando na fila'
+                          }
+                        >
+                          <Paper
+                            variant="outlined"
+                            sx={{
+                              px: 1.25,
+                              py: 0.6,
+                              borderRadius: 1,
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: 0.75,
+                              borderColor: bFailed
+                                ? 'error.main'
+                                : bDone
+                                ? 'success.main'
+                                : bRunning
+                                ? 'primary.main'
+                                : 'divider',
+                              bgcolor: bFailed
+                                ? 'rgba(244, 67, 54, 0.08)'
+                                : bDone
+                                ? 'rgba(76, 175, 80, 0.06)'
+                                : 'background.paper',
+                            }}
+                          >
+                            {bFailed ? (
+                              <ErrorOutlineIcon color="error" sx={{ fontSize: 16 }} />
+                            ) : bDone ? (
+                              <CheckCircleIcon color="success" sx={{ fontSize: 16 }} />
+                            ) : bRunning ? (
+                              <CircularProgress size={13} color="primary" />
+                            ) : (
+                              <ScheduleIcon color="action" sx={{ fontSize: 15 }} />
+                            )}
+
+                            <Typography variant="caption" sx={{ fontWeight: 700 }}>
+                              Bloco {b.batchIndex + 1} ({pageRangeLabel})
+                            </Typography>
+
+                            {bDone && (
+                              <Typography variant="caption" color="text.secondary">
+                                · {b.questionCount}q
+                              </Typography>
+                            )}
+
+                            {canRetryThisBatch && (
+                              <IconButton
+                                size="small"
+                                color={bFailed ? 'error' : 'default'}
+                                disabled={retryingAction !== null}
+                                onClick={() => handleRetryBatch(activeSummary.id, b.batchIndex)}
+                                sx={{ p: 0.25, ml: 0.25 }}
+                                aria-label={`Reprocessar bloco ${b.batchIndex + 1}`}
+                              >
+                                <RefreshIcon sx={{ fontSize: 15 }} />
+                              </IconButton>
+                            )}
+                          </Paper>
+                        </Tooltip>
+                      );
+                    })}
+                  </Box>
+                </Paper>
+              )}
+
+              {detail?.hasAnswerKey && (
+                <Paper
+                  variant="outlined"
+                  sx={{
+                    p: 1.5,
+                    borderRadius: 1,
+                    borderColor:
+                      detail.answerKeyStatus === 'FAILED'
+                        ? 'error.main'
+                        : detail.answerKeyStatus === 'COMPLETED'
+                        ? 'success.main'
+                        : detail.answerKeyStatus === 'PROCESSING'
+                        ? 'primary.main'
+                        : 'divider',
+                    bgcolor:
+                      detail.answerKeyStatus === 'FAILED'
+                        ? 'rgba(244, 67, 54, 0.06)'
+                        : detail.answerKeyStatus === 'COMPLETED'
+                        ? 'rgba(76, 175, 80, 0.05)'
+                        : isDark
+                        ? 'rgba(255,255,255,0.02)'
+                        : 'rgba(0,0,0,0.015)',
+                  }}
+                >
+                  <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={1}>
+                    <Stack direction="row" spacing={1} alignItems="center">
+                      {detail.answerKeyStatus === 'FAILED' ? (
+                        <ErrorOutlineIcon color="error" sx={{ fontSize: 18 }} />
+                      ) : detail.answerKeyStatus === 'COMPLETED' ? (
+                        <CheckCircleIcon color="success" sx={{ fontSize: 18 }} />
+                      ) : detail.answerKeyStatus === 'PROCESSING' ? (
+                        <CircularProgress size={16} color="primary" />
+                      ) : (
+                        <ScheduleIcon color="action" sx={{ fontSize: 18 }} />
+                      )}
+                      <Box>
+                        <Typography variant="caption" sx={{ fontWeight: 800, color: 'text.secondary', textTransform: 'uppercase', display: 'block', lineHeight: 1.2 }}>
+                          Gabarito Oficial {detail.answerKeyFileName ? `(${detail.answerKeyFileName})` : ''}
+                        </Typography>
+                        <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                          {detail.answerKeyStatus === 'COMPLETED'
+                            ? `Gabarito lido (${detail.answerKeyResult?.answers?.length || 0} respostas identificadas)`
+                            : detail.answerKeyStatus === 'PROCESSING'
+                            ? 'Lendo gabarito oficial...'
+                            : detail.answerKeyStatus === 'FAILED'
+                            ? detail.answerKeyError || 'Não foi possível ler o gabarito anexado.'
+                            : 'Aguardando conclusão dos blocos da prova'}
+                        </Typography>
+                      </Box>
+                    </Stack>
+
+                    {detail.canRetry &&
+                      activeSummary.status !== 'PROCESSING' &&
+                      activeSummary.status !== 'QUEUED' &&
+                      (detail.answerKeyStatus === 'FAILED' || detail.answerKeyStatus === 'COMPLETED') && (
+                        <Button
+                          size="small"
+                          color={detail.answerKeyStatus === 'FAILED' ? 'error' : 'inherit'}
+                          variant={detail.answerKeyStatus === 'FAILED' ? 'contained' : 'outlined'}
+                          startIcon={<RefreshIcon fontSize="small" />}
+                          disabled={retryingAction !== null}
+                          onClick={() => handleRetryAnswerKey(activeSummary.id)}
+                          sx={{ textTransform: 'none', fontWeight: 700 }}
+                        >
+                          Reprocessar gabarito
+                        </Button>
+                      )}
+                  </Stack>
+                </Paper>
               )}
 
               {activeSummary.extractionEngine === 'legacy' && activeSummary.fallbackReason && (

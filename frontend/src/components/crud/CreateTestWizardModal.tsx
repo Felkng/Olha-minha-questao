@@ -73,6 +73,7 @@ import { CreateOriginModal } from './CreateOriginModal';
 import { CreateAreaModal } from './CreateAreaModal';
 import { SimilarTestDecisionDialog } from './SimilarTestDecisionDialog';
 import { sortQuestionsByIdentifier } from '../../utils/questionUtils';
+import { validateExtractedExam } from '../../utils/examValidationUtils';
 import { FormattedText, stripRichTextMarkup } from '../common/FormattedText';
 import { QuestionFormFields } from './QuestionFormFields';
 import {
@@ -101,6 +102,8 @@ interface QuestionForm {
   originalIdentifier?: string;
   questionType: QuestionType;
   section?: string;
+  areaId?: number | '';
+  areaName?: string;
   enunciado: string;
   images?: string[];
   textualReferenceIndex?: number | null;
@@ -292,12 +295,17 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
           ) {
             refIndices.unshift(pq.textualReferenceIndex);
           }
+          const normalizedAreaName = pq.areaName
+            ? pq.areaName.trim().replace(/\s+/g, ' ').toUpperCase()
+            : '';
           return {
             id: `q_${Date.now()}_${idx}`,
             identifier: pq.identifier || (qType === 'DISCURSIVE' ? 'Discursiva' : `${idx + 1}`),
             originalIdentifier: pq.identifier || (qType === 'DISCURSIVE' ? 'Discursiva' : `${idx + 1}`),
             questionType: qType,
             section: pq.section,
+            areaId: '',
+            areaName: normalizedAreaName || undefined,
             enunciado: pq.enunciado || '',
             images: pq.images || [],
             textualReferenceIndex: refIndices.length > 0 ? refIndices[0] : null,
@@ -417,6 +425,32 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
   const duplicates = getDuplicateIdentifiers();
 
   const [filterOnlyDuplicates, setFilterOnlyDuplicates] = useState(false);
+  const [filterOnlyReview, setFilterOnlyReview] = useState(false);
+
+  const examValidation = React.useMemo(
+    () => validateExtractedExam(questions),
+    [questions]
+  );
+
+  // Sincroniza areaName sugerida com áreas existentes no sistema (case-insensitive)
+  useEffect(() => {
+    if (areas.length === 0 || questions.length === 0) return;
+    let changed = false;
+    const synced = questions.map((q) => {
+      if (!q.areaId && q.areaName) {
+        const norm = q.areaName.trim().toUpperCase();
+        const match = areas.find((a) => a.name.trim().toUpperCase() === norm);
+        if (match) {
+          changed = true;
+          return { ...q, areaId: match.id, areaName: match.name };
+        }
+      }
+      return q;
+    });
+    if (changed) {
+      setQuestions(synced);
+    }
+  }, [areas, questions]);
 
   // Sections that actually contain duplicated/conflicting questions
   const conflictingSections = React.useMemo(() => {
@@ -645,7 +679,7 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
   // Update question field
   const handleUpdateQuestion = (
     index: number,
-    field: 'identifier' | 'enunciado' | 'textualReferenceIndex' | 'textualReferenceIndices' | 'questionType',
+    field: 'identifier' | 'enunciado' | 'textualReferenceIndex' | 'textualReferenceIndices' | 'questionType' | 'areaId' | 'areaName',
     val: any
   ) => {
     const updated = [...questions];
@@ -899,15 +933,27 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
       return;
     }
 
-    // Validate minimum alternatives (only for objective questions)
+    // Validate minimum alternatives, identifiers and enunciado
     for (let i = 0; i < questions.length; i++) {
-      const isDiscursive = questions[i].questionType === 'DISCURSIVE';
-      if (!isDiscursive && questions[i].alternatives.length < 2) {
-        setErrorMessage(`A questão ${questions[i].identifier || i + 1} deve conter no mínimo 2 alternativas.`);
+      const q = questions[i];
+      const qVal = examValidation.byQuestionId[q.id];
+      const isDiscursive = q.questionType === 'DISCURSIVE';
+      if (!q.enunciado.trim()) {
+        setErrorMessage(`A questão ${q.identifier || i + 1} possui enunciado em branco.`);
         return;
       }
-      if (!questions[i].enunciado.trim()) {
-        setErrorMessage(`A questão ${questions[i].identifier || i + 1} possui enunciado em branco.`);
+      if (!isDiscursive && q.alternatives.length < 2) {
+        setErrorMessage(`A questão ${q.identifier || i + 1} deve conter no mínimo 2 alternativas.`);
+        return;
+      }
+      if (!isDiscursive && qVal?.hasEmptyAlternativeIdentifier) {
+        setErrorMessage(`A questão ${q.identifier || i + 1} possui alternativa sem identificador preenchido.`);
+        return;
+      }
+      if (!isDiscursive && qVal && qVal.duplicateAlternativeIdentifiers.length > 0) {
+        setErrorMessage(
+          `A questão ${q.identifier || i + 1} possui identificadores de alternativas repetidos (${qVal.duplicateAlternativeIdentifiers.join(', ')}). Corrija antes de salvar.`
+        );
         return;
       }
     }
@@ -949,6 +995,10 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
             : q.textualReferenceIndex !== undefined && q.textualReferenceIndex !== null
               ? [Number(q.textualReferenceIndex)]
               : [];
+          const resolvedQAreaId = q.areaId ? Number(q.areaId) : null;
+          const resolvedQAreaName = !resolvedQAreaId && q.areaName?.trim()
+            ? q.areaName.trim().replace(/\s+/g, ' ').toUpperCase()
+            : null;
           return {
             identifier: q.identifier.trim(),
             questionType: q.questionType || 'OBJECTIVE',
@@ -956,7 +1006,8 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
             images: q.images || [],
             year: Number(year),
             originId: originId ? Number(originId) : null,
-            areaId: areaId ? Number(areaId) : null,
+            areaId: resolvedQAreaId ?? (resolvedQAreaName ? null : (areaId ? Number(areaId) : null)),
+            areaName: resolvedQAreaName,
             textualReferenceIndex: refIndices.length > 0 ? refIndices[0] : null,
             textualReferenceIndices: refIndices,
             alternatives: isDiscursive ? [] : serializeAlternativesForApi(q.alternatives),
@@ -1480,6 +1531,95 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
               </Paper>
             )}
 
+            {examValidation.totalNeedsReviewCount > 0 && (
+              <Paper
+                elevation={0}
+                sx={{
+                  p: 2,
+                  borderRadius: 1,
+                  border: `1.5px solid ${
+                    examValidation.totalBlockingErrorCount > 0
+                      ? '#f44336'
+                      : PALETTE_COLORS.secondary
+                  }`,
+                  backgroundColor:
+                    examValidation.totalBlockingErrorCount > 0
+                      ? 'rgba(244, 67, 54, 0.06)'
+                      : isDark
+                      ? 'rgba(90, 166, 226, 0.08)'
+                      : 'rgba(90, 166, 226, 0.1)',
+                }}
+              >
+                <Stack spacing={1.25}>
+                  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1 }}>
+                    <Stack direction="row" spacing={1} alignItems="center">
+                      <WarningAmberIcon
+                        sx={{
+                          color:
+                            examValidation.totalBlockingErrorCount > 0
+                              ? 'error.main'
+                              : PALETTE_COLORS.secondary,
+                          fontSize: 24,
+                        }}
+                      />
+                      <Typography variant="subtitle2" sx={{ fontWeight: 800 }}>
+                        Validador da Prova: {examValidation.totalNeedsReviewCount}{' '}
+                        {examValidation.totalNeedsReviewCount === 1
+                          ? 'questão precisa de revisão'
+                          : 'questões precisam de revisão'}
+                      </Typography>
+                    </Stack>
+
+                    <FormControlLabel
+                      control={
+                        <Switch
+                          size="small"
+                          checked={filterOnlyReview}
+                          onChange={(e) => setFilterOnlyReview(e.target.checked)}
+                          color="secondary"
+                        />
+                      }
+                      label={
+                        <Typography variant="caption" sx={{ fontWeight: 700, color: 'text.secondary' }}>
+                          Exibir apenas para revisão
+                        </Typography>
+                      }
+                      sx={{ m: 0 }}
+                    />
+                  </Box>
+
+                  <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+                    {examValidation.unequalAlternativesQuestionsCount > 0 &&
+                      examValidation.majorityAlternativesCount !== null && (
+                        <Chip
+                          size="small"
+                          color="secondary"
+                          label={`${examValidation.unequalAlternativesQuestionsCount} com quantidade de alternativas diferente da maioria (${examValidation.majorityAlternativesCount})`}
+                          sx={{ fontWeight: 700 }}
+                        />
+                      )}
+                    {examValidation.duplicateAltIdQuestionsCount > 0 && (
+                      <Chip
+                        size="small"
+                        color="error"
+                        label={`${examValidation.duplicateAltIdQuestionsCount} com identificadores de alternativas repetidos`}
+                        sx={{ fontWeight: 700 }}
+                      />
+                    )}
+                    {examValidation.emptyAltContentQuestionsCount > 0 && (
+                      <Chip
+                        size="small"
+                        color="secondary"
+                        variant="outlined"
+                        label={`${examValidation.emptyAltContentQuestionsCount} com alternativa vazia`}
+                        sx={{ fontWeight: 600 }}
+                      />
+                    )}
+                  </Stack>
+                </Stack>
+              </Paper>
+            )}
+
             {/* Gerenciamento de Textos de Apoio / Referências Textuais */}
             <Paper variant="outlined" sx={{ p: 2, borderRadius: 1, bgcolor: isDark ? 'background.paper' : '#fbfbfb', minWidth: 0, maxWidth: '100%', overflow: 'hidden' }}>
               <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1, minWidth: 0 }}>
@@ -1695,12 +1835,24 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
               </Stack>
             </Box>
 
-            {(filterOnlyDuplicates
-              ? questions.filter((q) => duplicates.includes((q.identifier || '').trim().toLowerCase()))
-              : questions
-            ).map((q) => {
+            {questions
+              .filter((q) => {
+                if (filterOnlyDuplicates && !duplicates.includes((q.identifier || '').trim().toLowerCase())) {
+                  return false;
+                }
+                if (filterOnlyReview && !examValidation.byQuestionId[q.id]?.needsReview) {
+                  return false;
+                }
+                return true;
+              })
+              .map((q) => {
               const qIndex = questions.findIndex((item) => item.id === q.id);
               const isDuplicate = duplicates.includes((q.identifier || '').trim().toLowerCase());
+              const qVal = examValidation.byQuestionId[q.id];
+              const hasAltBlockingError = Boolean(
+                qVal && (qVal.duplicateAlternativeIdentifiers.length > 0 || qVal.hasEmptyAlternativeIdentifier || qVal.lessThanTwoAlternatives)
+              );
+              const hasUnequalAlts = Boolean(qVal?.unequalAlternativesCount);
               return (
                 <Accordion
                   key={q.id}
@@ -1714,8 +1866,18 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
                   }}
                   onFocus={() => setActiveQuestionIndex(qIndex)}
                   sx={{
-                    border: isDuplicate ? '1.5px solid #f44336' : '1px solid',
-                    borderColor: isDuplicate ? 'error.main' : 'divider',
+                    border:
+                      isDuplicate || hasAltBlockingError
+                        ? '1.5px solid #f44336'
+                        : hasUnequalAlts
+                        ? `1.5px solid ${PALETTE_COLORS.secondary}`
+                        : '1px solid',
+                    borderColor:
+                      isDuplicate || hasAltBlockingError
+                        ? 'error.main'
+                        : hasUnequalAlts
+                        ? 'secondary.main'
+                        : 'divider',
                     borderRadius: '6px !important',
                     mb: 1.5,
                     width: '100%',
@@ -1791,6 +1953,57 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
                       {isDuplicate && (
                         <Chip
                           label="Duplicada"
+                          color="error"
+                          size="small"
+                          sx={{
+                            fontWeight: 700,
+                            height: 24,
+                            fontSize: '0.72rem',
+                            flexShrink: 0,
+                          }}
+                        />
+                      )}
+
+                      {hasUnequalAlts && (
+                        <Tooltip
+                          title={`Esta questão possui ${q.alternatives.length} alternativa(s), diferente da maioria da prova (${qVal?.expectedAlternativesCount}). Clique para revisar.`}
+                        >
+                          <Chip
+                            icon={<WarningAmberIcon sx={{ fontSize: '0.9rem !important' }} />}
+                            label="Revisar alternativas"
+                            color="secondary"
+                            size="small"
+                            sx={{
+                              fontWeight: 700,
+                              height: 24,
+                              fontSize: '0.72rem',
+                              flexShrink: 0,
+                            }}
+                          />
+                        </Tooltip>
+                      )}
+
+                      {qVal && qVal.duplicateAlternativeIdentifiers.length > 0 && (
+                        <Tooltip
+                          title={`Identificadores de alternativas repetidos: ${qVal.duplicateAlternativeIdentifiers.join(', ')}`}
+                        >
+                          <Chip
+                            label="Alt. repetida"
+                            color="error"
+                            size="small"
+                            sx={{
+                              fontWeight: 700,
+                              height: 24,
+                              fontSize: '0.72rem',
+                              flexShrink: 0,
+                            }}
+                          />
+                        </Tooltip>
+                      )}
+
+                      {qVal?.hasEmptyAlternativeIdentifier && (
+                        <Chip
+                          label="Alt. sem letra"
                           color="error"
                           size="small"
                           sx={{
@@ -1907,8 +2120,9 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
                       <Chip
                         label={`${q.alternatives.length} alts`}
                         size="small"
-                        variant="outlined"
-                        sx={{ flexShrink: 0, minWidth: 60, height: 24 }}
+                        color={hasUnequalAlts ? 'secondary' : 'default'}
+                        variant={hasUnequalAlts ? 'filled' : 'outlined'}
+                        sx={{ flexShrink: 0, minWidth: 60, height: 24, fontWeight: hasUnequalAlts ? 700 : 500 }}
                       />
 
                       {/* Delete question button */}
@@ -1938,12 +2152,103 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
                           <MenuItem value="DISCURSIVE">Discursiva (Sem alternativas)</MenuItem>
                         </Select>
                       </FormControl>
+
+                      <FormControl size="small" sx={{ minWidth: 220 }}>
+                        <InputLabel>Área da Questão</InputLabel>
+                        <Select
+                          value={q.areaId ? String(q.areaId) : q.areaName ? '__NEW__' : ''}
+                          label="Área da Questão"
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            if (val === '') {
+                              setQuestions((prev) => {
+                                const copy = [...prev];
+                                copy[qIndex] = { ...copy[qIndex], areaId: '', areaName: undefined };
+                                return copy;
+                              });
+                            } else if (val === '__NEW__') {
+                              setQuestions((prev) => {
+                                const copy = [...prev];
+                                copy[qIndex] = {
+                                  ...copy[qIndex],
+                                  areaId: '',
+                                  areaName: copy[qIndex].areaName || 'NOVA ÁREA',
+                                };
+                                return copy;
+                              });
+                            } else {
+                              const selectedArea = areas.find((a) => a.id === Number(val));
+                              setQuestions((prev) => {
+                                const copy = [...prev];
+                                copy[qIndex] = {
+                                  ...copy[qIndex],
+                                  areaId: Number(val),
+                                  areaName: selectedArea?.name,
+                                };
+                                return copy;
+                              });
+                            }
+                          }}
+                        >
+                          <MenuItem value="">
+                            <em>Herdar área da prova</em>
+                          </MenuItem>
+                          {q.areaName && !q.areaId && (
+                            <MenuItem value="__NEW__">
+                              Nova área: {q.areaName}
+                            </MenuItem>
+                          )}
+                          {areas.map((a) => (
+                            <MenuItem key={a.id} value={String(a.id)}>
+                              {a.name}
+                            </MenuItem>
+                          ))}
+                        </Select>
+                      </FormControl>
+
+                      {!q.areaId && q.areaName && (
+                        <TextField
+                          label="Nome da Nova Área (será criada ao salvar)"
+                          value={q.areaName}
+                          onChange={(e) => {
+                            const upper = e.target.value.toUpperCase();
+                            setQuestions((prev) => {
+                              const copy = [...prev];
+                              copy[qIndex] = { ...copy[qIndex], areaId: '', areaName: upper };
+                              return copy;
+                            });
+                          }}
+                          size="small"
+                          sx={{ minWidth: 230 }}
+                          inputProps={{ maxLength: 100 }}
+                        />
+                      )}
+
                       {q.questionType === 'DISCURSIVE' && (
                         <Typography variant="caption" color="text.secondary">
                           Questões discursivas não precisam de alternativas ou gabarito objetivo.
                         </Typography>
                       )}
                     </Box>
+
+                    {qVal && (qVal.blockingMessages.length > 0 || qVal.reviewMessages.length > 0) && (
+                      <Alert
+                        severity={qVal.hasBlockingError ? 'error' : 'info'}
+                        sx={{
+                          mb: 2,
+                          py: 0.5,
+                          ...(!qVal.hasBlockingError
+                            ? {
+                                border: '1px solid',
+                                borderColor: 'secondary.main',
+                                '& .MuiAlert-icon': { color: 'secondary.main' },
+                              }
+                            : {}),
+                        }}
+                      >
+                        {[...qVal.blockingMessages, ...qVal.reviewMessages].join(' ')}
+                      </Alert>
+                    )}
 
                     <QuestionFormFields
                       hideAlternatives={q.questionType === 'DISCURSIVE'}
@@ -2330,13 +2635,30 @@ export const CreateTestWizardModal: React.FC<CreateTestWizardModalProps> = ({
               {questions.map((q, idx) => {
                 const isAnnulled = q.alternatives.length > 0 && q.alternatives.every((a) => a.isCorrect);
                 const correct = isAnnulled ? null : q.alternatives.find((a) => a.isCorrect);
+                const qVal = examValidation.byQuestionId[q.id];
                 return (
                   <Paper key={q.id} variant="outlined" sx={{ p: 1.5, borderRadius: 1 }}>
                     <Stack direction="row" spacing={1.5} alignItems="center">
                       <Chip label={`#${q.identifier || idx + 1}`} size="small" sx={{ fontWeight: 700 }} />
                       <Typography variant="body2" sx={{ flex: 1 }} noWrap>
-                        {q.enunciado ? q.enunciado.substring(0, 100) + '...' : 'Sem enunciado'}
+                        {q.enunciado ? stripRichTextMarkup(q.enunciado).substring(0, 100) + '...' : 'Sem enunciado'}
                       </Typography>
+                      {qVal?.unequalAlternativesCount && (
+                        <Chip
+                          label={`Revisar (${q.alternatives.length} alts)`}
+                          size="small"
+                          color="secondary"
+                          sx={{ fontWeight: 700 }}
+                        />
+                      )}
+                      {qVal && qVal.duplicateAlternativeIdentifiers.length > 0 && (
+                        <Chip
+                          label="Alt. repetida"
+                          size="small"
+                          color="error"
+                          sx={{ fontWeight: 700 }}
+                        />
+                      )}
                       {(() => {
                         const totalAltImgs = q.alternatives.reduce((acc, a) => acc + (a.images?.length || 0), 0);
                         const totalImgs = (q.images?.length || 0) + totalAltImgs;

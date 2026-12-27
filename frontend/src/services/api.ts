@@ -750,6 +750,37 @@ export const cancelOrDeleteExamImportJob = async (jobId: number): Promise<void> 
   await apiClient.delete(`/tests/import-jobs/${jobId}`);
 };
 
+export const retryExamImportJob = async (
+  jobId: number,
+  mode: 'FAILED_ONLY' | 'FULL' = 'FAILED_ONLY'
+): Promise<import('../types').ExamImportJobSummary> => {
+  const response = await apiClient.post<import('../types').ExamImportJobSummary>(
+    `/tests/import-jobs/${jobId}/retry`,
+    null,
+    { params: { mode } }
+  );
+  return response.data;
+};
+
+export const retryExamImportBatch = async (
+  jobId: number,
+  batchIndex: number
+): Promise<import('../types').ExamImportJobSummary> => {
+  const response = await apiClient.post<import('../types').ExamImportJobSummary>(
+    `/tests/import-jobs/${jobId}/batches/${batchIndex}/retry`
+  );
+  return response.data;
+};
+
+export const retryExamImportAnswerKey = async (
+  jobId: number
+): Promise<import('../types').ExamImportJobSummary> => {
+  const response = await apiClient.post<import('../types').ExamImportJobSummary>(
+    `/tests/import-jobs/${jobId}/answer-key/retry`
+  );
+  return response.data;
+};
+
 export const getTestEvaluation = async (testId: number): Promise<TestEvaluation> => {
   const response = await apiClient.get<TestEvaluation>(`/tests/${testId}/evaluation`);
   return {

@@ -686,6 +686,7 @@ export type BoardElement =
 export interface ParsedAlternative {
   identifier: string;
   text: string;
+  images?: string[];
 }
 
 export interface ParsedQuestion {
@@ -695,6 +696,7 @@ export interface ParsedQuestion {
   alternatives: ParsedAlternative[];
   images?: string[];
   section?: string;
+  areaName?: string;
   textualReferenceIndex?: number | null;
   textualReferenceIndices?: number[];
   isDuplicate?: boolean;
@@ -754,6 +756,18 @@ export type ExamImportJobStatus =
   | 'FAILED'
   | 'CANCELLED';
 
+export type ExamImportBatchStatus = 'PENDING' | 'PROCESSING' | 'COMPLETED' | 'FAILED';
+
+export interface ExamImportBatchSummary {
+  batchIndex: number;
+  startPage: number;
+  endPage: number;
+  status: ExamImportBatchStatus;
+  questionCount: number;
+  attemptCount: number;
+  userFriendlyError?: string | null;
+}
+
 export interface ExamImportJobSummary {
   id: number;
   userId?: number | null;
@@ -767,6 +781,7 @@ export interface ExamImportJobSummary {
   priority: number;
   progressPercent: number;
   completedBatches: number;
+  failedBatches?: number;
   totalBatches: number;
   totalPages: number;
   extractedQuestionCount: number;
@@ -776,13 +791,18 @@ export interface ExamImportJobSummary {
   examFileName?: string | null;
   answerKeyFileName?: string | null;
   hasAnswerKey: boolean;
+  answerKeyStatus?: string | null;
+  answerKeyError?: string | null;
   errorMessage?: string | null;
+  userFriendlyError?: string | null;
+  canRetry?: boolean;
   createdTestId?: number | null;
   createdAt: string;
   updatedAt: string;
 }
 
 export interface ExamImportJobDetail extends ExamImportJobSummary {
+  batches?: ExamImportBatchSummary[];
   partialResult?: ParsedExamResponse | null;
   answerKeyResult?: ParsedAnswerKeyResponse | null;
 }
@@ -831,6 +851,7 @@ export interface TestWithQuestionsRequest {
     year?: number;
     originId?: number | null;
     areaId?: number | null;
+    areaName?: string | null;
     subjectId?: number | null;
     correctAlternativeId?: number | null;
     textualReferenceId?: number | null;

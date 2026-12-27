@@ -7,6 +7,9 @@ import {
   EnqueueExamImportPayload,
   getExamImportJobDetail,
   getMyExamImportJobs,
+  retryExamImportAnswerKey,
+  retryExamImportBatch,
+  retryExamImportJob,
   updateExamImportJobPriority,
 } from '../services/api';
 import { useAuth } from './AuthContext';
@@ -21,6 +24,9 @@ interface ExamImportContextValue {
   enqueueJob: (payload: EnqueueExamImportPayload) => Promise<ExamImportJobSummary>;
   changeJobPriority: (jobId: number, priority: number) => Promise<void>;
   cancelOrRemoveJob: (jobId: number) => Promise<void>;
+  retryJob: (jobId: number, mode?: 'FAILED_ONLY' | 'FULL') => Promise<ExamImportJobSummary>;
+  retryBatch: (jobId: number, batchIndex: number) => Promise<ExamImportJobSummary>;
+  retryAnswerKey: (jobId: number) => Promise<ExamImportJobSummary>;
   markJobCompleted: (jobId: number, createdTestId?: number | null) => Promise<void>;
   openMonitor: (jobId?: number) => void;
   closeMonitor: () => void;
@@ -108,6 +114,33 @@ export const ExamImportProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     []
   );
 
+  const retryJob = useCallback(
+    async (jobId: number, mode: 'FAILED_ONLY' | 'FULL' = 'FAILED_ONLY') => {
+      const updated = await retryExamImportJob(jobId, mode);
+      setJobs((prev) => [updated, ...prev.filter((j) => j.id !== updated.id)]);
+      return updated;
+    },
+    []
+  );
+
+  const retryBatch = useCallback(
+    async (jobId: number, batchIndex: number) => {
+      const updated = await retryExamImportBatch(jobId, batchIndex);
+      setJobs((prev) => [updated, ...prev.filter((j) => j.id !== updated.id)]);
+      return updated;
+    },
+    []
+  );
+
+  const retryAnswerKey = useCallback(
+    async (jobId: number) => {
+      const updated = await retryExamImportAnswerKey(jobId);
+      setJobs((prev) => [updated, ...prev.filter((j) => j.id !== updated.id)]);
+      return updated;
+    },
+    []
+  );
+
   const markJobCompleted = useCallback(
     async (jobId: number, createdTestId?: number | null) => {
       await completeExamImportJob(jobId, createdTestId);
@@ -149,6 +182,9 @@ export const ExamImportProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       enqueueJob,
       changeJobPriority,
       cancelOrRemoveJob,
+      retryJob,
+      retryBatch,
+      retryAnswerKey,
       markJobCompleted,
       openMonitor,
       closeMonitor,
@@ -165,6 +201,9 @@ export const ExamImportProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       enqueueJob,
       changeJobPriority,
       cancelOrRemoveJob,
+      retryJob,
+      retryBatch,
+      retryAnswerKey,
       markJobCompleted,
       openMonitor,
       closeMonitor,

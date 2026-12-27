@@ -157,6 +157,17 @@ export const QuestionFormFields: React.FC<QuestionFormFieldsProps> = ({
   };
 
   // --- Handlers para alternativas ---
+  const handleAltIdentifierChange = (altIndex: number, rawIdentifier: string) => {
+    const cleaned = rawIdentifier.slice(0, 10).toUpperCase();
+    onAlternativesChange((prev) => {
+      const copy = [...prev];
+      if (copy[altIndex]) {
+        copy[altIndex] = { ...copy[altIndex], identifier: cleaned };
+      }
+      return copy;
+    });
+  };
+
   const handleAltTextChange = (altIndex: number, text: string) => {
     onAlternativesChange((prev) => {
       const copy = [...prev];
@@ -697,7 +708,18 @@ export const QuestionFormFields: React.FC<QuestionFormFieldsProps> = ({
       )}
 
       {/* 6. SEÇÃO DE ALTERNATIVAS DA QUESTÃO */}
-      {!hideAlternatives && (
+      {!hideAlternatives && (() => {
+        const altIdCounts: Record<string, number> = {};
+        alternatives.forEach((a) => {
+          const norm = (a.identifier || '').trim().toUpperCase();
+          if (norm) {
+            altIdCounts[norm] = (altIdCounts[norm] || 0) + 1;
+          }
+        });
+        const duplicateAltIds = Object.keys(altIdCounts).filter((k) => altIdCounts[k] > 1);
+        const hasEmptyAltId = alternatives.some((a) => !(a.identifier || '').trim());
+
+        return (
       <Box>
         <Typography variant="subtitle2" sx={{ fontWeight: 800, mb: 1 }}>
           ALTERNATIVAS DA QUESTÃO{' '}
@@ -710,6 +732,10 @@ export const QuestionFormFields: React.FC<QuestionFormFieldsProps> = ({
           {alternatives.map((alt, aIndex) => {
             const isCorrect = !isAnnulled && correctAltIndex === aIndex;
             const isDraggingThis = draggingAltIndex === aIndex;
+            const normAltId = (alt.identifier || '').trim().toUpperCase();
+            const isAltIdEmpty = !normAltId;
+            const isAltIdDuplicate = Boolean(normAltId && altIdCounts[normAltId] > 1);
+            const hasAltIdError = isAltIdEmpty || isAltIdDuplicate;
 
             return (
               <Paper
@@ -718,14 +744,18 @@ export const QuestionFormFields: React.FC<QuestionFormFieldsProps> = ({
                 sx={{
                   p: 1.25,
                   borderRadius: 1,
-                  borderColor: isAnnulled
+                  borderColor: hasAltIdError
+                    ? 'error.main'
+                    : isAnnulled
                     ? PALETTE_COLORS.warning
                     : isCorrect
                     ? PALETTE_COLORS.success
                     : isDraggingThis
                     ? PALETTE_COLORS.primary
                     : 'divider',
-                  backgroundColor: isAnnulled
+                  backgroundColor: hasAltIdError
+                    ? 'rgba(244, 67, 54, 0.05)'
+                    : isAnnulled
                     ? 'rgba(255, 152, 0, 0.05)'
                     : isCorrect
                     ? 'rgba(75, 241, 81, 0.08)'
@@ -734,7 +764,9 @@ export const QuestionFormFields: React.FC<QuestionFormFieldsProps> = ({
                     : 'background.paper',
                   transition: 'all 0.2s ease',
                   '&:focus-within': {
-                    borderColor: isAnnulled
+                    borderColor: hasAltIdError
+                      ? 'error.main'
+                      : isAnnulled
                       ? PALETTE_COLORS.warning
                       : isCorrect
                       ? PALETTE_COLORS.success
@@ -771,24 +803,51 @@ export const QuestionFormFields: React.FC<QuestionFormFieldsProps> = ({
                     sx={{ p: 0.5 }}
                   />
 
-                  {/* Letra da Alternativa */}
-                  <Chip
-                    label={alt.identifier}
-                    size="small"
-                    sx={{
-                      minWidth: 32,
-                      fontWeight: 700,
-                      backgroundColor: isCorrect ? PALETTE_COLORS.success : undefined,
-                      color: isCorrect ? '#ffffff' : undefined,
-                    }}
-                  />
+                  {/* Identificador Editável da Alternativa */}
+                  <Tooltip
+                    title={
+                      isAltIdEmpty
+                        ? 'Informe o identificador da alternativa (ex: A, B, C)'
+                        : isAltIdDuplicate
+                        ? `Identificador "${normAltId}" repetido nesta questão`
+                        : 'Clique para editar o identificador da alternativa'
+                    }
+                  >
+                    <TextField
+                      value={alt.identifier}
+                      onChange={(e) => handleAltIdentifierChange(aIndex, e.target.value)}
+                      size="small"
+                      error={hasAltIdError}
+                      placeholder="A"
+                      inputProps={{
+                        maxLength: 10,
+                        'aria-label': `Identificador da alternativa ${aIndex + 1}`,
+                        style: {
+                          textAlign: 'center',
+                          fontWeight: 700,
+                          padding: '6px 4px',
+                        },
+                      }}
+                      sx={{
+                        width: 64,
+                        flexShrink: 0,
+                        '& .MuiOutlinedInput-root': {
+                          backgroundColor: hasAltIdError
+                            ? 'rgba(244, 67, 54, 0.08)'
+                            : isCorrect
+                            ? 'rgba(75, 241, 81, 0.16)'
+                            : undefined,
+                        },
+                      }}
+                    />
+                  </Tooltip>
 
                   {/* Input de Texto */}
                   <TextField
                     value={alt.text}
                     onChange={(e) => handleAltTextChange(aIndex, e.target.value)}
                     onPaste={(e) => handleAltPaste(aIndex, e)}
-                    placeholder={`Texto da alternativa ${alt.identifier} (ou cole imagem com Ctrl+V)`}
+                    placeholder={`Texto da alternativa ${alt.identifier || aIndex + 1} (ou cole imagem com Ctrl+V)`}
                     size="small"
                     fullWidth
                   />
@@ -890,6 +949,14 @@ export const QuestionFormFields: React.FC<QuestionFormFieldsProps> = ({
           })}
         </Stack>
 
+        {(duplicateAltIds.length > 0 || hasEmptyAltId) && (
+          <Typography variant="caption" color="error" sx={{ display: 'block', mt: 1, fontWeight: 600 }}>
+            {duplicateAltIds.length > 0
+              ? `Existem identificadores de alternativas repetidos (${duplicateAltIds.join(', ')}). Edite os identificadores para que sejam únicos.`
+              : 'Todas as alternativas devem possuir um identificador preenchido.'}
+          </Typography>
+        )}
+
         <Button
           startIcon={<AddIcon />}
           onClick={handleAddAlternative}
@@ -899,7 +966,8 @@ export const QuestionFormFields: React.FC<QuestionFormFieldsProps> = ({
           Adicionar Alternativa
         </Button>
       </Box>
-      )}
+        );
+      })()}
     </Stack>
   );
 };

@@ -41,6 +41,9 @@ export const ExamProcessingFloatingWidget: React.FC = () => {
 
   const statusText = (() => {
     if (primaryJob.status === 'PROCESSING') {
+      if (primaryJob.answerKeyStatus === 'PROCESSING') {
+        return 'Lendo gabarito oficial...';
+      }
       return isLegacy
         ? 'Processando no formato clássico...'
         : 'Analisando prova com IA...';
@@ -51,7 +54,13 @@ export const ExamProcessingFloatingWidget: React.FC = () => {
     if (isReady) {
       return 'Pronta para revisão';
     }
-    return 'Não foi possível concluir';
+    if ((primaryJob.failedBatches || 0) > 0) {
+      return `${primaryJob.failedBatches} bloco(s) com falha · clique para reprocessar`;
+    }
+    if (primaryJob.answerKeyStatus === 'FAILED') {
+      return 'Falha no gabarito · clique para reprocessar';
+    }
+    return 'Falha no processamento · clique para reprocessar';
   })();
 
   return (
