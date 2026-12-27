@@ -309,6 +309,18 @@ public class QuestionService {
         if (!isDiscursive && (dto.getAlternatives() == null || dto.getAlternatives().size() < 2)) {
             throw new IllegalArgumentException("A questão deve conter no mínimo 2 alternativas.");
         }
+        if (!isDiscursive && dto.getAlternatives() != null) {
+            java.util.Set<String> altIds = new java.util.HashSet<>();
+            for (var altDto : dto.getAlternatives()) {
+                String aid = altDto.getIdentifier() != null ? altDto.getIdentifier().trim().toUpperCase(java.util.Locale.ROOT) : "";
+                if (aid.isEmpty()) {
+                    throw new IllegalArgumentException("Todas as alternativas devem possuir um identificador.");
+                }
+                if (!altIds.add(aid)) {
+                    throw new IllegalArgumentException("Identificador de alternativa duplicado: " + aid);
+                }
+            }
+        }
 
         User creator = null;
         if (userId != null) {
@@ -328,6 +340,16 @@ public class QuestionService {
         if (dto.getAreaId() != null) {
             area = areaRepository.findById(dto.getAreaId())
                     .orElseThrow(() -> new ResourceNotFoundException("Área não encontrada com o id: " + dto.getAreaId()));
+        } else if (dto.getAreaName() != null && !dto.getAreaName().isBlank()) {
+            String normalizedArea = dto.getAreaName().trim().replaceAll("\\s+", " ").toUpperCase(java.util.Locale.ROOT);
+            if (normalizedArea.length() > 100) {
+                normalizedArea = normalizedArea.substring(0, 100).trim();
+            }
+            if (!normalizedArea.isEmpty()) {
+                final String areaKey = normalizedArea;
+                area = areaRepository.findByNameIgnoreCase(areaKey)
+                        .orElseGet(() -> areaRepository.save(Area.builder().name(areaKey).build()));
+            }
         }
 
         Subject subject = null;

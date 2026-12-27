@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Locale;
 
 @Service
 @RequiredArgsConstructor
@@ -52,10 +53,13 @@ public class AreaService {
 
     @Transactional
     public AreaResponseDTO create(AreaRequestDTO dto) {
-        if (areaRepository.existsByNameIgnoreCase(dto.getName())) {
-            throw new IllegalArgumentException("Já existe uma área cadastrada com o nome: " + dto.getName());
+        String normalizedName = normalizeName(dto.getName());
+        dto.setName(normalizedName);
+        if (areaRepository.existsByNameIgnoreCase(normalizedName)) {
+            throw new IllegalArgumentException("Já existe uma área cadastrada com o nome: " + normalizedName);
         }
         Area area = areaMapper.toEntity(dto);
+        area.setName(normalizedName);
         Area saved = areaRepository.save(area);
         return areaMapper.toDTO(saved);
     }
@@ -80,15 +84,24 @@ public class AreaService {
         Area area = areaRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Área não encontrada com o id: " + id));
 
-        areaRepository.findByNameIgnoreCase(dto.getName())
+        String normalizedName = normalizeName(dto.getName());
+        dto.setName(normalizedName);
+
+        areaRepository.findByNameIgnoreCase(normalizedName)
                 .filter(existing -> !existing.getId().equals(id))
                 .ifPresent(existing -> {
-                    throw new IllegalArgumentException("Já existe outra área cadastrada com o nome: " + dto.getName());
+                    throw new IllegalArgumentException("Já existe outra área cadastrada com o nome: " + normalizedName);
                 });
 
         areaMapper.updateEntityFromDTO(dto, area);
+        area.setName(normalizedName);
         Area updated = areaRepository.save(area);
         return areaMapper.toDTO(updated);
+    }
+
+    private String normalizeName(String raw) {
+        if (raw == null) return null;
+        return raw.trim().replaceAll("\\s+", " ").toUpperCase(Locale.ROOT);
     }
 
     @Transactional

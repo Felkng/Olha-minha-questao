@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Locale;
 
 @Service
 @RequiredArgsConstructor
@@ -57,10 +58,13 @@ public class OriginService {
 
     @Transactional
     public OriginResponseDTO create(OriginRequestDTO dto, Long userId) {
-        if (originRepository.existsByNameIgnoreCase(dto.getName())) {
-            throw new IllegalArgumentException("Já existe uma origem cadastrada com o nome: " + dto.getName());
+        String normalizedName = normalizeName(dto.getName());
+        dto.setName(normalizedName);
+        if (originRepository.existsByNameIgnoreCase(normalizedName)) {
+            throw new IllegalArgumentException("Já existe uma origem cadastrada com o nome: " + normalizedName);
         }
         Origin origin = originMapper.toEntity(dto);
+        origin.setName(normalizedName);
         Origin saved = originRepository.save(origin);
         return originMapper.toDTO(saved);
     }
@@ -85,15 +89,24 @@ public class OriginService {
         Origin origin = originRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Origem não encontrada com o id: " + id));
 
-        originRepository.findByNameIgnoreCase(dto.getName())
+        String normalizedName = normalizeName(dto.getName());
+        dto.setName(normalizedName);
+
+        originRepository.findByNameIgnoreCase(normalizedName)
                 .filter(existing -> !existing.getId().equals(id))
                 .ifPresent(existing -> {
-                    throw new IllegalArgumentException("Já existe outra origem cadastrada com o nome: " + dto.getName());
+                    throw new IllegalArgumentException("Já existe outra origem cadastrada com o nome: " + normalizedName);
                 });
 
         originMapper.updateEntityFromDTO(dto, origin);
+        origin.setName(normalizedName);
         Origin updated = originRepository.save(origin);
         return originMapper.toDTO(updated);
+    }
+
+    private String normalizeName(String raw) {
+        if (raw == null) return null;
+        return raw.trim().replaceAll("\\s+", " ").toUpperCase(Locale.ROOT);
     }
 
     @Transactional

@@ -58,7 +58,7 @@ class TestServiceTest {
         assertThat(created.getId()).isNotNull();
         assertThat(created.getName()).isEqualTo("ENEM 2024 - Caderno Branco");
         assertThat(created.getOriginName()).isEqualTo("ENEM_TS_TEST");
-        assertThat(created.getAreaName()).isEqualTo("Ciências Humanas_TS_TEST");
+        assertThat(created.getAreaName()).isEqualTo("CIÊNCIAS HUMANAS_TS_TEST");
 
         TestResponseDTO found = testService.findById(created.getId());
         assertThat(found.getName()).isEqualTo("ENEM 2024 - Caderno Branco");
@@ -390,5 +390,77 @@ class TestServiceTest {
         assertThat(attempts).hasSize(1);
         assertThat(attempts.get(0).getCorrectAnswers()).isEqualTo(2);
         assertThat(attempts.get(0).getScorePercentage()).isEqualTo(100.0);
+    }
+
+    @Test
+    @DisplayName("Deve criar automaticamente área em UPPERCASE e reutilizar área existente ao cadastrar questões")
+    void testCreateWithQuestionsAutoCreatesUppercaseAreaAndReusesExisting() {
+        AreaResponseDTO existing = areaService.create(
+                AreaRequestDTO.builder().name("Engenharia de Software AutoTest").build()
+        );
+        entityManager.flush();
+        assertThat(existing.getName()).isEqualTo("ENGENHARIA DE SOFTWARE AUTOTEST");
+
+        var q1 = github.felkng.olha_minha_questao.dto.question.QuestionRequestDTO.builder()
+                .identifier("1")
+                .enunciado("Questão sobre arquitetura.")
+                .year(2025)
+                .areaName("engenharia de software autotest")
+                .alternatives(List.of(
+                        github.felkng.olha_minha_questao.dto.alternative.AlternativeRequestDTO.builder().identifier("A").text("Alt A").isCorrect(true).build(),
+                        github.felkng.olha_minha_questao.dto.alternative.AlternativeRequestDTO.builder().identifier("B").text("Alt B").isCorrect(false).build()
+                ))
+                .build();
+
+        var q2 = github.felkng.olha_minha_questao.dto.question.QuestionRequestDTO.builder()
+                .identifier("2")
+                .enunciado("Questão sobre cálculo: $$\\int_0^1 x^2 dx = \\frac{1}{3}$$")
+                .year(2025)
+                .areaName("Cálculo Diferencial AutoTest")
+                .alternatives(List.of(
+                        github.felkng.olha_minha_questao.dto.alternative.AlternativeRequestDTO.builder().identifier("A").text("Alt A").isCorrect(false).build(),
+                        github.felkng.olha_minha_questao.dto.alternative.AlternativeRequestDTO.builder().identifier("B").text("Alt B").isCorrect(true).build()
+                ))
+                .build();
+
+        var req = github.felkng.olha_minha_questao.dto.test.TestWithQuestionsRequestDTO.builder()
+                .name("Prova Auto Área 2025")
+                .year(2025)
+                .questions(List.of(q1, q2))
+                .build();
+
+        TestResponseDTO created = testService.createWithQuestions(req, null);
+        entityManager.flush();
+
+        var eval = testService.getTestEvaluation(created.getId());
+        assertThat(eval.getQuestions()).hasSize(2);
+        assertThat(eval.getQuestions().get(0).getArea().getId()).isEqualTo(existing.getId());
+        assertThat(eval.getQuestions().get(0).getArea().getName()).isEqualTo("ENGENHARIA DE SOFTWARE AUTOTEST");
+        assertThat(eval.getQuestions().get(1).getArea().getId()).isNotNull();
+        assertThat(eval.getQuestions().get(1).getArea().getName()).isEqualTo("CÁLCULO DIFERENCIAL AUTOTEST");
+    }
+
+    @Test
+    @DisplayName("Deve rejeitar questão objetiva com identificadores de alternativas repetidos")
+    void testCreateWithQuestionsRejectsDuplicateAlternativeIdentifiers() {
+        var qDup = github.felkng.olha_minha_questao.dto.question.QuestionRequestDTO.builder()
+                .identifier("1")
+                .enunciado("Questão com alternativas repetidas.")
+                .year(2025)
+                .alternatives(List.of(
+                        github.felkng.olha_minha_questao.dto.alternative.AlternativeRequestDTO.builder().identifier("A").text("Alt 1").isCorrect(true).build(),
+                        github.felkng.olha_minha_questao.dto.alternative.AlternativeRequestDTO.builder().identifier("a").text("Alt 2").isCorrect(false).build()
+                ))
+                .build();
+
+        var req = github.felkng.olha_minha_questao.dto.test.TestWithQuestionsRequestDTO.builder()
+                .name("Prova Inválida 2025")
+                .year(2025)
+                .questions(List.of(qDup))
+                .build();
+
+        assertThatThrownBy(() -> testService.createWithQuestions(req, null))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Identificador de alternativa duplicado");
     }
 }

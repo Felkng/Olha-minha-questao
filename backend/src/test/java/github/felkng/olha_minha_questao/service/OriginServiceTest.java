@@ -61,7 +61,7 @@ class OriginServiceTest {
 
         assertThatThrownBy(() -> originService.create(request2))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("Já existe uma origem cadastrada com o nome: fuvest_test");
+                .hasMessageContaining("Já existe uma origem cadastrada com o nome: FUVEST_TEST");
     }
 
     @Test
@@ -81,7 +81,7 @@ class OriginServiceTest {
         OriginResponseDTO updated = originService.update(created.getId(), updateRequest);
         entityManager.flush();
 
-        assertThat(updated.getName()).isEqualTo("UNICAMP_TEST - Oficial");
+        assertThat(updated.getName()).isEqualTo("UNICAMP_TEST - OFICIAL");
         assertThat(updated.getDescription()).isEqualTo("Vestibular Unicamp Atualizado");
     }
 

@@ -40,6 +40,9 @@ public class QuestionRequestDTO {
 
     private Long areaId;
 
+    @Size(max = 100, message = "O nome da área deve ter no máximo 100 caracteres")
+    private String areaName;
+
     private Long subjectId;
 
     private Long testId;

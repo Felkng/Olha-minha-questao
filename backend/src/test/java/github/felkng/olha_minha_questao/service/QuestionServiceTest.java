@@ -93,7 +93,7 @@ class QuestionServiceTest {
         assertThat(created.getId()).isNotNull();
         assertThat(created.getEnunciado()).isEqualTo("Um objeto em queda livre desconsiderando a resistência do ar...");
         assertThat(created.getOrigin().getName()).isEqualTo("ENEM_QS_TEST");
-        assertThat(created.getArea().getName()).isEqualTo("Física_QS_TEST");
+        assertThat(created.getArea().getName()).isEqualTo("FÍSICA_QS_TEST");
         assertThat(created.getTest().getName()).isEqualTo("ENEM 2024_QS_TEST");
         assertThat(created.getAlternatives()).hasSize(4);
         assertThat(created.getAlternatives()).anyMatch(a -> a.getIdentifier().equals("A") && a.getIsCorrect());
@@ -275,7 +275,7 @@ class QuestionServiceTest {
 
         assertThat(created).isNotNull();
         assertThat(created.getOrigin()).isNull();
-        assertThat(created.getArea().getName()).isEqualTo("Física_SEM_BANCA");
+        assertThat(created.getArea().getName()).isEqualTo("FÍSICA_SEM_BANCA");
     }
 
     @Test

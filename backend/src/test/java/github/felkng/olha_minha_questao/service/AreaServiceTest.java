@@ -37,10 +37,10 @@ class AreaServiceTest {
         entityManager.flush();
 
         assertThat(created.getId()).isNotNull();
-        assertThat(created.getName()).isEqualTo("Matemática");
+        assertThat(created.getName()).isEqualTo("MATEMÁTICA");
 
         AreaResponseDTO found = areaService.findById(created.getId());
-        assertThat(found.getName()).isEqualTo("Matemática");
+        assertThat(found.getName()).isEqualTo("MATEMÁTICA");
     }
 
     @Test
@@ -59,7 +59,7 @@ class AreaServiceTest {
 
         assertThatThrownBy(() -> areaService.create(duplicate))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("Já existe uma área cadastrada com o nome: física");
+                .hasMessageContaining("Já existe uma área cadastrada com o nome: FÍSICA");
     }
 
     @Test
@@ -79,7 +79,7 @@ class AreaServiceTest {
         AreaResponseDTO updated = areaService.update(created.getId(), updateRequest);
         entityManager.flush();
 
-        assertThat(updated.getName()).isEqualTo("Química Orgânica");
+        assertThat(updated.getName()).isEqualTo("QUÍMICA ORGÂNICA");
         assertThat(updated.getDescription()).isEqualTo("Química Geral e Orgânica");
     }
 

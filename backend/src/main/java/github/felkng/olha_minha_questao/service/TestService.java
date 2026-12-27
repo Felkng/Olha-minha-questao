@@ -283,6 +283,7 @@ public class TestService {
         }
 
         if (dto.getQuestions() != null) {
+            java.util.Map<String, Area> areaCache = new java.util.HashMap<>();
             for (var qDto : dto.getQuestions()) {
                 var qType = qDto.getQuestionType() != null
                         ? qDto.getQuestionType()
@@ -292,11 +293,20 @@ public class TestService {
                 if (!isDiscursive && (qDto.getAlternatives() == null || qDto.getAlternatives().size() < 2)) {
                     throw new IllegalArgumentException("Cada questão objetiva deve conter no mínimo 2 alternativas.");
                 }
-
-                Area qArea = area;
-                if (qDto.getAreaId() != null) {
-                    qArea = areaRepository.findById(qDto.getAreaId()).orElse(area);
+                if (!isDiscursive && qDto.getAlternatives() != null) {
+                    java.util.Set<String> altIds = new java.util.HashSet<>();
+                    for (var altDto : qDto.getAlternatives()) {
+                        String aid = altDto.getIdentifier() != null ? altDto.getIdentifier().trim().toUpperCase(java.util.Locale.ROOT) : "";
+                        if (aid.isEmpty()) {
+                            throw new IllegalArgumentException("Todas as alternativas da questão " + qDto.getIdentifier() + " devem possuir um identificador.");
+                        }
+                        if (!altIds.add(aid)) {
+                            throw new IllegalArgumentException("Identificador de alternativa duplicado (" + aid + ") na questão " + qDto.getIdentifier() + ".");
+                        }
+                    }
                 }
+
+                Area qArea = resolveOrCreateArea(qDto.getAreaId(), qDto.getAreaName(), area, areaCache);
 
                 github.felkng.olha_minha_questao.domain.entity.Subject qSubject = null;
                 if (qDto.getSubjectId() != null) {
@@ -687,6 +697,31 @@ public class TestService {
             }
         });
         return testIds;
+    }
+
+    private Area resolveOrCreateArea(Long areaId, String areaName, Area fallbackArea, java.util.Map<String, Area> areaCache) {
+        if (areaId != null) {
+            return areaRepository.findById(areaId).orElse(fallbackArea);
+        }
+        if (areaName != null && !areaName.isBlank()) {
+            String normalized = areaName.trim().replaceAll("\\s+", " ").toUpperCase(java.util.Locale.ROOT);
+            if (normalized.length() > 100) {
+                normalized = normalized.substring(0, 100).trim();
+            }
+            if (normalized.isEmpty()) {
+                return fallbackArea;
+            }
+            if (areaCache.containsKey(normalized)) {
+                return areaCache.get(normalized);
+            }
+            Area resolved = areaRepository.findByNameIgnoreCase(normalized).orElse(null);
+            if (resolved == null) {
+                resolved = areaRepository.save(Area.builder().name(normalized).build());
+            }
+            areaCache.put(normalized, resolved);
+            return resolved;
+        }
+        return fallbackArea;
     }
 
     private void processQuestionImages(Question question, List<String> imageInputs) {

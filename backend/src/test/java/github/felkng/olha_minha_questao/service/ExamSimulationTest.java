@@ -72,7 +72,7 @@ class ExamSimulationTest {
 
         assertThat(exam.getId()).isNotNull();
         assertThat(exam.getOriginName()).isEqualTo("FUVEST_SIMULATION");
-        assertThat(exam.getAreaName()).isEqualTo("Biologia_SIMULATION");
+        assertThat(exam.getAreaName()).isEqualTo("BIOLOGIA_SIMULATION");
 
         // 3. Criar 4 Questões completas para esta Prova, cada uma com 5 alternativas (A, B, C, D, E)
         List<Long> createdQuestionIds = new ArrayList<>();
