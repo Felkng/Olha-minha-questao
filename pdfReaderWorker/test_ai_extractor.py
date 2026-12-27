@@ -37,6 +37,12 @@ from ai.schemas import (
     VisualRegion,
 )
 from ai.stitcher import format_answer_key_extraction, stitch_exam_batches
+from ai.textual_mapper import (
+    AIQuestionReferenceMapping,
+    AITextualMappingResponse,
+    build_textual_mapping_payload,
+    sanitize_mapping_response,
+)
 
 
 class TestAIConfig(unittest.TestCase):
@@ -371,6 +377,43 @@ class TestStitcher(unittest.TestCase):
         self.assertIn("$x^2 + 1$", q["enunciado"])
         self.assertNotIn("data:image/", q["alternatives"][0]["text"])
         self.assertIn("$2$", q["alternatives"][0]["text"])
+
+    def test_textual_mapper_payload_extracts_reference_images_and_sanitizes_indices(self):
+        img = Image.new("RGB", (200, 120), color="white")
+        buf = io.BytesIO()
+        img.save(buf, format="PNG")
+        b64_uri = "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
+
+        refs = [
+            {"id": "ref_1", "label": "TEXTO I", "title": "Tirinha", "mediaUrl": b64_uri, "content": f"![Tirinha]({b64_uri})"},
+            {"id": "ref_2", "label": "TEXTO II", "title": "Artigo", "content": "Texto em prosa."},
+        ]
+        questions = [
+            {"identifier": "1", "enunciado": "Sobre a tirinha, assinale:", "alternatives": []},
+            {"identifier": "2", "enunciado": "Calcule 2 + 2.", "alternatives": []},
+        ]
+
+        compact, ref_images = build_textual_mapping_payload(questions, refs)
+        self.assertEqual(len(ref_images), 1)
+        self.assertEqual(ref_images[0][0], 0)
+        self.assertTrue(compact["textual_references"][0]["hasAttachedImage"])
+        self.assertNotIn("data:image/", compact["textual_references"][0]["content"])
+
+        raw_resp = AITextualMappingResponse(
+            mappings=[
+                AIQuestionReferenceMapping(question_index=0, textual_reference_indices=[0, 0, 99]),
+                AIQuestionReferenceMapping(question_index=1, textual_reference_indices=[]),
+                AIQuestionReferenceMapping(question_index=5, textual_reference_indices=[1]),
+            ]
+        )
+        sanitized = sanitize_mapping_response(raw_resp, num_questions=2, num_refs=2)
+        self.assertEqual(
+            sanitized,
+            [
+                {"questionIndex": 0, "textualReferenceIndices": [0]},
+                {"questionIndex": 1, "textualReferenceIndices": []},
+            ],
+        )
 
     def test_build_exam_batch_user_prompt_includes_available_areas(self):
         prompt = build_exam_batch_user_prompt(

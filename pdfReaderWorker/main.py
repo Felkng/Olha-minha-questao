@@ -14,6 +14,7 @@ from ai.tutor import (
     review_question_mistake,
     grade_discursive_answer,
 )
+from ai.textual_mapper import map_textual_references_ai
 import logging
 
 logging.basicConfig(level=logging.INFO)
@@ -181,3 +182,15 @@ async def ai_grade_discursive(payload: Dict[str, Any] = Body(...)):
     except Exception as e:
         logger.error(f"Error grading discursive answer: {e}", exc_info=True)
         raise HTTPException(status_code=500, detail=f"Erro ao corrigir questão discursiva: {str(e)}")
+
+
+@app.post("/ai/map-textual-references")
+async def ai_map_textual_references(payload: Dict[str, Any] = Body(...)):
+    try:
+        return await run_in_threadpool(map_textual_references_ai, payload)
+    except Exception as e:
+        logger.error(f"Error mapping textual references: {e}", exc_info=True)
+        msg_lower = str(e).lower()
+        transient_signals = ("503", "429", "timeout", "timed out", "unavailable", "quota", "resposta vazia")
+        status_code = 503 if any(sig in msg_lower for sig in transient_signals) else 500
+        raise HTTPException(status_code=status_code, detail=f"Erro no mapeamento textual: {str(e)}")
